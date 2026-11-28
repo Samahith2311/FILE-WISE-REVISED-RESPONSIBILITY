@@ -29,7 +29,7 @@ export interface FileFocus {
 }
 
 /** Ordered list of file rows. Container files (D13) expand into their own list. */
-export function FileList({ files, query = '', focus = null }: { files: DeptFile[]; query?: string; focus?: FileFocus | null }) {
+export function FileList({ files, query = '', focus = null, nested = false }: { files: DeptFile[]; query?: string; focus?: FileFocus | null; nested?: boolean }) {
   const { state } = useStore()
   if (!state) return null
 
@@ -50,7 +50,7 @@ export function FileList({ files, query = '', focus = null }: { files: DeptFile[
   }
 
   return (
-    <ul className="divide-y divide-stone-200">
+    <ul className={nested ? 'space-y-2' : 'space-y-3 bg-surface p-3 sm:p-4'}>
       {rows.map(({ file, children, forceOpen }) => (
         <FileRow
           key={file.id}
@@ -132,9 +132,9 @@ function FileRow({
   }
 
   return (
-    <li ref={rowRef} className="flex scroll-mt-20 items-stretch">
+    <li ref={rowRef} className="flex scroll-mt-20 flex-col items-stretch gap-2 sm:flex-row">
       <form id={formId} onSubmit={save} />
-      <div className={`min-w-0 flex-1 border-l-4 transition-colors ${editing ? 'border-l-orange' : expanded ? 'border-l-navy' : 'border-l-transparent'}`}>
+      <div className={`min-w-0 flex-1 overflow-hidden rounded-lg border border-l-4 border-stone-200 bg-white shadow-sm transition-colors ${editing ? 'border-l-orange' : expanded ? 'border-l-navy' : 'border-l-stone-200'}`}>
         {editing ? (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-orange/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
             <StaffDatalist />
@@ -216,9 +216,7 @@ function FileRow({
           <div id={panelId} className="space-y-4 border-t border-stone-200 bg-surface px-4 py-4 sm:pl-11">
             <FileDetails file={file} draft={editing?.draft ?? null} update={update} />
             {childFiles ? (
-              <div className="overflow-hidden rounded-md border border-l-4 border-stone-200 border-l-navy bg-white">
-                <FileList files={childFiles} query={query} />
-              </div>
+              <FileList files={childFiles} query={query} nested />
             ) : (
               <PeriodList file={file} items={items} edit={editing && { draft: editing.draft, update, formId }} />
             )}
@@ -227,7 +225,7 @@ function FileRow({
       </div>
 
       {isAdmin && (
-        <div className="flex w-20 shrink-0 flex-col gap-2 border-l border-stone-200 bg-white px-2 py-3">
+        <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-20 sm:flex-col">
           {editing ? (
             <>
               <Button type="submit" form={formId} variant="primary" disabled={saving}>
