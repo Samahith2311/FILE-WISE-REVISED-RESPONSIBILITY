@@ -51,8 +51,8 @@ export function StatusChips({ value, onChange, label }: { value: ItemStatus; onC
 }
 
 export function Checklist({ items, fileId }: { items: ChecklistItem[]; fileId: string }) {
-  const { state, period, isAdmin, actions } = useStore()
-  if (!state) return null
+  const { state, currentPeriod: period, isAdmin, actions } = useStore()
+  if (!state || !period) return null
 
   return (
     <div className="space-y-2">
@@ -63,7 +63,7 @@ export function Checklist({ items, fileId }: { items: ChecklistItem[]; fileId: s
           {items.map((item) => {
             const status = getStatus(state, item.id, period)
             return isAdmin ? (
-              <AdminItem key={item.id} item={item} status={status} onStatus={(s) => void actions.setStatus(item.id, s)} />
+              <AdminItem key={item.id} item={item} status={status} onStatus={(s) => void actions.setStatus(item.id, period, s)} />
             ) : (
               <li key={item.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                 <ItemText item={item} />

@@ -4,15 +4,18 @@ import { HONORIFIC, nameKey, splitPeople } from '../lib/faculty'
 import { BulkCriteriaEditor, CriterionForm } from './CriteriaAdmin'
 import { ATTENTION_THRESHOLD, average, roundScore } from '../lib/scoring'
 import { useStore } from '../store'
-import type { DeptFile } from '../types'
-import { BandLabel, Chevron, Collapse, Pct, ProgressBar } from './ui'
+import type { DeptFile, Period } from '../types'
+import { BandLabel, Chevron, Collapse, Pct, PeriodPicker, ProgressBar } from './ui'
 
-export function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+export function Panel({ title, subtitle, aside, children }: { title: string; subtitle?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="overflow-hidden rounded-lg border border-t-4 border-stone-200 border-t-navy bg-white shadow-sm">
-      <header className="border-b border-stone-200 px-4 py-3">
-        <h2 className="font-bold text-navy">{title}</h2>
-        {subtitle && <p className="text-xs text-stone-600">{subtitle}</p>}
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="font-bold text-navy">{title}</h2>
+          {subtitle && <p className="text-xs text-stone-600">{subtitle}</p>}
+        </div>
+        {aside}
       </header>
       {children}
     </section>
@@ -39,9 +42,17 @@ export function FileLine({ file, score }: { file: DeptFile; score: number | null
   )
 }
 
+/** A view's own period, starting at the current period, and the picker that changes it. */
+export function useViewPeriod(): [Period, ReactNode] {
+  const { state, currentPeriod } = useStore()
+  const [period, setPeriod] = useState<Period>(() => currentPeriod ?? { ay: '', sem: 'Odd' })
+  return [period, <PeriodPicker years={state?.academicYears ?? []} value={period} onChange={setPeriod} />]
+}
+
 /** Plain files only: containers (D13) repeat the A scores. */
-export function useScoredFiles() {
-  const { state, scores } = useStore()
+export function useScoredFiles(period: Period) {
+  const { state, scoresFor } = useStore()
+  const scores = scoresFor(period)
   return useMemo(
     () =>
       (state?.files ?? [])
@@ -52,13 +63,18 @@ export function useScoredFiles() {
 }
 
 export function NeedsAttention() {
-  const scored = useScoredFiles()
+  const [period, picker] = useViewPeriod()
+  const scored = useScoredFiles(period)
   const list = scored
     .filter((x): x is { file: DeptFile; score: number } => x.score !== null && roundScore(x.score)! < ATTENTION_THRESHOLD)
     .sort((a, b) => a.score - b.score || a.file.code.localeCompare(b.file.code))
 
   return (
-    <Panel title="Needs attention" subtitle={`${list.length} files below ${ATTENTION_THRESHOLD}%, lowest first. Files with no scorable items are not listed.`}>
+    <Panel
+      title="Needs attention"
+      subtitle={`${list.length} files below ${ATTENTION_THRESHOLD}%, lowest first. Files with no scorable items are not listed.`}
+      aside={picker}
+    >
       {list.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-stone-600">Every scored file is at {ATTENTION_THRESHOLD}% or above.</p>
       ) : (
@@ -119,11 +135,16 @@ function Group({
 
 export function CriteriaView() {
   const { state, isAdmin } = useStore()
-  const scored = useScoredFiles()
+  const [period, picker] = useViewPeriod()
+  const scored = useScoredFiles(period)
   return (
     <div className="space-y-4">
     {isAdmin && <BulkCriteriaEditor />}
-    <Panel title="Criteria" subtitle="Files presented under each criterion. Related files count toward the criterion but not its score.">
+    <Panel
+      title="Criteria"
+      subtitle="Files presented under each criterion. Related files count toward the criterion but not its score."
+      aside={picker}
+    >
       <ul className="divide-y divide-stone-200">
         {CRITERIA.map((c) => {
           const criterion = state?.criteria.find((x) => x.id === c)
@@ -153,7 +174,8 @@ export function peopleOf(maintainer: string): Array<{ key: string; name: string 
 }
 
 export function PeopleView() {
-  const scored = useScoredFiles()
+  const [period, picker] = useViewPeriod()
+  const scored = useScoredFiles(period)
   const people = useMemo(() => {
     const map = new Map<string, { name: string; files: typeof scored }>()
     for (const x of scored) {
@@ -167,7 +189,11 @@ export function PeopleView() {
   }, [scored])
 
   return (
-    <Panel title="People" subtitle="Each maintainer's files and average completion. Shared files count for every maintainer named.">
+    <Panel
+      title="People"
+      subtitle="Each maintainer's files and average completion. Shared files count for every maintainer named."
+      aside={picker}
+    >
       <ul className="divide-y divide-stone-200">
         {people.map((p) => (
           <Group

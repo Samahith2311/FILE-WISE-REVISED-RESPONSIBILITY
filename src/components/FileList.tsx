@@ -56,10 +56,10 @@ function FileRow({
   query: string
   itemCount: number
 }) {
-  const { state, scores } = useStore()
+  const { state, currentPeriod, scoresFor } = useStore()
   const [open, setOpen] = useState(false)
   const expanded = open || forceOpen
-  const score = scores?.file.get(file.id) ?? null
+  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
   const items = useMemo(
     () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
     [state?.items, file.id],

@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../store'
-import type { Semester } from '../types'
+import { periodLabel } from '../lib/scoring'
 import { BACKEND } from '../lib/supabase'
 import { AddYearControl, ExportButton } from './AdminForms'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
-
-const SEMESTERS: Semester[] = ['Odd', 'Even']
 
 /** Thin navy strip above everything, as on mitmysore.in. */
 export function TopStrip() {
@@ -42,8 +40,9 @@ function Brand() {
 }
 
 export function Header({ children }: { children?: ReactNode }) {
-  const { state, user, isAdmin, period, setPeriod, scores, signOut } = useStore()
+  const { state, user, isAdmin, currentPeriod, scoresFor, signOut } = useStore()
   if (!state || !user) return null
+  const overall = currentPeriod ? (scoresFor(currentPeriod)?.overall ?? null) : null
 
   return (
     <>
@@ -71,48 +70,22 @@ export function Header({ children }: { children?: ReactNode }) {
               <p className="text-xs text-stone-600">QAR / NBA file tracking</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="ay">
-                Academic year
-              </label>
-              <select
-                id="ay"
-                className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm text-navy-deep focus:border-navy focus:outline-none focus:ring-2 focus:ring-orange/50"
-                value={period.ay}
-                onChange={(e) => setPeriod({ ...period, ay: e.target.value })}
-              >
-                {state.academicYears.map((ay) => (
-                  <option key={ay} value={ay}>
-                    AY {ay}
-                  </option>
-                ))}
-              </select>
-              <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="group" aria-label="Semester">
-                {SEMESTERS.map((sem) => (
-                  <button
-                    key={sem}
-                    type="button"
-                    aria-pressed={period.sem === sem}
-                    onClick={() => setPeriod({ ...period, sem })}
-                    className={`rounded px-2.5 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
-                      period.sem === sem ? 'bg-navy font-semibold text-white' : 'text-stone-700 hover:bg-surface hover:text-navy'
-                    }`}
-                  >
-                    {sem}
-                  </button>
-                ))}
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-2">
+                <AddYearControl />
+                {BACKEND === 'local' && <ExportButton />}
               </div>
-              {isAdmin && <AddYearControl />}
-              {isAdmin && BACKEND === 'local' && <ExportButton />}
-            </div>
+            )}
 
             <div className="w-44">
               <div className="flex items-baseline justify-between">
-                <span className="text-xs text-stone-600">Overall</span>
-                <Pct score={scores?.overall ?? null} className="font-serif text-lg" />
+                <span className="text-xs text-stone-600">
+                  Overall{currentPeriod && <span className="ml-1 text-[11px]">{periodLabel(currentPeriod)}</span>}
+                </span>
+                <Pct score={overall} className="font-serif text-lg" />
               </div>
-              <ProgressBar score={scores?.overall ?? null} />
-              <BandLabel score={scores?.overall ?? null} />
+              <ProgressBar score={overall} />
+              <BandLabel score={overall} />
             </div>
           </div>
         </div>

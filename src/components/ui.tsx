@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { bandColor, bandFor, roundScore, type BandColor } from '../lib/scoring'
+import type { Period, Semester } from '../types'
 
 // Band colours: Excellence green, Compliant navy, Moderate gaps amber, Intensive intervention red, no data grey.
 // The red is deliberately not the brand orange, so it never reads as decoration.
@@ -88,6 +89,47 @@ export function Chevron({ open }: { open: boolean }) {
     >
       <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+const SEMESTERS: Semester[] = ['Odd', 'Even']
+
+/** Compact academic year and semester picker for one view. */
+export function PeriodPicker({ years, value, onChange }: { years: string[]; value: Period; onChange: (p: Period) => void }) {
+  const id = useId()
+  return (
+    <div className="flex items-center gap-1.5 print:hidden">
+      <label className="sr-only" htmlFor={id}>
+        Academic year
+      </label>
+      <select
+        id={id}
+        className="rounded-md border border-stone-300 bg-white px-1.5 py-1 text-xs text-navy-deep focus:border-navy focus:outline-none focus:ring-2 focus:ring-orange/50"
+        value={value.ay}
+        onChange={(e) => onChange({ ...value, ay: e.target.value })}
+      >
+        {[...years].sort().reverse().map((ay) => (
+          <option key={ay} value={ay}>
+            AY {ay}
+          </option>
+        ))}
+      </select>
+      <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="group" aria-label="Semester">
+        {SEMESTERS.map((sem) => (
+          <button
+            key={sem}
+            type="button"
+            aria-pressed={value.sem === sem}
+            onClick={() => onChange({ ...value, sem })}
+            className={`rounded px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
+              value.sem === sem ? 'bg-navy font-semibold text-white' : 'text-stone-700 hover:bg-surface hover:text-navy'
+            }`}
+          >
+            {sem}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

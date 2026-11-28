@@ -1,6 +1,7 @@
 import { bandFor, roundScore, sortFiles } from '../lib/scoring'
 import { useStore } from '../store'
 import { presentedInText } from './FileDetails'
+import { useViewPeriod } from './Insights'
 import { Button } from './ui'
 
 /**
@@ -8,7 +9,9 @@ import { Button } from './ui'
  * Domains print in display order (D, A, P). D13 shows the A average; the A files follow in their own section.
  */
 export function QarSheet() {
-  const { state, scores, period } = useStore()
+  const { state, scoresFor } = useStore()
+  const [period, picker] = useViewPeriod()
+  const scores = scoresFor(period)
   if (!state || !scores) return null
 
   let sl = 0
@@ -37,9 +40,12 @@ export function QarSheet() {
             </p>
           </div>
         </div>
-        <Button variant="primary" onClick={() => window.print()} className="print:hidden">
-          Print
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {picker}
+          <Button variant="primary" onClick={() => window.print()}>
+            Print
+          </Button>
+        </div>
       </header>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">

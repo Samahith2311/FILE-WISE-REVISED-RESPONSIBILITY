@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from './auth'
-import { computeScores, type Scores } from './lib/scoring'
+import { currentPeriod, scoreCache, type Scores } from './lib/scoring'
 import { repo } from './repo'
 import type {
   AppState,
@@ -22,7 +22,7 @@ import type {
 export interface Actions {
   /** Resolves true when saved. */
   updateFile(fileId: string, patch: FilePatch): Promise<boolean>
-  setStatus(itemId: string, status: ItemStatus): Promise<void>
+  setStatus(itemId: string, period: Period, status: ItemStatus): Promise<void>
   addItem(fileId: string, label: string): Promise<ChecklistItem | undefined>
   updateItem(itemId: string, patch: ItemPatch): Promise<void>
   deleteItem(itemId: string): Promise<void>
@@ -41,9 +41,10 @@ interface Store {
   state: AppState | null
   user: User | null
   isAdmin: boolean
-  period: Period
-  setPeriod(period: Period): void
-  scores: Scores | null
+  /** Latest academic year and today's semester; null until data is loaded. */
+  currentPeriod: Period | null
+  /** Scores for any period, computed once per period and state. Null until data is loaded. */
+  scoresFor(period: Period): Scores | null
   error: string | null
   clearError(): void
   actions: Actions
@@ -60,7 +61,6 @@ function message(e: unknown): string {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null)
   const [user, setUser] = useState<User | null>(() => auth.current())
-  const [period, setPeriod] = useState<Period>({ ay: '', sem: 'Odd' })
   const [error, setError] = useState<string | null>(null)
 
   // Live data for the signed-in user: initial load, then every change from anywhere.
@@ -89,15 +89,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  // Default to the latest year; recover if the selected year disappears.
-  useEffect(() => {
-    if (!state) return
-    if (!state.academicYears.includes(period.ay)) {
-      setPeriod((p) => ({ ...p, ay: state.academicYears[state.academicYears.length - 1] ?? '' }))
-    }
-  }, [state, period.ay])
-
-  const scores = useMemo(() => (state && period.ay ? computeScores(state, period) : null), [state, period])
+  const years = state?.academicYears
+  const current = useMemo(() => (years ? currentPeriod(years) : null), [years])
+  const cache = useMemo(() => (state ? scoreCache(state) : null), [state])
 
   const run = useCallback(async <T,>(fn: (actor: User) => Promise<T>): Promise<T | undefined> => {
     if (!user) {
@@ -115,17 +109,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const actions = useMemo<Actions>(
     () => ({
       updateFile: async (id, patch) => (await run((u) => repo.updateFile(id, patch, u).then(() => true))) ?? false,
-      setStatus: (itemId, status) => run((u) => repo.setStatus(itemId, period, status, u)),
+      setStatus: (itemId, period, status) => run((u) => repo.setStatus(itemId, period, status, u)),
       addItem: (fileId, label) => run((u) => repo.addItem(fileId, label, u)),
       updateItem: (id, patch) => run((u) => repo.updateItem(id, patch, u)),
       deleteItem: (id) => run((u) => repo.deleteItem(id, u)),
       addFile: (input) => run((u) => repo.addFile(input, u)),
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
-      addAcademicYear: async (ay) => {
-        const ok = (await run((u) => repo.addAcademicYear(ay, u).then(() => true))) ?? false
-        if (ok) setPeriod({ ay: ay.trim(), sem: 'Odd' })
-        return ok
-      },
+      addAcademicYear: async (ay) => (await run((u) => repo.addAcademicYear(ay, u).then(() => true))) ?? false,
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),
       updateFaculty: async (id, patch) => (await run((u) => repo.updateFaculty(id, patch, u).then(() => true))) ?? false,
       renameFaculty: async (id, name) => (await run((u) => repo.renameFaculty(id, name, u).then(() => true))) ?? false,
@@ -135,7 +125,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bulkUpdateFileCriteria: async (ids, patch) =>
         (await run((u) => repo.bulkUpdateFileCriteria(ids, patch, u).then(() => true))) ?? false,
     }),
-    [run, period],
+    [run],
   )
 
   const store = useMemo<Store>(
@@ -143,9 +133,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       user,
       isAdmin: user?.role === 'admin',
-      period,
-      setPeriod,
-      scores,
+      currentPeriod: current,
+      scoresFor: (period) => cache?.(period) ?? null,
       error,
       clearError: () => setError(null),
       actions,
@@ -154,7 +143,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       signOut: () => auth.signOut(),
     }),
-    [state, user, period, scores, error, actions],
+    [state, user, current, cache, error, actions],
   )
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>

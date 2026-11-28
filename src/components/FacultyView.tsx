@@ -4,16 +4,17 @@ import { average } from '../lib/scoring'
 import { useStore } from '../store'
 import type { Faculty } from '../types'
 import { StaffDatalist } from './FileEditor'
-import { FileLine, Panel, useScoredFiles } from './Insights'
+import { FileLine, Panel, useScoredFiles, useViewPeriod } from './Insights'
 import { Badge, Button, Chevron, Collapse, inputClass, Pct } from './ui'
 
 export function FacultyView() {
   const { state, isAdmin } = useStore()
-  const scored = useScoredFiles()
+  const [period, picker] = useViewPeriod()
+  const scored = useScoredFiles(period)
   if (!state) return null
 
   return (
-    <Panel title="Faculty" subtitle="Files each person maintains or presents. Names match ignoring titles such as Prof. or Mr.">
+    <Panel title="Faculty" subtitle="Files each person maintains or presents. Names match ignoring titles such as Prof. or Mr." aside={picker}>
       <StaffDatalist />
       {isAdmin && <AddFacultyForm />}
       <ul className="divide-y divide-stone-200">

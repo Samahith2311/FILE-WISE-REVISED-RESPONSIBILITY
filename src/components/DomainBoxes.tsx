@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { periodLabel } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DomainId } from '../types'
 import { AddFileForm } from './AdminForms'
@@ -6,7 +7,8 @@ import { FileList } from './FileList'
 import { BandLabel, Button, Collapse, inputClass, Pct, ProgressBar } from './ui'
 
 export function DomainBoxes() {
-  const { state, scores, isAdmin } = useStore()
+  const { state, currentPeriod, scoresFor, isAdmin } = useStore()
+  const scores = currentPeriod && scoresFor(currentPeriod)
   const [adding, setAdding] = useState(false)
   const [openDomain, setOpenDomain] = useState<DomainId | null>(null)
   const [query, setQuery] = useState('')
@@ -48,7 +50,7 @@ export function DomainBoxes() {
                   <div className="min-w-0">
                     <p className="font-serif font-bold leading-tight text-navy-deep">{d.name}</p>
                     <p className="text-xs text-stone-600">
-                      {d.range} &middot; {count} files
+                      {d.range} &middot; {count} files &middot; {periodLabel(currentPeriod!)}
                     </p>
                   </div>
                 </div>
