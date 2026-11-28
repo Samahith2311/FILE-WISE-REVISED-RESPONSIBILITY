@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
-import { getStatus, STATUS_LABELS, STATUS_ORDER } from '../lib/scoring'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { getStatus, periodLabel, roundScore, STATUS_LABELS, STATUS_ORDER } from '../lib/scoring'
 import { useStore } from '../store'
-import type { ChecklistItem, ItemPatch, ItemStatus } from '../types'
+import type { ChecklistItem, ItemPatch, ItemStatus, Period } from '../types'
 import { Badge, Button, inputClass } from './ui'
 
 const SELECTED: Record<ItemStatus, string> = {
@@ -50,9 +50,9 @@ export function StatusChips({ value, onChange, label }: { value: ItemStatus; onC
   )
 }
 
-export function Checklist({ items, fileId }: { items: ChecklistItem[]; fileId: string }) {
-  const { state, currentPeriod: period, isAdmin, actions } = useStore()
-  if (!state || !period) return null
+export function Checklist({ items, fileId, period }: { items: ChecklistItem[]; fileId: string; period: Period }) {
+  const { state, isAdmin, actions } = useStore()
+  if (!state) return null
 
   return (
     <div className="space-y-2">
@@ -74,6 +74,65 @@ export function Checklist({ items, fileId }: { items: ChecklistItem[]; fileId: s
         </ul>
       )}
       {isAdmin && <AddItemForm fileId={fileId} />}
+    </div>
+  )
+}
+
+/**
+ * The admin's remark on a file for one period. The admin edits it (saved on blur or with Save);
+ * viewers see it read-only, or nothing when it is empty. It stands out while the file is below 100%.
+ */
+export function RemarkBox({ fileId, period, remark, score }: { fileId: string; period: Period; remark: string; score: number | null }) {
+  const { isAdmin, actions } = useStore()
+  const [draft, setDraft] = useState(remark)
+  const [base, setBase] = useState(remark)
+  const sending = useRef<string | null>(null)
+  const id = useId()
+
+  // Follow changes from elsewhere (another tab) unless the admin is mid-edit.
+  if (remark !== base) {
+    setBase(remark)
+    if (draft === base) setDraft(remark)
+  }
+
+  if (!isAdmin && !remark) return null
+  const incomplete = score !== null && (roundScore(score) ?? 0) < 100
+  const dirty = draft.trim() !== remark
+
+  async function save() {
+    const text = draft.trim()
+    if (text === remark || text === sending.current) return
+    sending.current = text
+    if (await actions.setRemark(fileId, period, text)) setDraft(text)
+    sending.current = null
+  }
+
+  return (
+    <div className={`rounded-md border p-3 ${incomplete ? 'border-orange/60 border-l-4 border-l-orange bg-orange/5' : 'border-stone-200 bg-white'}`}>
+      <label htmlFor={id} className={`mb-1 block text-xs font-semibold ${incomplete ? 'text-navy-deep' : 'text-stone-600'}`}>
+        {incomplete ? 'Remark: why is this file not complete?' : 'Remark'}
+      </label>
+      {isAdmin ? (
+        <>
+          <textarea
+            id={id}
+            className={`${inputClass} min-h-16`}
+            value={draft}
+            placeholder={`Remark for ${periodLabel(period)}`}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => void save()}
+          />
+          {dirty && (
+            <Button variant="primary" className="mt-2" onClick={() => void save()}>
+              Save remark
+            </Button>
+          )}
+        </>
+      ) : (
+        <p id={id} className="whitespace-pre-wrap text-sm text-stone-800">
+          {remark}
+        </p>
+      )}
     </div>
   )
 }
