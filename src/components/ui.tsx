@@ -99,8 +99,21 @@ export function Chevron({ open }: { open: boolean }) {
 
 const SEMESTERS: Semester[] = ['Odd', 'Even']
 
-/** Compact academic year and semester picker for one view. */
-export function PeriodPicker({ years, value, onChange }: { years: string[]; value: Period; onChange: (p: Period) => void }) {
+/**
+ * Compact academic year and semester picker for one view. "All years" hides the semester
+ * toggle; picking a year from it starts at `currentSem`.
+ */
+export function PeriodPicker({
+  years,
+  value,
+  currentSem,
+  onChange,
+}: {
+  years: string[]
+  value: Period | 'all'
+  currentSem: Semester
+  onChange: (p: Period | 'all') => void
+}) {
   const id = useId()
   return (
     <div className="flex items-center gap-1.5 print:hidden">
@@ -110,30 +123,36 @@ export function PeriodPicker({ years, value, onChange }: { years: string[]; valu
       <select
         id={id}
         className="rounded-md border border-stone-300 bg-white px-1.5 py-1 text-xs text-navy-deep focus:border-navy focus:outline-none focus:ring-2 focus:ring-orange/50"
-        value={value.ay}
-        onChange={(e) => onChange({ ...value, ay: e.target.value })}
+        value={value === 'all' ? 'all' : value.ay}
+        onChange={(e) => {
+          const ay = e.target.value
+          onChange(ay === 'all' ? 'all' : { ay, sem: value === 'all' ? currentSem : value.sem })
+        }}
       >
+        <option value="all">All years</option>
         {[...years].sort().reverse().map((ay) => (
           <option key={ay} value={ay}>
             AY {ay}
           </option>
         ))}
       </select>
-      <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="group" aria-label="Semester">
-        {SEMESTERS.map((sem) => (
-          <button
-            key={sem}
-            type="button"
-            aria-pressed={value.sem === sem}
-            onClick={() => onChange({ ...value, sem })}
-            className={`rounded px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
-              value.sem === sem ? 'bg-navy font-semibold text-white' : 'text-stone-700 hover:bg-surface hover:text-navy'
-            }`}
-          >
-            {sem}
-          </button>
-        ))}
-      </div>
+      {value !== 'all' && (
+        <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="group" aria-label="Semester">
+          {SEMESTERS.map((sem) => (
+            <button
+              key={sem}
+              type="button"
+              aria-pressed={value.sem === sem}
+              onClick={() => onChange({ ...value, sem })}
+              className={`rounded px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
+                value.sem === sem ? 'bg-navy font-semibold text-white' : 'text-stone-700 hover:bg-surface hover:text-navy'
+              }`}
+            >
+              {sem}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

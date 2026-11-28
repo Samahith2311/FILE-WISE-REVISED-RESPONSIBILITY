@@ -1,4 +1,4 @@
-import { bandFor, roundScore, sortFiles } from '../lib/scoring'
+import { bandFor, periodLabel, roundScore, sortFiles } from '../lib/scoring'
 import { useStore } from '../store'
 import { presentedInText } from './FileDetails'
 import { useViewPeriod } from './Insights'
@@ -9,7 +9,7 @@ import { Button } from './ui'
  * Domains print in display order (D, A, P). D13 shows the A average; the A files follow in their own section.
  */
 export function QarSheet() {
-  const { state, scoresFor } = useStore()
+  const { state, currentPeriod, scoresFor } = useStore()
   const [period, picker] = useViewPeriod()
   const scores = scoresFor(period)
   if (!state || !scores) return null
@@ -35,7 +35,7 @@ export function QarSheet() {
             <p className="text-xs text-stone-600 print:text-black">Department of Computer Science &amp; Engineering</p>
             <h2 className="mt-2 text-lg font-bold text-navy-deep print:text-black">QAR compliance sheet</h2>
             <p className="text-sm text-stone-600 print:text-black">
-              Academic year {period.ay}, {period.sem} semester. Overall {roundScore(scores.overall) ?? '--'}%{' '}
+              {period === 'all' ? `All years up to ${periodLabel(currentPeriod)}` : `Academic year ${period.ay}, ${period.sem} semester`}. Overall {roundScore(scores.overall) ?? '--'}%{' '}
               {bandFor(scores.overall) ? `(${bandFor(scores.overall)!.label})` : ''}
             </p>
           </div>

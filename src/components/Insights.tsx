@@ -42,15 +42,15 @@ export function FileLine({ file, score }: { file: DeptFile; score: number | null
   )
 }
 
-/** A view's own period, starting at the current period, and the picker that changes it. */
-export function useViewPeriod(): [Period, ReactNode] {
+/** A view's own period, starting at All years, and the picker that changes it. */
+export function useViewPeriod(): [Period | 'all', ReactNode] {
   const { state, currentPeriod } = useStore()
-  const [period, setPeriod] = useState<Period>(currentPeriod)
-  return [period, <PeriodPicker years={state?.academicYears ?? []} value={period} onChange={setPeriod} />]
+  const [period, setPeriod] = useState<Period | 'all'>('all')
+  return [period, <PeriodPicker years={state?.academicYears ?? []} value={period} currentSem={currentPeriod.sem} onChange={setPeriod} />]
 }
 
 /** Plain files only: containers (D13) repeat the A scores. */
-export function useScoredFiles(period: Period) {
+export function useScoredFiles(period: Period | 'all') {
   const { state, scoresFor } = useStore()
   const scores = scoresFor(period)
   return useMemo(
