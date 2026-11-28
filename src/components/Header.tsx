@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../store'
-import { periodLabel } from '../lib/scoring'
 import { BACKEND } from '../lib/supabase'
 import { AddYearControl, ExportButton } from './AdminForms'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
@@ -40,9 +39,9 @@ function Brand() {
 }
 
 export function Header({ children }: { children?: ReactNode }) {
-  const { state, user, isAdmin, currentPeriod, scoresFor, signOut } = useStore()
+  const { state, user, isAdmin, scoresFor, signOut } = useStore()
   if (!state || !user) return null
-  const overall = currentPeriod ? (scoresFor(currentPeriod)?.overall ?? null) : null
+  const overall = scoresFor('all')?.overall ?? null
 
   return (
     <>
@@ -80,7 +79,7 @@ export function Header({ children }: { children?: ReactNode }) {
             <div className="w-44">
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-stone-600">
-                  Overall{currentPeriod && <span className="ml-1 text-[11px]">{periodLabel(currentPeriod)}</span>}
+                  Overall<span className="ml-1 text-[11px]">All years</span>
                 </span>
                 <Pct score={overall} className="font-serif text-lg" />
               </div>

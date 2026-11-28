@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
-import { ATTENTION_THRESHOLD, periodLabel, roundScore, sortFiles, type Scores } from '../lib/scoring'
+import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
-import type { DeptFile, Domain, DomainId, Period } from '../types'
+import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm } from './AdminForms'
 import { FileList, type FileFocus } from './FileList'
 import { BandLabel, bandBg, Button, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
-  const { state, currentPeriod, scoresFor, isAdmin } = useStore()
-  const scores = currentPeriod && scoresFor(currentPeriod)
+  const { state, scoresFor, isAdmin } = useStore()
+  const scores = scoresFor('all')
   const [adding, setAdding] = useState(false)
   const [openDomain, setOpenDomain] = useState<DomainId | null>(null)
   const [query, setQuery] = useState('')
@@ -17,7 +17,7 @@ export function DomainBoxes() {
   const lastDomain = useRef<DomainId | null>(null)
   if (openDomain) lastDomain.current = openDomain
   const shown = openDomain ?? lastDomain.current
-  if (!state || !currentPeriod || !scores) return null
+  if (!state || !scores) return null
 
   const toggle = (id: DomainId) => {
     setOpenDomain((cur) => (cur === id ? null : id))
@@ -42,7 +42,6 @@ export function DomainBoxes() {
             domain={d}
             files={sortFiles(state.files.filter((f) => f.domain === d.id))}
             scores={scores}
-            period={currentPeriod}
             active={openDomain === d.id}
             onToggle={() => toggle(d.id)}
             onOpenFile={(fileId) => openFile(d.id, fileId)}
@@ -87,7 +86,6 @@ function DomainCard({
   domain,
   files,
   scores,
-  period,
   active,
   onToggle,
   onOpenFile,
@@ -95,7 +93,6 @@ function DomainCard({
   domain: Domain
   files: DeptFile[]
   scores: Scores
-  period: Period
   active: boolean
   onToggle: () => void
   onOpenFile: (fileId: string) => void
@@ -140,7 +137,7 @@ function DomainCard({
         <ProgressBar score={score} className="mt-3" />
         <span className="mt-1 flex items-baseline justify-between gap-2">
           <BandLabel score={score} />
-          <span className="text-xs text-stone-600">{periodLabel(period)}</span>
+          <span className="text-xs text-stone-600">All years</span>
         </span>
       </button>
 

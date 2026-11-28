@@ -335,7 +335,7 @@ async function applyEdit(fileId: string, { initial, items, draft }: Editing, act
 /** What a collapsed tile shows: code, title, description, then maintainer, current % and bar. */
 function TileBody({ file, childCount }: { file: DeptFile; childCount: number | null }) {
   const { state, currentPeriod, scoresFor } = useStore()
-  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
+  const score = scoresFor('all')?.file.get(file.id) ?? null
   const hasRemark = !!currentPeriod && !!state?.remarks[remarkKey(file.id, currentPeriod)]
   return (
     <>
@@ -364,14 +364,14 @@ function TileBody({ file, childCount }: { file: DeptFile; childCount: number | n
   )
 }
 
-/** The current period's label, percentage and bar. */
+/** The file's total across all its years: label, percentage and bar. */
 function CurrentScore({ file }: { file: DeptFile }) {
-  const { currentPeriod, scoresFor } = useStore()
-  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
+  const { scoresFor } = useStore()
+  const score = scoresFor('all')?.file.get(file.id) ?? null
   return (
     <>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] text-stone-600">{currentPeriod ? periodLabel(currentPeriod) : ''}</span>
+        <span className="text-[11px] text-stone-600">All years</span>
         <Pct score={score} />
       </div>
       <ProgressBar score={score} />
