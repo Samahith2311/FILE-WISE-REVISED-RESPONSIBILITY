@@ -40,6 +40,15 @@ export function newFile(input: NewFileInput, existing: DeptFile[]): DeptFile {
   }
 }
 
+/** Trims and validates a year typed for a file, e.g. 2021-22. Returns the clean year. */
+export function checkFileYear(ay: string, existing: string[], code: string): string {
+  const year = ay.trim()
+  const m = /^(\d{4})-(\d{2})$/.exec(year)
+  if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) throw new Error('Year must look like 2021-22, with the second part the year after.')
+  if (existing.includes(year)) throw new Error(`${code} already has ${year}.`)
+  return year
+}
+
 export function itemChangeText(before: ChecklistItem, patch: ItemPatch, fileCode: string): string {
   const label = patch.label ?? before.label
   const parts: string[] = []

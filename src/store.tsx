@@ -33,6 +33,10 @@ export interface Actions {
   addFile(input: NewFileInput): Promise<DeptFile | undefined>
   deleteFile(fileId: string): Promise<void>
   addAcademicYear(ay: string): Promise<boolean>
+  /** Resolves true when saved. */
+  addFileYear(fileId: string, ay: string): Promise<boolean>
+  /** Resolves true when removed. */
+  removeFileYear(fileId: string, ay: string): Promise<boolean>
   addFaculty(name: string, designation: string): Promise<Faculty | undefined>
   updateFaculty(facultyId: string, patch: FacultyPatch): Promise<boolean>
   renameFaculty(facultyId: string, newName: string): Promise<boolean>
@@ -121,6 +125,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addFile: (input) => run((u) => repo.addFile(input, u)),
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
       addAcademicYear: async (ay) => (await run((u) => repo.addAcademicYear(ay, u).then(() => true))) ?? false,
+      addFileYear: async (fileId, ay) => (await run((u) => repo.addFileYear(fileId, ay, u).then(() => true))) ?? false,
+      removeFileYear: async (fileId, ay) => (await run((u) => repo.removeFileYear(fileId, ay, u).then(() => true))) ?? false,
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),
       updateFaculty: async (id, patch) => (await run((u) => repo.updateFaculty(id, patch, u).then(() => true))) ?? false,
       renameFaculty: async (id, name) => (await run((u) => repo.renameFaculty(id, name, u).then(() => true))) ?? false,

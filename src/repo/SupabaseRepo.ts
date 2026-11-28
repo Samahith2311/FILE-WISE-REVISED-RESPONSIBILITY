@@ -1,7 +1,7 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
 import seed from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
-import { remarkKey, statusKey } from '../lib/scoring'
+import { defaultFileYears, remarkKey, statusKey } from '../lib/scoring'
 import type {
   AppState,
   ChecklistItem,
@@ -22,7 +22,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo } from './Repo'
-import { newFile } from './shared'
+import { checkFileYear, newFile } from './shared'
 import {
   fileToRow,
   filePatchToRow,
@@ -200,6 +200,11 @@ export class SupabaseRepo implements Repo {
     const file = newFile(input, this.cached().files)
     const row = await this.one<FileRow>(this.sb.from('files').insert(fileToRow(file)).select())
     this.apply('files', row)
+    // Two requests, so one log row for the file and one for its years.
+    const years = defaultFileYears()
+    await this.ensureYears(years)
+    const rows = await this.many<FileYearRow>(this.sb.from('file_years').insert(years.map((ay) => ({ file_id: file.id, ay }))).select())
+    for (const r of rows) this.apply('file_years', r)
     return toFile(row)
   }
 
@@ -213,6 +218,22 @@ export class SupabaseRepo implements Repo {
 
   async addAcademicYear(ay: string, actor: User): Promise<void> {
     await this.rpc(actor, 'add_academic_year', { p_ay: ay })
+  }
+
+  async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
+    this.guard(actor)
+    const file = this.requireFile(fileId)
+    if (file.container) throw new Error(`${file.code} is a container and has no years.`)
+    const year = checkFileYear(ay, this.cached().fileYears[fileId] ?? [], file.code)
+    await this.ensureYears([year])
+    const row = await this.one<FileYearRow>(this.sb.from('file_years').insert({ file_id: fileId, ay: year }).select())
+    this.apply('file_years', row)
+  }
+
+  async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {
+    this.guard(actor)
+    const row = await this.one<FileYearRow>(this.sb.from('file_years').delete().eq('file_id', fileId).eq('ay', ay).select())
+    this.apply('file_years', null, row)
   }
 
   async addFaculty(name: string, designation: string, actor: User): Promise<Faculty> {
@@ -275,13 +296,28 @@ export class SupabaseRepo implements Repo {
     return file
   }
 
+  /** Adds the years the catalogue lacks, in one request. */
+  private async ensureYears(years: string[]): Promise<void> {
+    const missing = years.filter((y) => !this.cached().academicYears.includes(y))
+    if (missing.length === 0) return
+    const rows = await this.many<{ ay: string }>(
+      this.sb.from('academic_years').upsert(missing.map((ay) => ({ ay })), { onConflict: 'ay', ignoreDuplicates: true }).select(),
+    )
+    for (const r of rows) this.apply('academic_years', r)
+  }
+
   /** Runs one write and returns the saved row. No row back means RLS hid it or it was gone. */
   private async one<T>(query: PromiseLike<{ data: T[] | null; error: DbError | null }>): Promise<T> {
-    const { data, error } = await query
-    if (error) fail(error)
-    const row = data?.[0]
+    const row = (await this.many(query))[0]
     if (!row) throw new Error('Not saved: the record was not found or you do not have permission.')
     return row
+  }
+
+  /** Runs one write and returns every saved row. */
+  private async many<T>(query: PromiseLike<{ data: T[] | null; error: DbError | null }>): Promise<T[]> {
+    const { data, error } = await query
+    if (error) fail(error)
+    return data ?? []
   }
 
   /** Bulk actions: one Postgres transaction each (which also writes the log), then a full reload. */

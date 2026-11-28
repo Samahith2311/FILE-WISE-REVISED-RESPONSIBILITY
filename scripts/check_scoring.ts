@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
 import { bandColor, bandFor, computeScores, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
+import { checkFileYear } from '../src/repo/shared'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
 const ODD: Period = { ay: '2026-27', sem: 'Odd' }
@@ -271,6 +272,14 @@ check('fresh seed scores 0 everywhere (default not completed)', () => {
   const r = computeScores(seed, ODD)
   close(r.overall, 0)
   close(r.file.get('D13'), 0)
+})
+
+check('file years: trimmed, second part is the next year, no duplicates', () => {
+  assert.equal(checkFileYear(' 2021-22 ', ['2022-23'], 'A08'), '2021-22')
+  assert.equal(checkFileYear('1999-00', [], 'A08'), '1999-00')
+  const wrong = { message: 'Year must look like 2021-22, with the second part the year after.' }
+  for (const bad of ['2021-23', '2021-2', '21-22', '2021/22', '', '2021-22x']) assert.throws(() => checkFileYear(bad, [], 'A08'), wrong, bad)
+  assert.throws(() => checkFileYear('2022-23', ['2022-23'], 'A08'), { message: 'A08 already has 2022-23.' })
 })
 
 console.log('Faculty and criteria')

@@ -1,5 +1,5 @@
 import { applyBulkCriteria, applyReassign, applyRename, nameKey } from '../lib/faculty'
-import { remarkKey, STATUS_LABELS, statusKey } from '../lib/scoring'
+import { defaultFileYears, remarkKey, STATUS_LABELS, statusKey } from '../lib/scoring'
 import type {
   ActivityEntry,
   AppState,
@@ -19,7 +19,7 @@ import type {
 } from '../types'
 import { initialState, migrate } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo } from './Repo'
-import { FIELD_LABELS, facultyChangeText, itemChangeText, newFile } from './shared'
+import { FIELD_LABELS, checkFileYear, facultyChangeText, itemChangeText, newFile } from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
 const CHANNEL_NAME = 'dept-files'
@@ -148,6 +148,8 @@ export class LocalRepo implements Repo {
     await this.commit(actor, (s) => {
       created = newFile(input, s.files)
       s.files.push(created)
+      s.fileYears[created.id] = defaultFileYears()
+      s.academicYears = [...new Set([...s.academicYears, ...s.fileYears[created.id]!])].sort()
       renumber(s, input.domain)
       return { what: `Added file ${created.code} "${created.title}"`, fileId: created.id }
     })
@@ -163,6 +165,7 @@ export class LocalRepo implements Repo {
       s.items = s.items.filter((i) => i.fileId !== fileId)
       dropStatuses(s, itemIds)
       for (const key of Object.keys(s.remarks)) if (key.startsWith(`${fileId}|`)) delete s.remarks[key]
+      delete s.fileYears[fileId]
       renumber(s, file.domain)
       return { what: `Deleted file ${file.code} "${file.title}"` }
     })
@@ -175,6 +178,27 @@ export class LocalRepo implements Repo {
       if (s.academicYears.includes(year)) throw new Error(`${year} already exists.`)
       s.academicYears = [...s.academicYears, year].sort()
       return { what: `Added academic year ${year} (checklists kept, statuses reset)` }
+    })
+  }
+
+  async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
+    await this.commit(actor, (s) => {
+      const file = this.requireFile(s, fileId)
+      if (file.container) throw new Error(`${file.code} is a container and has no years.`)
+      const year = checkFileYear(ay, s.fileYears[fileId] ?? [], file.code)
+      if (!s.academicYears.includes(year)) s.academicYears = [...s.academicYears, year].sort()
+      s.fileYears[fileId] = [...(s.fileYears[fileId] ?? []), year].sort()
+      return { what: `Added year ${year} to ${file.code}`, fileId }
+    })
+  }
+
+  async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {
+    await this.commit(actor, (s) => {
+      const file = this.requireFile(s, fileId)
+      const years = s.fileYears[fileId] ?? []
+      if (!years.includes(ay)) throw new Error(`${file.code} does not have ${ay}.`)
+      s.fileYears[fileId] = years.filter((y) => y !== ay)
+      return { what: `Removed year ${ay} from ${file.code}`, fileId }
     })
   }
 
