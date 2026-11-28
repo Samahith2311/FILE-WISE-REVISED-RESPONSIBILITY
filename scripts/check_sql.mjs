@@ -45,7 +45,7 @@ const VIEWER = '00000000-0000-0000-0000-00000000000b'
 await db.exec(`
   insert into auth.users values ('${ADMIN}'), ('${VIEWER}');
   insert into public.profiles values ('${ADMIN}', 'Department admin', 'admin'), ('${VIEWER}', 'Viewer one', 'viewer');
-  insert into public.academic_years (ay) values ('2026-27');
+  insert into public.academic_years (ay) values ('2026-27') on conflict do nothing; -- the backfill migration already added it
   insert into public.faculty (name) values ('Akshatha M'), ('Gagan P'), ('Mr. Sharath');
   insert into public.criteria values ('C7', 'Facilities', 'Akshatha M'), ('C9', 'Support', 'Santosh E');
   insert into public.files (id, code, domain, sort_order, title, maintainer, presented_criteria, presented_person, related_criteria, container) values
@@ -56,6 +56,7 @@ await db.exec(`
     ('D32', 'D32', 'D', 32000, 'Board of Examiners', 'Akshatha M (proposed)', 'C3', 'Malashree M S', '{C9}', null);
   insert into public.checklist_items (id, file_id, sort_order, label) values ('A13-i1', 'A13', 1, 'Data collected');
   insert into public.file_remarks (file_id, ay, sem, remark) values ('A13', '2026-27', 'Odd', 'Waiting for the HoD signature');
+  insert into public.file_years (file_id, ay) values ('A13', '2026-27');
 `)
 
 async function as(user, fn) {
@@ -113,6 +114,8 @@ await as(VIEWER, async () => {
   assert.equal((await db.query(`update public.file_remarks set remark = 'hacked' returning file_id`)).rows.length, 0)
   assert.equal((await db.query(`delete from public.file_remarks returning file_id`)).rows.length, 0)
   assert.equal((await one(`select remark from public.file_remarks where file_id = 'A13'`)).remark, 'Waiting for the HoD signature')
+  await rejects(`insert into public.file_years (file_id, ay) values ('A14', '2026-27')`, '42501')
+  assert.equal((await db.query(`delete from public.file_years returning file_id`)).rows.length, 0)
   await rejects(`select public.rename_faculty((select id from public.faculty where name='Gagan P'), 'X')`, '42501')
   await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true)`, '42501')
   await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}')`, '42501')
@@ -131,7 +134,8 @@ assert.equal((await one(`select title from public.files where id='A13'`)).title,
 assert.equal((await one(`select role from public.profiles where user_id='${VIEWER}'`)).role, 'viewer')
 assert.equal((await one(`select count(*)::int c from public.activity_log`)).c, 0)
 assert.equal((await one(`select remark from public.file_remarks where file_id = 'A13'`)).remark, 'Waiting for the HoD signature')
-ok('viewer writes (remarks included), RPCs and log writes are refused; viewer reads files, remarks and only its own profile')
+assert.equal((await one(`select count(*)::int c from public.file_years`)).c, 1)
+ok('viewer writes (remarks and file years included), RPCs and log writes are refused; viewer reads files, remarks, file years and only its own profile')
 
 await db.exec(`set role anon;`)
 assert.equal((await db.query(`select * from public.files`)).rows.length, 0)
@@ -196,10 +200,34 @@ await as(ADMIN, async () => {
     [entry('Edited criterion C9: Student support, coordinator Santosh E')],
   )
   assert.deepEqual(
-    await logged(`insert into public.academic_years (ay) values ('2025-26')`),
-    [entry('Added academic year 2025-26 (checklists kept, statuses reset)')],
+    await logged(`insert into public.academic_years (ay) values ('2030-31')`),
+    [entry('Added academic year 2030-31 (checklists kept, statuses reset)')],
   )
-  await db.exec(`delete from public.academic_years where ay = '2025-26'`)
+  await db.exec(`delete from public.academic_years where ay = '2030-31'`)
+
+  // file_years: one log row per statement per file
+  await db.exec(`insert into public.academic_years (ay) values ('2021-22')`)
+  assert.deepEqual(
+    await logged(`insert into public.file_years (file_id, ay) values ('A13', '2021-22')`),
+    [entry('Added year 2021-22 to A13', 'A13')],
+  )
+  assert.deepEqual(
+    await logged(`insert into public.file_years (file_id, ay) values ('A14', '2023-24'), ('A14', '2022-23')`),
+    [entry('Added years 2022-23, 2023-24 to A14', 'A14')],
+  )
+  assert.deepEqual(
+    await logged(`insert into public.file_years (file_id, ay) values ('A13', '2025-26'), ('A14', '2024-25')`),
+    [entry('Added year 2025-26 to A13', 'A13'), entry('Added year 2024-25 to A14', 'A14')],
+  )
+  assert.deepEqual(await logged(`insert into public.file_years (file_id, ay) values ('A13', '2021-22') on conflict do nothing`), [])
+  assert.deepEqual(
+    await logged(`delete from public.file_years where file_id = 'A13' and ay = '2021-22'`),
+    [entry('Removed year 2021-22 from A13', 'A13')],
+  )
+  assert.deepEqual(
+    await logged(`delete from public.file_years where file_id = 'A14' and ay in ('2022-23', '2023-24')`),
+    [entry('Removed years 2022-23, 2023-24 from A14', 'A14')],
+  )
   for (const sql of LOG_WRITES.slice(0, 4)) await rejects(sql, '42501')
 })
 
@@ -210,13 +238,17 @@ await as(ADMIN, async () => {
   await rejects(`insert into public.item_status (item_id, ay, sem, status) values ('A13-i1', '2026-27', 'Even', 'completed')`, '23514')
   await rejects(`insert into public.checklist_items (id, file_id, label) values ('A14-i2', 'A14', 'x')`, '23514')
   await rejects(`insert into public.file_remarks (file_id, ay, sem, remark) values ('A14', '2026-27', 'Even', 'unlogged')`, '23514')
+  await rejects(`insert into public.file_years (file_id, ay) values ('A14', '2026-27')`, '23514')
+  await rejects(`delete from public.file_years where file_id = 'A13' and ay = '2026-27'`, '23514')
 })
 assert.equal((await one(`select count(*)::int c from public.file_remarks where file_id = 'A14'`)).c, 0)
+assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'A14' and ay = '2026-27'`)).c, 0)
+assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'A13' and ay = '2026-27'`)).c, 1)
 await db.exec(`alter table public.activity_log drop constraint log_fails`)
 assert.equal((await one(`select notes from public.files where id = 'A14'`)).notes, 'n')
 assert.equal((await one(`select count(*)::int c from public.item_status where sem = 'Even'`)).c, 0)
 assert.equal((await one(`select count(*)::int c from public.checklist_items where id = 'A14-i2'`)).c, 0)
-ok('admin edits to files, items, statuses, remarks, faculty, criteria and years log one row each, atomically; admin cannot write the log')
+ok('admin edits to files, items, statuses, remarks, file years, faculty, criteria and years log one row each, atomically; admin cannot write the log')
 
 // admin RPCs
 await as(ADMIN, async () => {
@@ -261,7 +293,7 @@ await as(ADMIN, async () => {
   assert.equal((await one(`select presented_criteria from public.files where id='D32'`)).presented_criteria, 'C7')
 
   assert.deepEqual(await logged(`select public.add_academic_year('2027-28')`), [entry('Added academic year 2027-28 (checklists kept, statuses reset)')])
-  assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, 2)
+  assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, 7) // 5 backfilled, 2021-22 and 2027-28
   await rejects(`select public.add_academic_year('2027-28')`, '23505')
   await rejects(`select public.add_academic_year('27-28')`, '22023')
   // app.bulk ends with the bulk function: a later edit in the same transaction is logged
@@ -270,10 +302,11 @@ await as(ADMIN, async () => {
     ['Added academic year 2028-29 (checklists kept, statuses reset)', 'Edited notes of A14'],
   )
 
-  // cascade: deleting a file removes its items, statuses and remarks, and logs one row
+  // cascade: deleting a file removes its items, statuses, remarks and years, and logs one row
   assert.deepEqual(await logged(`delete from public.files where id='A13'`), [entry('Deleted file A13 "Internal assessment records"')])
   assert.equal((await one(`select count(*)::int c from public.item_status`)).c, 0)
   assert.equal((await one(`select count(*)::int c from public.file_remarks`)).c, 0)
+  assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'A13'`)).c, 0)
   // older rows about A13 stay in the log, unlinked from the deleted file
   const a13log = await one(`select count(*) filter (where file_id = 'A13')::int linked, count(*) filter (where what like '% in A13 as %')::int kept from public.activity_log`)
   assert.deepEqual(a13log, { linked: 0, kept: 2 })
@@ -281,9 +314,10 @@ await as(ADMIN, async () => {
 ok('admin upsert, rename, reassign, bulk criteria (atomic), add year, cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
-assert.equal(pub.rows.length, 8)
+assert.equal(pub.rows.length, 9)
 assert.ok(pub.rows.some((r) => r.tablename === 'file_remarks'))
-ok('8 tables in supabase_realtime, file_remarks included')
+assert.ok(pub.rows.some((r) => r.tablename === 'file_years'))
+ok('9 tables in supabase_realtime, file_remarks and file_years included')
 
 // The seed loads on top (twice, to prove it is re-runnable) and keeps the docx order.
 const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8')
@@ -310,4 +344,46 @@ const filled = await one(`select
   (select count(*)::int from public.files where description = '') empty`)
 assert.deepEqual(filled, { a08: 'Batch list, guide allotment, reviews and final reports of major projects.', a14: 'Kept', empty: 0 })
 ok('description backfill fills only empty descriptions')
+
+// The file_years backfill must not flood the activity log, even when the signed-in admin runs it.
+const yearsBackfill = readFileSync(join(dir, '20261128000400_file_years_backfill.sql'), 'utf8')
+const unguarded = yearsBackfill.slice(yearsBackfill.indexOf('insert into public.academic_years'))
+const snapshot = async () =>
+  one(`select
+    (select string_agg(ay, ',' order by ay) from public.academic_years) years,
+    (select string_agg(file_id || '|' || ay, ',' order by file_id, ay) from public.file_years) file_years,
+    (select count(*)::int from public.file_years) n,
+    (select count(*)::int from (select file_id from public.file_years group by file_id having count(*) = 5) f) with_five,
+    (select count(*)::int from public.file_years where file_id = 'D13') d13`)
+// Start from a database that has the files but none of the backfilled rows.
+const reset = () =>
+  db.exec(`delete from public.file_years; delete from public.academic_years where ay in ('2022-23', '2026-27');`)
+
+await reset()
+await as(ADMIN, async () => {
+  // Control: without app.bulk the same statements do log, so the check below proves the guard.
+  const flood = await logged(unguarded)
+  assert.ok(flood.length > 1, `control: the backfill without app.bulk logged ${flood.length} rows`)
+})
+await reset()
+let first
+await as(ADMIN, async () => {
+  const rows = await logged(yearsBackfill)
+  assert.ok(rows.length <= 1, `backfill added ${rows.length} log rows`)
+  first = await snapshot()
+  const again = await logged(yearsBackfill)
+  assert.ok(again.length <= 1, `second backfill run added ${again.length} log rows`)
+})
+const nonContainers = (await one(`select count(*)::int c from public.files where container is null`)).c
+assert.equal(first.n, nonContainers * 5)
+assert.equal(first.with_five, nonContainers)
+assert.equal(first.d13, 0)
+assert.deepEqual(await snapshot(), first, 'running the backfill again changes nothing')
+await as(ADMIN, async () => {
+  assert.deepEqual(
+    await logged(`update public.files set notes = 'after the backfill' where id = 'A14'`),
+    [entry('Edited notes of A14', 'A14')],
+  ) // app.bulk did not leak out of the backfill
+})
+ok(`file_years backfill: ${nonContainers} files x 5 years, none for D13, safe to re-run, and logs at most one row as admin (without app.bulk it floods)`)
 console.log('All SQL checks passed.')
