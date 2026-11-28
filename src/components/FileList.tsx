@@ -1,10 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
-import { useStore } from '../store'
-import type { ChecklistItem, DeptFile, Period } from '../types'
-import { Checklist, RemarkBox } from './Checklist'
-import { FileDetails, presentedInText } from './FileDetails'
-import { Badge, BandLabel, Chevron, Collapse, Pct, ProgressBar } from './ui'
+import { useStore, type Actions } from '../store'
+import type { ChecklistItem, DeptFile, ItemPatch, Period } from '../types'
+import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
+import {
+  draftOf,
+  FileDetails,
+  filePatchOf,
+  MaintainerInput,
+  presentedInText,
+  PresentedInInputs,
+  StaffDatalist,
+  type Draft,
+  type UpdateDraft,
+} from './FileDetails'
+import { Badge, BandLabel, Button, Chevron, Collapse, inputClass, Pct, ProgressBar } from './ui'
 
 export function matchesQuery(file: DeptFile, query: string): boolean {
   const q = query.trim().toLowerCase()
@@ -44,6 +54,13 @@ export function FileList({ files, query = '' }: { files: DeptFile[]; query?: str
 
 const muted = <span className="text-stone-600">--</span>
 
+/** Edit mode: the file and items as they were when Edit was pressed, and the admin's draft. */
+interface Editing {
+  initial: DeptFile
+  items: ChecklistItem[]
+  draft: Draft
+}
+
 function FileRow({
   file,
   childFiles,
@@ -55,82 +72,240 @@ function FileRow({
   forceOpen: boolean
   query: string
 }) {
-  const { currentPeriod, scoresFor } = useStore()
+  const { state, isAdmin, actions } = useStore()
   const [open, setOpen] = useState(false)
-  const expanded = open || forceOpen
-  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
-  const panelId = `file-panel-${file.id}`
-  const presented = presentedInText(file)
-
-  return (
-    <li className={`border-l-4 transition-colors ${expanded ? 'border-l-navy' : 'border-l-transparent'}`}>
-      <button
-        type="button"
-        onClick={() => setOpen(!expanded)}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]"
-      >
-        <span className="pt-1.5">
-          <Chevron open={expanded} />
-        </span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
-            {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
-            {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
-          </div>
-          <p className="text-sm font-semibold text-navy-deep">
-            {file.title}
-            {file.proposedTitle && <span className="font-normal italic text-stone-600"> (proposed part title)</span>}
-          </p>
-          {file.description && <p className="text-xs text-stone-600">{file.description}</p>}
-        </div>
-        <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-          <span className="block text-[11px] text-stone-600">Maintainer</span>
-          <span className="block truncate text-stone-800" title={file.maintainer}>
-            {file.maintainer || muted}
-          </span>
-        </div>
-        <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-          <span className="block text-[11px] text-stone-600">Presented in</span>
-          <span className="block truncate text-stone-800" title={presented}>
-            {presented || muted}
-          </span>
-        </div>
-        <div className="col-start-2 sm:col-start-auto">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[11px] text-stone-600">{currentPeriod ? periodLabel(currentPeriod) : ''}</span>
-            <Pct score={score} />
-          </div>
-          <ProgressBar score={score} />
-          <BandLabel score={score} />
-        </div>
-      </button>
-
-      <Collapse open={expanded}>
-        <div id={panelId} className="space-y-4 border-t border-stone-200 bg-surface px-4 py-4 sm:pl-11">
-          <FileDetails file={file} />
-          {childFiles ? (
-            <div className="overflow-hidden rounded-md border border-l-4 border-stone-200 border-l-navy bg-white">
-              <FileList files={childFiles} query={query} />
-            </div>
-          ) : (
-            <PeriodList file={file} />
-          )}
-        </div>
-      </Collapse>
-    </li>
-  )
-}
-
-/** One row per period, newest first, each opening into that period's checklist and remark. */
-function PeriodList({ file }: { file: DeptFile }) {
-  const { state, currentPeriod } = useStore()
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const items = useMemo(
     () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
     [state?.items, file.id],
   )
+  const expanded = open || forceOpen || editing !== null
+  const panelId = `file-panel-${file.id}`
+  const formId = `edit-${file.id}`
+  const update: UpdateDraft = (change) => setEditing((e) => e && { ...e, draft: { ...e.draft, ...change } })
+
+  function startEdit() {
+    setEditing({ initial: file, items, draft: draftOf(file, items) })
+    setConfirmDelete(false)
+    setOpen(true)
+  }
+
+  function cancel() {
+    setEditing(null)
+    setConfirmDelete(false)
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!editing || saving) return
+    setSaving(true)
+    const left = await applyEdit(file.id, editing, actions)
+    setSaving(false)
+    setEditing(left)
+  }
+
+  return (
+    <li className="flex items-stretch">
+      <form id={formId} onSubmit={save} />
+      <div className={`min-w-0 flex-1 border-l-4 transition-colors ${editing ? 'border-l-orange' : expanded ? 'border-l-navy' : 'border-l-transparent'}`}>
+        {editing ? (
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-orange/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
+            <StaffDatalist />
+            <span className="pt-1.5">
+              <Chevron open />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+              <input
+                form={formId}
+                required
+                className={`${inputClass} font-semibold`}
+                aria-label="Title"
+                value={editing.draft.title}
+                onChange={(e) => update({ title: e.target.value })}
+              />
+              <input
+                className={`${inputClass} text-xs`}
+                aria-label="Description"
+                placeholder="One-line description"
+                value={editing.draft.description}
+                onChange={(e) => update({ description: e.target.value })}
+              />
+            </div>
+            <div className="col-start-2 text-sm sm:col-start-auto">
+              <span className="block text-[11px] text-stone-600">Maintainer</span>
+              <MaintainerInput draft={editing.draft} update={update} />
+            </div>
+            <div className="col-start-2 text-sm sm:col-start-auto">
+              <span className="block text-[11px] text-stone-600">Presented in</span>
+              <PresentedInInputs draft={editing.draft} update={update} />
+            </div>
+            <div className="col-start-2 sm:col-start-auto">
+              <CurrentScore file={file} />
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(!expanded)}
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]"
+          >
+            <span className="pt-1.5">
+              <Chevron open={expanded} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+                {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
+                {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
+              </div>
+              <p className="text-sm font-semibold text-navy-deep">
+                {file.title}
+                {file.proposedTitle && <span className="font-normal italic text-stone-600"> (proposed part title)</span>}
+              </p>
+              {file.description && <p className="text-xs text-stone-600">{file.description}</p>}
+            </div>
+            <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
+              <span className="block text-[11px] text-stone-600">Maintainer</span>
+              <span className="block truncate text-stone-800" title={file.maintainer}>
+                {file.maintainer || muted}
+              </span>
+            </div>
+            <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
+              <span className="block text-[11px] text-stone-600">Presented in</span>
+              <span className="block truncate text-stone-800" title={presentedInText(file)}>
+                {presentedInText(file) || muted}
+              </span>
+            </div>
+            <div className="col-start-2 sm:col-start-auto">
+              <CurrentScore file={file} />
+            </div>
+          </button>
+        )}
+
+        <Collapse open={expanded}>
+          <div id={panelId} className="space-y-4 border-t border-stone-200 bg-surface px-4 py-4 sm:pl-11">
+            <FileDetails file={file} draft={editing?.draft ?? null} update={update} />
+            {childFiles ? (
+              <div className="overflow-hidden rounded-md border border-l-4 border-stone-200 border-l-navy bg-white">
+                <FileList files={childFiles} query={query} />
+              </div>
+            ) : (
+              <PeriodList file={file} items={items} edit={editing && { draft: editing.draft, update, formId }} />
+            )}
+          </div>
+        </Collapse>
+      </div>
+
+      {isAdmin && (
+        <div className="flex w-20 shrink-0 flex-col gap-2 border-l border-stone-200 bg-white px-2 py-3">
+          {editing ? (
+            <>
+              <Button type="submit" form={formId} variant="primary" disabled={saving}>
+                {saving ? 'Saving' : 'Save'}
+              </Button>
+              <Button onClick={cancel} disabled={saving}>
+                Cancel
+              </Button>
+              {!file.container &&
+                (confirmDelete ? (
+                  <>
+                    <Button variant="danger" className="whitespace-normal text-xs" onClick={() => void actions.deleteFile(file.id)}>
+                      Delete {file.code}
+                    </Button>
+                    <Button variant="ghost" className="text-xs" onClick={() => setConfirmDelete(false)}>
+                      Keep
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="ghost" className="text-xs text-band-red" onClick={() => setConfirmDelete(true)}>
+                    Delete file
+                  </Button>
+                ))}
+            </>
+          ) : (
+            <Button onClick={startEdit} aria-label={`Edit ${file.code}`}>
+              Edit
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/**
+ * Saves only what changed since Edit was pressed: the file fields, then removed and edited
+ * items, then new items. Returns null when everything was saved. If a write fails, returns
+ * the edit with what was saved moved into its snapshot, so pressing Save again does not
+ * repeat it.
+ */
+async function applyEdit(fileId: string, { initial, items, draft }: Editing, actions: Actions): Promise<Editing | null> {
+  let base = initial
+  let before = items
+  const draftItems = [...draft.items]
+  const left = () => ({ initial: base, items: before, draft: { ...draft, items: draftItems } })
+
+  const patch = filePatchOf(base, draft)
+  if (Object.keys(patch).length) {
+    if (!(await actions.updateFile(fileId, patch))) return left()
+    base = { ...base, ...patch }
+  }
+
+  for (const item of items) {
+    const d = draftItems.find((x) => x.id === item.id)
+    if (!d) {
+      if (!(await actions.deleteItem(item.id))) return left()
+      before = before.filter((i) => i.id !== item.id)
+      continue
+    }
+    const p: ItemPatch = {}
+    if (d.label.trim() && d.label.trim() !== item.label) p.label = d.label.trim()
+    if (d.note.trim() !== item.note) p.note = d.note.trim()
+    if (d.repeating !== item.repeating) p.repeating = d.repeating
+    if (Object.keys(p).length) {
+      if (!(await actions.updateItem(item.id, p))) return left()
+      before = before.map((i) => (i.id === item.id ? { ...i, ...p } : i))
+    }
+  }
+
+  for (const [n, d] of draftItems.entries()) {
+    if (d.id || !d.label.trim()) continue
+    const created = await actions.addItem(fileId, d.label)
+    if (!created) return left()
+    draftItems[n] = { ...d, id: created.id }
+    before = [...before, created]
+    if (d.note.trim() || d.repeating) {
+      if (!(await actions.updateItem(created.id, { note: d.note.trim(), repeating: d.repeating }))) return left()
+      before = before.map((i) => (i.id === created.id ? { ...i, note: d.note.trim(), repeating: d.repeating } : i))
+    }
+  }
+  return null
+}
+
+/** The current period's label, percentage and bar. */
+function CurrentScore({ file }: { file: DeptFile }) {
+  const { currentPeriod, scoresFor } = useStore()
+  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[11px] text-stone-600">{currentPeriod ? periodLabel(currentPeriod) : ''}</span>
+        <Pct score={score} />
+      </div>
+      <ProgressBar score={score} />
+      <BandLabel score={score} />
+    </>
+  )
+}
+
+/** One row per period, newest first, each opening into that period's checklist and remark. */
+function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistItem[]; edit: ChecklistEdit | null }) {
+  const { state, currentPeriod } = useStore()
   if (!state || !currentPeriod) return null
   const periods = periodsUpTo(state.academicYears, currentPeriod)
 
@@ -141,14 +316,26 @@ function PeriodList({ file }: { file: DeptFile }) {
       </h4>
       <ul className="divide-y divide-stone-200 overflow-hidden rounded-md border border-stone-200 bg-white">
         {periods.map((p, i) => (
-          <PeriodRow key={periodLabel(p)} file={file} period={p} items={items} defaultOpen={i === 0} />
+          <PeriodRow key={periodLabel(p)} file={file} period={p} items={items} edit={edit} defaultOpen={i === 0} />
         ))}
       </ul>
     </section>
   )
 }
 
-function PeriodRow({ file, period, items, defaultOpen }: { file: DeptFile; period: Period; items: ChecklistItem[]; defaultOpen: boolean }) {
+function PeriodRow({
+  file,
+  period,
+  items,
+  edit,
+  defaultOpen,
+}: {
+  file: DeptFile
+  period: Period
+  items: ChecklistItem[]
+  edit: ChecklistEdit | null
+  defaultOpen: boolean
+}) {
   const { state, scoresFor } = useStore()
   const [open, setOpen] = useState(defaultOpen)
   const score = scoresFor(period)?.file.get(file.id) ?? null
@@ -181,7 +368,7 @@ function PeriodRow({ file, period, items, defaultOpen }: { file: DeptFile; perio
             <ProgressBar score={score} />
             <BandLabel score={score} />
           </div>
-          <Checklist items={items} fileId={file.id} period={period} />
+          <Checklist items={items} period={period} edit={edit} />
           <RemarkBox fileId={file.id} period={period} remark={remark} score={score} />
         </div>
       </Collapse>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useStore } from '../store'
 import type { DomainId } from '../types'
-import { StaffDatalist } from './FileEditor'
+import { StaffDatalist } from './FileDetails'
 import { Button, inputClass } from './ui'
 
 /** "2026-27" -> "2027-28". */

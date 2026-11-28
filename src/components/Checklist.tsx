@@ -1,7 +1,8 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState } from 'react'
 import { getStatus, periodLabel, roundScore, STATUS_LABELS, STATUS_ORDER } from '../lib/scoring'
 import { useStore } from '../store'
-import type { ChecklistItem, ItemPatch, ItemStatus, Period } from '../types'
+import type { ChecklistItem, ItemStatus, Period } from '../types'
+import type { Draft, DraftItem, UpdateDraft } from './FileDetails'
 import { Badge, Button, inputClass } from './ui'
 
 const SELECTED: Record<ItemStatus, string> = {
@@ -50,30 +51,127 @@ export function StatusChips({ value, onChange, label }: { value: ItemStatus; onC
   )
 }
 
-export function Checklist({ items, fileId, period }: { items: ChecklistItem[]; fileId: string; period: Period }) {
+export interface ChecklistEdit {
+  draft: Draft
+  update: UpdateDraft
+  /** Item labels belong to the file's edit form, so Save checks they are filled in. */
+  formId: string
+}
+
+/**
+ * One period's checklist. The admin sets statuses at any time; in edit mode the labels,
+ * notes and the repeating flag become inputs, with Remove and an "Add item" row.
+ */
+export function Checklist({ items, period, edit }: { items: ChecklistItem[]; period: Period; edit: ChecklistEdit | null }) {
   const { state, isAdmin, actions } = useStore()
   if (!state) return null
+  if (edit) return <ChecklistEditor period={period} edit={edit} />
+
+  return items.length === 0 ? (
+    <p className="text-sm text-stone-600">No checklist items yet.</p>
+  ) : (
+    <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
+      {items.map((item) => {
+        const status = getStatus(state, item.id, period)
+        return (
+          <li key={item.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
+            <ItemText item={item} />
+            {isAdmin ? (
+              <StatusChips value={status} label={item.label} onChange={(s) => void actions.setStatus(item.id, period, s)} />
+            ) : (
+              <StatusPill status={status} />
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: Period; edit: ChecklistEdit }) {
+  const { state, actions } = useStore()
+  const [label, setLabel] = useState('')
+  if (!state) return null
+  const setItem = (key: string, change: Partial<DraftItem>) =>
+    update({ items: draft.items.map((i) => (i.key === key ? { ...i, ...change } : i)) })
+
+  function add() {
+    if (!label.trim()) return
+    update({ items: [...draft.items, { key: crypto.randomUUID(), id: null, label: label.trim(), note: '', repeating: false }] })
+    setLabel('')
+  }
 
   return (
     <div className="space-y-2">
-      {items.length === 0 ? (
+      {draft.items.length === 0 ? (
         <p className="text-sm text-stone-600">No checklist items yet.</p>
       ) : (
         <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
-          {items.map((item) => {
-            const status = getStatus(state, item.id, period)
-            return isAdmin ? (
-              <AdminItem key={item.id} item={item} status={status} onStatus={(s) => void actions.setStatus(item.id, period, s)} />
-            ) : (
-              <li key={item.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
-                <ItemText item={item} />
-                <StatusPill status={status} />
-              </li>
-            )
-          })}
+          {draft.items.map((item) => (
+            <li key={item.key} className="space-y-2 px-3 py-2.5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  form={formId}
+                  required
+                  className={inputClass}
+                  aria-label="Checklist item"
+                  value={item.label}
+                  onChange={(e) => setItem(item.key, { label: e.target.value })}
+                />
+                <div className="flex shrink-0 items-center gap-2">
+                  {item.id ? (
+                    <StatusChips
+                      value={getStatus(state, item.id, period)}
+                      label={item.label}
+                      onChange={(s) => void actions.setStatus(item.id!, period, s)}
+                    />
+                  ) : (
+                    <Badge tone="outline">New, saved with Save</Badge>
+                  )}
+                  <Button
+                    variant="ghost"
+                    className="text-band-red"
+                    onClick={() => update({ items: draft.items.filter((i) => i.key !== item.key) })}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  className={`${inputClass} text-xs`}
+                  aria-label={`Note on ${item.label}`}
+                  placeholder="Note (optional)"
+                  value={item.note}
+                  onChange={(e) => setItem(item.key, { note: e.target.value })}
+                />
+                <label className="flex shrink-0 items-center gap-1.5 text-xs text-stone-700">
+                  <input type="checkbox" checked={item.repeating} onChange={(e) => setItem(item.key, { repeating: e.target.checked })} />
+                  Repeating (one row per batch)
+                </label>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
-      {isAdmin && <AddItemForm fileId={fileId} />}
+      <div className="flex gap-2">
+        <input
+          className={inputClass}
+          placeholder="New checklist item"
+          aria-label="New checklist item"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add()
+            }
+          }}
+        />
+        <Button onClick={add} disabled={!label.trim()}>
+          Add item
+        </Button>
+      </div>
     </div>
   )
 }
@@ -145,109 +243,5 @@ function ItemText({ item }: { item: ChecklistItem }) {
       </p>
       {item.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-stone-600">{item.note}</p>}
     </div>
-  )
-}
-
-function AdminItem({ item, status, onStatus }: { item: ChecklistItem; status: ItemStatus; onStatus: (s: ItemStatus) => void }) {
-  const { actions } = useStore()
-  const [editing, setEditing] = useState(false)
-  const [label, setLabel] = useState(item.label)
-  const [note, setNote] = useState(item.note)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [base, setBase] = useState({ label: item.label, note: item.note })
-
-  function startEdit() {
-    setBase({ label: item.label, note: item.note })
-    setLabel(item.label)
-    setNote(item.note)
-    setConfirmDelete(false)
-    setEditing(true)
-  }
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    const patch: ItemPatch = {}
-    if (label.trim() && label.trim() !== base.label) patch.label = label.trim()
-    if (note.trim() !== base.note) patch.note = note.trim()
-    if (Object.keys(patch).length) await actions.updateItem(item.id, patch)
-    setEditing(false)
-  }
-
-  return (
-    <li className="px-3 py-2.5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <ItemText item={item} />
-        <div className="flex shrink-0 items-center gap-2">
-          <StatusChips value={status} label={item.label} onChange={onStatus} />
-          <Button variant="ghost" className="px-2 py-0.5 text-xs" onClick={() => (editing ? setEditing(false) : startEdit())} aria-expanded={editing}>
-            {editing ? 'Close' : 'Edit'}
-          </Button>
-        </div>
-      </div>
-      {editing && (
-        <form onSubmit={save} className="mt-3 space-y-2 rounded-md border border-stone-200 bg-surface p-3">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-stone-600">Item</span>
-            <input className={inputClass} value={label} onChange={(e) => setLabel(e.target.value)} required />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-stone-600">Note</span>
-            <textarea className={`${inputClass} min-h-16`} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-stone-700">
-            <input type="checkbox" checked={item.repeating} onChange={(e) => void actions.updateItem(item.id, { repeating: e.target.checked })} />
-            Repeating item (for example, one row per project batch)
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
-            <Button onClick={() => setEditing(false)}>Cancel</Button>
-            <span className="flex-1" />
-            {confirmDelete ? (
-              <>
-                <Button variant="danger" onClick={() => void actions.deleteItem(item.id)}>
-                  Delete item
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                  Keep
-                </Button>
-              </>
-            ) : (
-              <Button variant="ghost" className="text-rose-700" onClick={() => setConfirmDelete(true)}>
-                Delete
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
-    </li>
-  )
-}
-
-function AddItemForm({ fileId }: { fileId: string }) {
-  const { actions } = useStore()
-  const [label, setLabel] = useState('')
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    if (!label.trim()) return
-    const created = await actions.addItem(fileId, label)
-    if (created) setLabel('')
-  }
-
-  return (
-    <form onSubmit={add} className="flex gap-2">
-      <input
-        className={inputClass}
-        placeholder="New checklist item"
-        aria-label="New checklist item"
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-      <Button type="submit" disabled={!label.trim()}>
-        Add item
-      </Button>
-    </form>
   )
 }

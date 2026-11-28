@@ -3,7 +3,7 @@ import { hasPerson } from '../lib/faculty'
 import { average } from '../lib/scoring'
 import { useStore } from '../store'
 import type { Faculty } from '../types'
-import { StaffDatalist } from './FileEditor'
+import { StaffDatalist } from './FileDetails'
 import { FileLine, Panel, useScoredFiles, useViewPeriod } from './Insights'
 import { Badge, Button, Chevron, Collapse, inputClass, Pct } from './ui'
 

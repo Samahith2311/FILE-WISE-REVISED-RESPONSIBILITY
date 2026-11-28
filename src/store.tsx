@@ -26,8 +26,10 @@ export interface Actions {
   /** Resolves true when saved. An empty remark removes it. */
   setRemark(fileId: string, period: Period, remark: string): Promise<boolean>
   addItem(fileId: string, label: string): Promise<ChecklistItem | undefined>
-  updateItem(itemId: string, patch: ItemPatch): Promise<void>
-  deleteItem(itemId: string): Promise<void>
+  /** Resolves true when saved. */
+  updateItem(itemId: string, patch: ItemPatch): Promise<boolean>
+  /** Resolves true when deleted. */
+  deleteItem(itemId: string): Promise<boolean>
   addFile(input: NewFileInput): Promise<DeptFile | undefined>
   deleteFile(fileId: string): Promise<void>
   addAcademicYear(ay: string): Promise<boolean>
@@ -115,8 +117,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setRemark: async (fileId, period, remark) =>
         (await run((u) => repo.setRemark(fileId, period, remark, u).then(() => true))) ?? false,
       addItem: (fileId, label) => run((u) => repo.addItem(fileId, label, u)),
-      updateItem: (id, patch) => run((u) => repo.updateItem(id, patch, u)),
-      deleteItem: (id) => run((u) => repo.deleteItem(id, u)),
+      updateItem: async (id, patch) => (await run((u) => repo.updateItem(id, patch, u).then(() => true))) ?? false,
+      deleteItem: async (id) => (await run((u) => repo.deleteItem(id, u).then(() => true))) ?? false,
       addFile: (input) => run((u) => repo.addFile(input, u)),
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
       addAcademicYear: async (ay) => (await run((u) => repo.addAcademicYear(ay, u).then(() => true))) ?? false,
