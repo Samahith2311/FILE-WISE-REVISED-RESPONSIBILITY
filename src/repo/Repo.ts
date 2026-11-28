@@ -52,8 +52,6 @@ export interface Repo {
   // Admin housekeeping (Phase 5).
   addFile(input: NewFileInput, actor: User): Promise<DeptFile>
   deleteFile(fileId: string, actor: User): Promise<void>
-  /** Adds a year. Checklists carry over; statuses start empty (not completed). */
-  addAcademicYear(ay: string, actor: User): Promise<void>
   /** Adds a year to one file's list (and to the catalogue if it is new). */
   addFileYear(fileId: string, ay: string, actor: User): Promise<void>
   /** Removes a year from one file's list. Its statuses and remarks are kept but no longer count. */

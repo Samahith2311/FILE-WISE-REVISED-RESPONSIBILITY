@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../store'
 import { BACKEND } from '../lib/supabase'
-import { AddYearControl, ExportButton } from './AdminForms'
+import { ExportButton } from './AdminForms'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
 
 /** Thin navy strip above everything, as on mitmysore.in. */
@@ -69,10 +69,9 @@ export function Header({ children }: { children?: ReactNode }) {
               <p className="text-xs text-stone-600">QAR / NBA file tracking</p>
             </div>
 
-            {isAdmin && (
+            {isAdmin && BACKEND === 'local' && (
               <div className="flex flex-wrap items-center gap-2">
-                <AddYearControl />
-                {BACKEND === 'local' && <ExportButton />}
+                <ExportButton />
               </div>
             )}
 

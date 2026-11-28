@@ -216,10 +216,6 @@ export class SupabaseRepo implements Repo {
     this.apply('files', null, row)
   }
 
-  async addAcademicYear(ay: string, actor: User): Promise<void> {
-    await this.rpc(actor, 'add_academic_year', { p_ay: ay })
-  }
-
   async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
     this.guard(actor)
     const file = this.requireFile(fileId)

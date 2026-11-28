@@ -4,62 +4,6 @@ import type { DomainId } from '../types'
 import { StaffDatalist } from './FileDetails'
 import { Button, inputClass } from './ui'
 
-/** "2026-27" -> "2027-28". */
-export function nextAcademicYear(ay: string | undefined): string {
-  const start = Number(ay?.slice(0, 4))
-  if (!Number.isFinite(start) || start < 2000) return ''
-  return `${start + 1}-${String((start + 2) % 100).padStart(2, '0')}`
-}
-
-/** Header action: add an academic year. Checklists carry over, statuses start empty. */
-export function AddYearControl() {
-  const { state, actions } = useStore()
-  const [open, setOpen] = useState(false)
-  const [ay, setAy] = useState('')
-
-  if (!state) return null
-
-  if (!open) {
-    return (
-      <Button
-        variant="ghost"
-        onClick={() => {
-          setAy(nextAcademicYear(state.academicYears[state.academicYears.length - 1]))
-          setOpen(true)
-        }}
-      >
-        Add year
-      </Button>
-    )
-  }
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    if (await actions.addAcademicYear(ay)) setOpen(false)
-  }
-
-  return (
-    <form onSubmit={add} className="flex items-center gap-1.5">
-      <input
-        className={`${inputClass} w-24`}
-        value={ay}
-        onChange={(e) => setAy(e.target.value)}
-        placeholder="2027-28"
-        aria-label="New academic year"
-        pattern="\d{4}-\d{2}"
-        required
-        autoFocus
-      />
-      <Button type="submit" variant="primary" title="Keeps all checklists and starts every status at Not completed">
-        Add
-      </Button>
-      <Button variant="ghost" onClick={() => setOpen(false)}>
-        Cancel
-      </Button>
-    </form>
-  )
-}
-
 function nextCode(codes: string[], domain: DomainId): string {
   const nums = codes.map((c) => Number(/^[ADP](\d+)/.exec(c)?.[1] ?? 0))
   return `${domain}${String(Math.max(0, ...nums) + 1).padStart(2, '0')}`

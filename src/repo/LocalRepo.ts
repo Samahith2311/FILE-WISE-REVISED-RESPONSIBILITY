@@ -171,16 +171,6 @@ export class LocalRepo implements Repo {
     })
   }
 
-  async addAcademicYear(ay: string, actor: User): Promise<void> {
-    await this.commit(actor, (s) => {
-      const year = ay.trim()
-      if (!/^\d{4}-\d{2}$/.test(year)) throw new Error('Academic year must look like 2027-28.')
-      if (s.academicYears.includes(year)) throw new Error(`${year} already exists.`)
-      s.academicYears = [...s.academicYears, year].sort()
-      return { what: `Added academic year ${year} (checklists kept, statuses reset)` }
-    })
-  }
-
   async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
     await this.commit(actor, (s) => {
       const file = this.requireFile(s, fileId)
