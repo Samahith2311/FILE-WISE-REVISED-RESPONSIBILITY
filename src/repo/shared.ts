@@ -3,6 +3,7 @@ import type { ChecklistItem, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPat
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
   title: 'title',
+  description: 'description',
   maintainer: 'maintainer',
   previousMaintainer: 'previous maintainer',
   presentedIn: 'presented in',
@@ -25,6 +26,7 @@ export function newFile(input: NewFileInput, existing: DeptFile[]): DeptFile {
     domain: input.domain,
     order: 0,
     title: input.title.trim(),
+    description: '',
     proposedTitle: false,
     group: /^(P\d{2})\.\d+$/.exec(code)?.[1] ?? null,
     container: null,

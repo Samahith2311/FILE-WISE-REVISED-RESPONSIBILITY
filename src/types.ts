@@ -21,6 +21,8 @@ export interface DeptFile {
   domain: DomainId
   order: number
   title: string
+  /** One line under the title saying what the file holds. */
+  description: string
   proposedTitle: boolean
   /** Parent code for sub-parts, e.g. "P08" for P08.1. */
   group: string | null
@@ -103,6 +105,7 @@ export type FilePatch = Partial<
   Pick<
     DeptFile,
     | 'title'
+    | 'description'
     | 'maintainer'
     | 'previousMaintainer'
     | 'presentedIn'

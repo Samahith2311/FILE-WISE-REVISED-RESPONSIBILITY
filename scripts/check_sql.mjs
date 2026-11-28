@@ -148,6 +148,10 @@ await as(ADMIN, async () => {
   )
   const same = await one(`select (select xmin::text from public.files where id = 'A14') = (select xmin::text from public.activity_log order by id desc limit 1) v`)
   assert.equal(same.v, true, 'log row and edit share one transaction')
+  assert.deepEqual(
+    await logged(`update public.files set description = 'Final CIE marks of every course' where id = 'A14'`),
+    [entry('Edited description of A14', 'A14')],
+  )
   assert.deepEqual(await logged(`update public.files set updated_at = now() where id = 'A14'`), [])
   assert.deepEqual(await logged(`update public.files set notes = 'n' where id = 'A14'`), [])
 
@@ -271,8 +275,19 @@ const counts = await one(`select
   (select count(*)::int from public.files where domain = 'D') d, (select count(*)::int from public.files where domain = 'A') a,
   (select count(*)::int from public.files where domain = 'P') p, (select count(*)::int from public.checklist_items) i,
   (select count(*)::int from public.faculty) fa, (select count(*)::int from public.criteria) c,
+  (select count(*)::int from public.files where description <> '') described,
   (select string_agg(code, ',' order by sort_order) from public.files where domain = 'D') dorder`)
-assert.deepEqual([counts.d, counts.a, counts.p, counts.i, counts.fa, counts.c], [33, 52, 31, 460, 31, 9])
+assert.deepEqual([counts.d, counts.a, counts.p, counts.i, counts.fa, counts.c, counts.described], [33, 52, 31, 460, 31, 9, 116])
 assert.ok(counts.dorder.startsWith('D01,D02') && counts.dorder.includes('D12,D13,D14'))
-ok('seed.sql loads twice: 33 D, 52 A, 31 P, 460 items, 31 faculty, 9 criteria')
+ok('seed.sql loads twice: 33 D, 52 A, 31 P, 460 items, 31 faculty, 9 criteria, every file described')
+
+// The description migration fills empty descriptions on a database that already has the files.
+await db.exec(`update public.files set description = '' where id in ('A08', 'D13'); update public.files set description = 'Kept' where id = 'A14';`)
+const backfill = readFileSync(join(dir, '20261128000100_file_description.sql'), 'utf8')
+await db.exec(backfill.slice(backfill.indexOf('update public.files f')))
+const filled = await one(`select
+  (select description from public.files where id = 'A08') a08, (select description from public.files where id = 'A14') a14,
+  (select count(*)::int from public.files where description = '') empty`)
+assert.deepEqual(filled, { a08: 'Batch list, guide allotment, reviews and final reports of major projects.', a14: 'Kept', empty: 0 })
+ok('description backfill fills only empty descriptions')
 console.log('All SQL checks passed.')

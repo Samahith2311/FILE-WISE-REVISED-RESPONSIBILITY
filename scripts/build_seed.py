@@ -1,4 +1,4 @@
-"""Build src/data/seed.json from scripts/allocation.docx.
+"""Build src/data/seed.json from scripts/allocation.docx and scripts/descriptions.json.
 
 Usage:  python scripts/build_seed.py
 Needs:  pip install python-docx
@@ -25,6 +25,9 @@ except ImportError:  # pragma: no cover
 ROOT = Path(__file__).resolve().parent.parent
 DOCX = ROOT / "scripts" / "allocation.docx"
 OUT = ROOT / "src" / "data" / "seed.json"
+# One-line description per file code, shown under the title.
+DESCRIPTIONS = ROOT / "scripts" / "descriptions.json"
+MAX_DESCRIPTION_WORDS = 15
 
 DOMAINS = [
     {"id": "D", "name": "Department", "range": "D01 to D33"},
@@ -206,6 +209,7 @@ def read_table(table, domain: str) -> list[dict]:
                 "domain": domain,
                 "order": 0,
                 "title": title,
+                "description": "",
                 "proposedTitle": proposed_title,
                 "group": m.group(1) if m else None,
                 "container": None,
@@ -248,6 +252,7 @@ def main() -> None:
             "domain": "D",
             "order": 0,
             "title": D13["title"],
+            "description": "",
             "proposedTitle": False,
             "group": None,
             "container": "A",
@@ -290,6 +295,19 @@ def main() -> None:
     expected = {"D": 33, "A": 52, "P": 31}
     if counts != expected:
         sys.exit(f"Row counts {counts} do not match expected {expected}")
+
+    descriptions = json.loads(DESCRIPTIONS.read_text(encoding="utf-8"))
+    codes = {f["code"] for f in files}
+    if codes != set(descriptions):
+        sys.exit(
+            f"{DESCRIPTIONS.name} does not match the files. Missing: {sorted(codes - set(descriptions))}, "
+            f"extra: {sorted(set(descriptions) - codes)}"
+        )
+    for f in files:
+        text = descriptions[f["code"]].strip()
+        if not text or len(text.split()) >= MAX_DESCRIPTION_WORDS:
+            sys.exit(f"Description of {f['code']} must have 1 to {MAX_DESCRIPTION_WORDS - 1} words.")
+        f["description"] = text
 
     faculty = [
         {"id": str(uuid.uuid5(FACULTY_NS, name)), "name": name, "designation": "", "active": True}

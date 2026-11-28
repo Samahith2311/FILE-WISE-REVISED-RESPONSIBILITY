@@ -18,6 +18,7 @@ export interface FileRow {
   domain: DomainId
   sort_order: number
   title: string
+  description: string
   proposed_title: boolean
   group_code: string | null
   container: DomainId | null
@@ -74,6 +75,7 @@ export function toFile(r: FileRow): DeptFile {
     domain: r.domain,
     order: r.sort_order,
     title: r.title,
+    description: r.description ?? '',
     proposedTitle: r.proposed_title,
     group: r.group_code,
     container: r.container,
@@ -104,6 +106,7 @@ export function fileToRow(f: DeptFile): FileRow {
 export function filePatchToRow(p: FilePatch): Partial<FileRow> {
   const row: Partial<FileRow> = {}
   if (p.title !== undefined) row.title = p.title
+  if (p.description !== undefined) row.description = p.description
   if (p.maintainer !== undefined) row.maintainer = p.maintainer
   if (p.previousMaintainer !== undefined) row.previous_maintainer = p.previousMaintainer
   if (p.presentedIn !== undefined) {

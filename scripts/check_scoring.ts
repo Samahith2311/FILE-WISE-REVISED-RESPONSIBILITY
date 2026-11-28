@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
 import { bandColor, bandFor, computeScores, currentPeriod, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
-import { initialState } from '../src/repo/initialState'
+import { initialState, migrate } from '../src/repo/initialState'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
 const ODD: Period = { ay: '2026-27', sem: 'Odd' }
@@ -25,6 +25,7 @@ function file(code: string, domain: DomainId, container: DomainId | null = null)
     domain,
     order: 0,
     title: code,
+    description: '',
     proposedTitle: false,
     group: null,
     container,
@@ -215,6 +216,22 @@ check('D13 is a container with no checklist', () => {
 })
 check('every other file has four starter items', () => {
   for (const f of seed.files) if (!f.container) assert.equal(seed.items.filter((i) => i.fileId === f.id).length, 4, f.code)
+})
+check('every file has a one-line description under 15 words', () => {
+  for (const f of seed.files) {
+    const words = f.description.trim().split(/\s+/).filter(Boolean).length
+    assert.ok(words > 0 && words < 15, `${f.code}: ${words} words`)
+  }
+})
+check('older local data gains the seed descriptions when migrated', () => {
+  const old = initialState() as unknown as { version: number; files: Array<Record<string, unknown>> }
+  old.version = 2
+  for (const f of old.files) delete f.description
+  ;(old.files.find((f) => f.id === 'A08') as Record<string, unknown>).title = 'Edited title'
+  const migrated = migrate(old as unknown as AppState)!
+  const a08 = migrated.files.find((f) => f.id === 'A08')!
+  assert.equal(a08.title, 'Edited title')
+  assert.equal(a08.description, 'Batch list, guide allotment, reviews and final reports of major projects.')
 })
 check('fresh seed scores 0 everywhere (default not completed)', () => {
   const r = computeScores(seed, ODD)
