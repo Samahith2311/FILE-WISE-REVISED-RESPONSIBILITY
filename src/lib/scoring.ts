@@ -1,7 +1,8 @@
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../types'
 
 /**
- * Calendar months (1 = January) of each semester.
+ * Calendar months (1 = January) of each semester. The academic year starts in the
+ * first month of Odd, so the year start comes from this too.
  *
  * TODO(confirm): Odd = August to January and Even = February to July are assumed.
  * Confirm the month ranges with the department.
@@ -11,24 +12,40 @@ export const SEMESTER_MONTHS: Record<Semester, number[]> = {
   Even: [2, 3, 4, 5, 6, 7],
 }
 
-/** The latest academic year in state, with the semester that matches today's month. */
-export function currentPeriod(academicYears: string[], today = new Date()): Period | null {
-  const ay = [...academicYears].sort().at(-1)
-  if (!ay) return null
-  return { ay, sem: SEMESTER_MONTHS.Even.includes(today.getMonth() + 1) ? 'Even' : 'Odd' }
+const pad2 = (n: number) => String(n % 100).padStart(2, '0')
+
+function yearOf(startYear: number): string {
+  return `${startYear}-${pad2(startYear + 1)}`
+}
+
+/** The academic year and semester that contain `today`. Depends on the date only. */
+export function currentPeriod(today = new Date()): Period {
+  const month = today.getMonth() + 1
+  const startYear = month >= SEMESTER_MONTHS.Odd[0]! ? today.getFullYear() : today.getFullYear() - 1
+  return { ay: yearOf(startYear), sem: SEMESTER_MONTHS.Even.includes(month) ? 'Even' : 'Odd' }
+}
+
+/** Every file starts with the years from here to the current one. */
+export const FIRST_FILE_YEAR = '2022-23'
+
+/** FIRST_FILE_YEAR up to the academic year of `today`. */
+export function defaultFileYears(today = new Date()): string[] {
+  const last = Number(currentPeriod(today).ay.slice(0, 4))
+  const years: string[] = []
+  for (let y = Number(FIRST_FILE_YEAR.slice(0, 4)); y <= last; y++) years.push(yearOf(y))
+  return years
 }
 
 /** Every year times Odd and Even, newest first, leaving out periods after `current`. */
 export function periodsUpTo(academicYears: string[], current: Period): Period[] {
-  const all = [...academicYears]
+  return [...academicYears]
     .sort()
     .reverse()
     .flatMap((ay): Period[] => [
       { ay, sem: 'Even' },
       { ay, sem: 'Odd' },
     ])
-  const start = all.findIndex((p) => p.ay === current.ay && p.sem === current.sem)
-  return start < 0 ? all : all.slice(start)
+    .filter((p) => p.ay < current.ay || (p.ay === current.ay && (p.sem === 'Odd' || current.sem === 'Even')))
 }
 
 export function periodLabel(period: Period): string {

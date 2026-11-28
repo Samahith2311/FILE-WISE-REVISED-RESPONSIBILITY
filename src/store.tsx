@@ -45,8 +45,8 @@ interface Store {
   state: AppState | null
   user: User | null
   isAdmin: boolean
-  /** Latest academic year and today's semester; null until data is loaded. */
-  currentPeriod: Period | null
+  /** The academic year and semester that contain today. */
+  currentPeriod: Period
   /** Scores for any period, computed once per period and state. Null until data is loaded. */
   scoresFor(period: Period): Scores | null
   error: string | null
@@ -93,8 +93,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const years = state?.academicYears
-  const current = useMemo(() => (years ? currentPeriod(years) : null), [years])
+  const current = useMemo(() => currentPeriod(), [])
   const cache = useMemo(() => (state ? scoreCache(state) : null), [state])
 
   const run = useCallback(async <T,>(fn: (actor: User) => Promise<T>): Promise<T | undefined> => {

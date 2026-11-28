@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
-import { bandColor, bandFor, computeScores, currentPeriod, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
+import { bandColor, bandFor, computeScores, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
@@ -112,14 +112,19 @@ check('domain with no scorable files is null; overall uses the rest', () => {
 
 console.log('Periods')
 
-check('current period: latest year, semester from the month (Odd Aug-Jan, Even Feb-Jul)', () => {
-  const years = ['2026-27', '2025-26']
-  assert.deepEqual(currentPeriod(years, new Date(2026, 10, 28)), { ay: '2026-27', sem: 'Odd' }) // Nov
-  assert.deepEqual(currentPeriod(years, new Date(2027, 0, 15)), { ay: '2026-27', sem: 'Odd' }) // Jan
-  assert.deepEqual(currentPeriod(years, new Date(2027, 1, 1)), { ay: '2026-27', sem: 'Even' }) // Feb
-  assert.deepEqual(currentPeriod(years, new Date(2027, 6, 31)), { ay: '2026-27', sem: 'Even' }) // Jul
-  assert.deepEqual(currentPeriod(years, new Date(2027, 7, 1)), { ay: '2026-27', sem: 'Odd' }) // Aug
-  assert.equal(currentPeriod([]), null)
+check('current period comes from the date only (Odd Aug-Jan, Even Feb-Jul)', () => {
+  assert.deepEqual(currentPeriod(new Date(2026, 10, 28)), { ay: '2026-27', sem: 'Odd' }) // Nov
+  assert.deepEqual(currentPeriod(new Date(2027, 0, 15)), { ay: '2026-27', sem: 'Odd' }) // Jan
+  assert.deepEqual(currentPeriod(new Date(2027, 1, 1)), { ay: '2026-27', sem: 'Even' }) // Feb
+  assert.deepEqual(currentPeriod(new Date(2027, 6, 31)), { ay: '2026-27', sem: 'Even' }) // Jul
+  assert.deepEqual(currentPeriod(new Date(2027, 7, 1)), { ay: '2027-28', sem: 'Odd' }) // Aug
+  assert.deepEqual(currentPeriod(new Date(1999, 11, 31)), { ay: '1999-00', sem: 'Odd' }) // century wrap
+})
+
+check('default file years run from 2022-23 to the current year', () => {
+  assert.deepEqual(defaultFileYears(new Date(2026, 10, 28)), ['2022-23', '2023-24', '2024-25', '2025-26', '2026-27'])
+  assert.deepEqual(defaultFileYears(new Date(2027, 7, 1)).at(-1), '2027-28')
+  assert.deepEqual(defaultFileYears(new Date(2023, 0, 5)), ['2022-23'])
 })
 
 check('periods newest first, stopping at the current period', () => {
@@ -133,6 +138,13 @@ check('periods newest first, stopping at the current period', () => {
     '2024-25 Odd',
   ])
   assert.deepEqual(labels(periodsUpTo(years, { ay: '2026-27', sem: 'Even' })).slice(0, 2), ['2026-27 Even', '2026-27 Odd'])
+})
+
+check('a future year in the list changes nothing up to the current period', () => {
+  const years = ['2025-26', '2026-27', '2024-25']
+  const odd: Period = { ay: '2026-27', sem: 'Odd' }
+  assert.deepEqual(periodsUpTo([...years, '2027-28'], odd), periodsUpTo(years, odd))
+  assert.deepEqual(periodsUpTo(['2027-28'], odd), [])
 })
 
 check('per-period file scores: each period scored on its own statuses', () => {

@@ -45,7 +45,7 @@ export function FileLine({ file, score }: { file: DeptFile; score: number | null
 /** A view's own period, starting at the current period, and the picker that changes it. */
 export function useViewPeriod(): [Period, ReactNode] {
   const { state, currentPeriod } = useStore()
-  const [period, setPeriod] = useState<Period>(() => currentPeriod ?? { ay: '', sem: 'Odd' })
+  const [period, setPeriod] = useState<Period>(currentPeriod)
   return [period, <PeriodPicker years={state?.academicYears ?? []} value={period} onChange={setPeriod} />]
 }
 
