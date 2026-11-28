@@ -21,6 +21,11 @@ const TEXT: Record<BandColor, string> = {
   grey: 'text-stone-600',
 }
 
+/** Background class for a score's band, for dots and other small marks. */
+export function bandBg(score: number | null): string {
+  return BAR[bandColor(score)]
+}
+
 export function pctText(score: number | null): string {
   const r = roundScore(score)
   return r === null ? '--' : `${r}%`

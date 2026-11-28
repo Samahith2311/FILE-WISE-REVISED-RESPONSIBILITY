@@ -9,7 +9,7 @@
 
 /*
  * MIT Mysore brand tokens (from mitmysore.in). Every colour the app uses for the brand lives here.
- * Contrast on white: navy 10.3:1, navy-deep 20:1, amber-ink 6.1:1, band-red 6.5:1.
+ * Contrast on white: navy 10.3:1, navy-deep 20:1, amber-ink 6.1:1, band-red 6.5:1, orange-ink 5.4:1.
  * White on orange is only 3.4:1, so orange is for accents, borders and focus rings, never behind white text.
  */
 @theme {
@@ -19,6 +19,8 @@
   --color-navy: #29398a;
   --color-navy-deep: #00062b;
   --color-orange: #f35728;
+  /* Orange for small text, where the brand orange fails AA. */
+  --color-orange-ink: #bf3b14;
   --color-amber: #ffa100;
   --color-gold: #fec42d;
   --color-surface: #f7f7f7;

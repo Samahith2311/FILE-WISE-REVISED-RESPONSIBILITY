@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, Period } from '../types'
@@ -22,8 +22,14 @@ export function matchesQuery(file: DeptFile, query: string): boolean {
   return [file.code, file.title, file.maintainer].some((v) => v.toLowerCase().includes(q))
 }
 
+/** Asks one row to open and scroll into view; `n` changes on every request so a repeat works. */
+export interface FileFocus {
+  id: string
+  n: number
+}
+
 /** Ordered list of file rows. Container files (D13) expand into their own list. */
-export function FileList({ files, query = '' }: { files: DeptFile[]; query?: string }) {
+export function FileList({ files, query = '', focus = null }: { files: DeptFile[]; query?: string; focus?: FileFocus | null }) {
   const { state } = useStore()
   if (!state) return null
 
@@ -46,7 +52,14 @@ export function FileList({ files, query = '' }: { files: DeptFile[]; query?: str
   return (
     <ul className="divide-y divide-stone-200">
       {rows.map(({ file, children, forceOpen }) => (
-        <FileRow key={file.id} file={file} childFiles={children} forceOpen={forceOpen} query={query} />
+        <FileRow
+          key={file.id}
+          file={file}
+          childFiles={children}
+          forceOpen={forceOpen}
+          query={query}
+          focus={focus?.id === file.id ? focus.n : 0}
+        />
       ))}
     </ul>
   )
@@ -66,17 +79,21 @@ function FileRow({
   childFiles,
   forceOpen,
   query,
+  focus,
 }: {
   file: DeptFile
   childFiles: DeptFile[] | null
   forceOpen: boolean
   query: string
+  /** Non-zero when this row was asked to open and scroll into view. */
+  focus: number
 }) {
   const { state, isAdmin, actions } = useStore()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const rowRef = useRef<HTMLLIElement>(null)
   const items = useMemo(
     () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
     [state?.items, file.id],
@@ -85,6 +102,14 @@ function FileRow({
   const panelId = `file-panel-${file.id}`
   const formId = `edit-${file.id}`
   const update: UpdateDraft = (change) => setEditing((e) => e && { ...e, draft: { ...e.draft, ...change } })
+
+  useEffect(() => {
+    if (!focus) return
+    setOpen(true)
+    // Wait for the domain panel and this row to finish opening before scrolling.
+    const timer = setTimeout(() => rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+    return () => clearTimeout(timer)
+  }, [focus])
 
   function startEdit() {
     setEditing({ initial: file, items, draft: draftOf(file, items) })
@@ -107,7 +132,7 @@ function FileRow({
   }
 
   return (
-    <li className="flex items-stretch">
+    <li ref={rowRef} className="flex scroll-mt-20 items-stretch">
       <form id={formId} onSubmit={save} />
       <div className={`min-w-0 flex-1 border-l-4 transition-colors ${editing ? 'border-l-orange' : expanded ? 'border-l-navy' : 'border-l-transparent'}`}>
         {editing ? (
