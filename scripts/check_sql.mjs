@@ -55,6 +55,7 @@ await db.exec(`
     ('D13', 'D13', 'D', 13000, 'Academic files', 'Lokesh T P', '', '', '{}', 'A'),
     ('D32', 'D32', 'D', 32000, 'Board of Examiners', 'Akshatha M (proposed)', 'C3', 'Malashree M S', '{C9}', null);
   insert into public.checklist_items (id, file_id, sort_order, label) values ('A13-i1', 'A13', 1, 'Data collected');
+  insert into public.file_remarks (file_id, ay, sem, remark) values ('A13', '2026-27', 'Odd', 'Waiting for the HoD signature');
 `)
 
 async function as(user, fn) {
@@ -108,6 +109,10 @@ await as(VIEWER, async () => {
   const upd = await db.query(`update public.files set title = 'hacked' where id = 'A13' returning id`)
   assert.equal(upd.rows.length, 0)
   await rejects(`insert into public.item_status (item_id, ay, sem, status) values ('A13-i1','2026-27','Odd','completed')`, '42501')
+  await rejects(`insert into public.file_remarks (file_id, ay, sem, remark) values ('A14','2026-27','Odd','forged')`, '42501')
+  assert.equal((await db.query(`update public.file_remarks set remark = 'hacked' returning file_id`)).rows.length, 0)
+  assert.equal((await db.query(`delete from public.file_remarks returning file_id`)).rows.length, 0)
+  assert.equal((await one(`select remark from public.file_remarks where file_id = 'A13'`)).remark, 'Waiting for the HoD signature')
   await rejects(`select public.rename_faculty((select id from public.faculty where name='Gagan P'), 'X')`, '42501')
   await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true)`, '42501')
   await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}')`, '42501')
@@ -125,7 +130,8 @@ await as(VIEWER, async () => {
 assert.equal((await one(`select title from public.files where id='A13'`)).title, 'Internal assessment records')
 assert.equal((await one(`select role from public.profiles where user_id='${VIEWER}'`)).role, 'viewer')
 assert.equal((await one(`select count(*)::int c from public.activity_log`)).c, 0)
-ok('viewer writes, RPCs and log writes are refused; viewer reads files and only its own profile')
+assert.equal((await one(`select remark from public.file_remarks where file_id = 'A13'`)).remark, 'Waiting for the HoD signature')
+ok('viewer writes (remarks included), RPCs and log writes are refused; viewer reads files, remarks and only its own profile')
 
 await db.exec(`set role anon;`)
 assert.equal((await db.query(`select * from public.files`)).rows.length, 0)
@@ -170,6 +176,16 @@ await as(ADMIN, async () => {
   // the status row cascades with the item; only the item is logged
   assert.deepEqual(await logged(`delete from public.checklist_items where id = 'A14-i1'`), [entry('Deleted checklist item "Marks uploaded" from A14', 'A14')])
 
+  const remark = (text) => `insert into public.file_remarks (file_id, ay, sem, remark) values ('A14', '2026-27', 'Odd', '${text}')
+    on conflict (file_id, ay, sem) do update set remark = excluded.remark, updated_at = now()`
+  assert.deepEqual(await logged(remark('Marks of two courses missing')), [entry('Edited remark on A14 (2026-27 Odd)', 'A14')])
+  assert.deepEqual(await logged(remark('Marks of two courses missing')), [])
+  assert.deepEqual(await logged(remark('Marks of one course missing')), [entry('Edited remark on A14 (2026-27 Odd)', 'A14')])
+  assert.deepEqual(
+    await logged(`delete from public.file_remarks where file_id = 'A14'`),
+    [entry('Removed remark on A14 (2026-27 Odd)', 'A14')],
+  )
+
   assert.deepEqual(await logged(`insert into public.faculty (name) values ('Test Person')`), [entry('Added faculty Test Person')])
   assert.deepEqual(
     await logged(`update public.faculty set designation = 'Lecturer', active = false where name = 'Test Person'`),
@@ -193,12 +209,14 @@ await as(ADMIN, async () => {
   await rejects(`update public.files set notes = 'unlogged' where id = 'A14'`, '23514')
   await rejects(`insert into public.item_status (item_id, ay, sem, status) values ('A13-i1', '2026-27', 'Even', 'completed')`, '23514')
   await rejects(`insert into public.checklist_items (id, file_id, label) values ('A14-i2', 'A14', 'x')`, '23514')
+  await rejects(`insert into public.file_remarks (file_id, ay, sem, remark) values ('A14', '2026-27', 'Even', 'unlogged')`, '23514')
 })
+assert.equal((await one(`select count(*)::int c from public.file_remarks where file_id = 'A14'`)).c, 0)
 await db.exec(`alter table public.activity_log drop constraint log_fails`)
 assert.equal((await one(`select notes from public.files where id = 'A14'`)).notes, 'n')
 assert.equal((await one(`select count(*)::int c from public.item_status where sem = 'Even'`)).c, 0)
 assert.equal((await one(`select count(*)::int c from public.checklist_items where id = 'A14-i2'`)).c, 0)
-ok('admin edits to files, items, statuses, faculty, criteria and years log one row each, atomically; admin cannot write the log')
+ok('admin edits to files, items, statuses, remarks, faculty, criteria and years log one row each, atomically; admin cannot write the log')
 
 // admin RPCs
 await as(ADMIN, async () => {
@@ -252,9 +270,10 @@ await as(ADMIN, async () => {
     ['Added academic year 2028-29 (checklists kept, statuses reset)', 'Edited notes of A14'],
   )
 
-  // cascade: deleting a file removes its items and statuses, and logs one row
+  // cascade: deleting a file removes its items, statuses and remarks, and logs one row
   assert.deepEqual(await logged(`delete from public.files where id='A13'`), [entry('Deleted file A13 "Internal assessment records"')])
   assert.equal((await one(`select count(*)::int c from public.item_status`)).c, 0)
+  assert.equal((await one(`select count(*)::int c from public.file_remarks`)).c, 0)
   // older rows about A13 stay in the log, unlinked from the deleted file
   const a13log = await one(`select count(*) filter (where file_id = 'A13')::int linked, count(*) filter (where what like '% in A13 as %')::int kept from public.activity_log`)
   assert.deepEqual(a13log, { linked: 0, kept: 2 })
@@ -262,8 +281,9 @@ await as(ADMIN, async () => {
 ok('admin upsert, rename, reassign, bulk criteria (atomic), add year, cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
-assert.equal(pub.rows.length, 7)
-ok('7 tables in supabase_realtime')
+assert.equal(pub.rows.length, 8)
+assert.ok(pub.rows.some((r) => r.tablename === 'file_remarks'))
+ok('8 tables in supabase_realtime, file_remarks included')
 
 // The seed loads on top (twice, to prove it is re-runnable) and keeps the docx order.
 const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8')

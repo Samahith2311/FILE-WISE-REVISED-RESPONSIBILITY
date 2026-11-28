@@ -50,6 +50,13 @@ export interface StatusRow {
   status: ItemStatus
 }
 
+export interface RemarkRow {
+  file_id: string
+  ay: string
+  sem: Semester
+  remark: string
+}
+
 export interface ActivityRow {
   id: number | string
   at: string

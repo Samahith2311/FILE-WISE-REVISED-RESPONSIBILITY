@@ -1,7 +1,7 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
 import seed from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
-import { statusKey } from '../lib/scoring'
+import { remarkKey, statusKey } from '../lib/scoring'
 import type {
   AppState,
   ChecklistItem,
@@ -37,10 +37,11 @@ import {
   type FacultyRow,
   type FileRow,
   type ItemRow,
+  type RemarkRow,
   type StatusRow,
 } from './supabaseMap'
 
-const TABLES = ['academic_years', 'faculty', 'criteria', 'files', 'checklist_items', 'item_status', 'activity_log'] as const
+const TABLES = ['academic_years', 'faculty', 'criteria', 'files', 'checklist_items', 'item_status', 'file_remarks', 'activity_log'] as const
 type Table = (typeof TABLES)[number]
 type Row = Record<string, unknown>
 interface DbError {
@@ -141,6 +142,29 @@ export class SupabaseRepo implements Repo {
         .select(),
     )
     this.apply('item_status', row)
+  }
+
+  async setRemark(fileId: string, period: Period, remark: string, actor: User): Promise<void> {
+    this.guard(actor)
+    const text = remark.trim()
+    if (!text) {
+      // Clearing a remark deletes its row; clearing one that is not there does nothing.
+      const { data, error } = await this.sb.from('file_remarks').delete().eq('file_id', fileId).eq('ay', period.ay).eq('sem', period.sem).select()
+      if (error) fail(error)
+      for (const row of (data ?? []) as RemarkRow[]) this.apply('file_remarks', null, row)
+      return
+    }
+    const { data } = await this.sb.auth.getSession()
+    const row = await this.one<RemarkRow>(
+      this.sb
+        .from('file_remarks')
+        .upsert(
+          { file_id: fileId, ay: period.ay, sem: period.sem, remark: text, updated_at: new Date().toISOString(), updated_by: data.session?.user.id ?? null },
+          { onConflict: 'file_id,ay,sem' },
+        )
+        .select(),
+    )
+    this.apply('file_remarks', row)
   }
 
   async addItem(fileId: string, label: string, actor: User): Promise<ChecklistItem> {
@@ -268,18 +292,21 @@ export class SupabaseRepo implements Repo {
   }
 
   private async fetchAll(): Promise<AppState> {
-    const [years, faculty, criteria, files, items, statuses, activity] = await Promise.all([
+    const [years, faculty, criteria, files, items, statuses, remarks, activity] = await Promise.all([
       this.all<{ ay: string }>('academic_years', ['ay'], 'ay'),
       this.all<FacultyRow>('faculty', ['name']),
       this.all<CriterionRow>('criteria', ['id']),
       this.all<FileRow>('files', ['sort_order', 'id']),
       this.all<ItemRow>('checklist_items', ['file_id', 'sort_order', 'id']),
       this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status'),
+      this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem'], 'file_id, ay, sem, remark'),
       this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT),
     ])
     if (activity.error) fail(activity.error)
     const statusMap: Record<string, ItemStatus> = {}
     for (const r of statuses) statusMap[statusKey(r.item_id, { ay: r.ay, sem: r.sem })] = r.status
+    const remarkMap: Record<string, string> = {}
+    for (const r of remarks) remarkMap[remarkKey(r.file_id, { ay: r.ay, sem: r.sem })] = r.remark
     return {
       version: STATE_VERSION,
       academicYears: years.map((y) => y.ay),
@@ -289,6 +316,7 @@ export class SupabaseRepo implements Repo {
       faculty: faculty.map(toFaculty),
       criteria: criteria.map(toCriterion).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))),
       statuses: statusMap,
+      remarks: remarkMap,
       activity: ((activity.data ?? []) as ActivityRow[]).map(toActivity),
     }
   }
@@ -396,7 +424,13 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
     case 'files': {
       const files = replaceById(s.files, row && toFile(row as unknown as FileRow), id).sort((a, b) => a.order - b.order)
       const gone = row ? [] : s.items.filter((i) => i.fileId === id).map((i) => i.id)
-      next = { ...s, files, items: row ? s.items : s.items.filter((i) => i.fileId !== id), statuses: dropStatuses(s.statuses, gone) }
+      next = {
+        ...s,
+        files,
+        items: row ? s.items : s.items.filter((i) => i.fileId !== id),
+        statuses: dropStatuses(s.statuses, gone),
+        remarks: row ? s.remarks : Object.fromEntries(Object.entries(s.remarks).filter(([k]) => !k.startsWith(`${id}|`))),
+      }
       break
     }
     case 'checklist_items': {
@@ -421,6 +455,14 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       if (row) statuses[k] = (row as StatusRow).status
       else delete statuses[k]
       next = { ...s, statuses }
+      break
+    }
+    case 'file_remarks': {
+      const k = remarkKey(String(key.file_id), { ay: String(key.ay), sem: key.sem as Semester })
+      const remarks = { ...s.remarks }
+      if (row) remarks[k] = (row as RemarkRow).remark
+      else delete remarks[k]
+      next = { ...s, remarks }
       break
     }
     case 'academic_years': {

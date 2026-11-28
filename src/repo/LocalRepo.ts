@@ -1,5 +1,5 @@
 import { applyBulkCriteria, applyReassign, applyRename, nameKey } from '../lib/faculty'
-import { STATUS_LABELS, statusKey } from '../lib/scoring'
+import { remarkKey, STATUS_LABELS, statusKey } from '../lib/scoring'
 import type {
   ActivityEntry,
   AppState,
@@ -98,6 +98,18 @@ export class LocalRepo implements Repo {
     })
   }
 
+  async setRemark(fileId: string, period: Period, remark: string, actor: User): Promise<void> {
+    const text = remark.trim()
+    await this.commit(actor, (s) => {
+      const file = this.requireFile(s, fileId)
+      const key = remarkKey(fileId, period)
+      if ((s.remarks[key] ?? '') === text) return null
+      if (text) s.remarks[key] = text
+      else delete s.remarks[key]
+      return { what: `${text ? 'Edited' : 'Removed'} remark on ${file.code} (${period.ay} ${period.sem})`, fileId }
+    })
+  }
+
   async addItem(fileId: string, label: string, actor: User): Promise<ChecklistItem> {
     let created: ChecklistItem | undefined
     await this.commit(actor, (s) => {
@@ -150,6 +162,7 @@ export class LocalRepo implements Repo {
       s.files = s.files.filter((f) => f.id !== fileId)
       s.items = s.items.filter((i) => i.fileId !== fileId)
       dropStatuses(s, itemIds)
+      for (const key of Object.keys(s.remarks)) if (key.startsWith(`${fileId}|`)) delete s.remarks[key]
       renumber(s, file.domain)
       return { what: `Deleted file ${file.code} "${file.title}"` }
     })
@@ -232,7 +245,8 @@ export class LocalRepo implements Repo {
 
   private commit(
     actor: User,
-    mutate: (draft: AppState) => { what: string; fileId?: string; fileCodes?: string[] },
+    /** Returns null when nothing changed: nothing is saved or logged. */
+    mutate: (draft: AppState) => { what: string; fileId?: string; fileCodes?: string[] } | null,
   ): Promise<void> {
     if (actor.role !== 'admin') return Promise.reject(new PermissionError())
     const run = this.queue.then(async () => {
@@ -240,7 +254,9 @@ export class LocalRepo implements Repo {
       // Start from the latest saved state (another tab may have written since we last heard).
       const base = this.read() ?? this.state!
       const draft = structuredClone(base)
-      const { what, fileId, fileCodes } = mutate(draft)
+      const change = mutate(draft)
+      if (!change) return
+      const { what, fileId, fileCodes } = change
       const entry: ActivityEntry = { id: newId('log'), at: new Date().toISOString(), who: actor.name, what, fileId, fileCodes }
       draft.activity = [entry, ...draft.activity].slice(0, ACTIVITY_LIMIT)
       this.write(draft) // throws on quota errors before memory changes

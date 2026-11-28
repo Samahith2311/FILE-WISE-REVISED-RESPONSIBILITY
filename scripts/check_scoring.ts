@@ -59,6 +59,7 @@ function sample(spec: Array<[DeptFile, ItemStatus[]]>, period: Period = ODD): Ap
     faculty: [],
     criteria: [],
     statuses,
+    remarks: {},
     activity: [],
   }
 }
@@ -232,6 +233,8 @@ check('older local data gains the seed descriptions when migrated', () => {
   const a08 = migrated.files.find((f) => f.id === 'A08')!
   assert.equal(a08.title, 'Edited title')
   assert.equal(a08.description, 'Batch list, guide allotment, reviews and final reports of major projects.')
+  assert.deepEqual(migrated.remarks, {})
+  assert.equal(migrated.version, initialState().version)
 })
 check('fresh seed scores 0 everywhere (default not completed)', () => {
   const r = computeScores(seed, ODD)

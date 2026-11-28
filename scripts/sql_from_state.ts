@@ -36,6 +36,7 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
     parts.push(
       '-- Replaces all file data. Profiles and sign-in accounts are not touched.',
       'delete from public.activity_log;',
+      'delete from public.file_remarks;',
       'delete from public.item_status;',
       'delete from public.checklist_items;',
       'delete from public.files;',
@@ -60,6 +61,11 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
       return itemIds.has(item_id) && years.has(ay) ? [{ item_id, ay, sem, status }] : []
     })
     parts.push(insert('item_status', statuses, ''))
+    const remarks = Object.entries(s.remarks ?? {}).flatMap(([key, remark]) => {
+      const [file_id = '', ay = '', sem = ''] = key.split('|')
+      return fileIds.has(file_id) && years.has(ay) ? [{ file_id, ay, sem, remark }] : []
+    })
+    parts.push(insert('file_remarks', remarks, ''))
     const log = [...s.activity].reverse().map((a) => ({
       at: a.at,
       who: a.who,

@@ -43,6 +43,8 @@ export interface Repo {
 
   updateFile(fileId: string, patch: FilePatch, actor: User): Promise<void>
   setStatus(itemId: string, period: Period, status: ItemStatus, actor: User): Promise<void>
+  /** Sets the remark on a file for one period. An empty remark (after trimming) removes it. */
+  setRemark(fileId: string, period: Period, remark: string, actor: User): Promise<void>
   addItem(fileId: string, label: string, actor: User): Promise<ChecklistItem>
   updateItem(itemId: string, patch: ItemPatch, actor: User): Promise<void>
   deleteItem(itemId: string, actor: User): Promise<void>

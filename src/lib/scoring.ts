@@ -35,6 +35,10 @@ export function periodLabel(period: Period): string {
   return `${period.ay} ${period.sem}`
 }
 
+export function remarkKey(fileId: string, period: Period): string {
+  return `${fileId}|${period.ay}|${period.sem}`
+}
+
 /**
  * Score bands, highest first. A score falls in the first band whose `min` it reaches.
  *

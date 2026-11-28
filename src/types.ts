@@ -88,6 +88,8 @@ export interface AppState {
   criteria: Criterion[]
   /** Keyed `${itemId}|${ay}|${sem}`. A missing key means not completed. */
   statuses: Record<string, ItemStatus>
+  /** Keyed `${fileId}|${ay}|${sem}`. A missing key means no remark. */
+  remarks: Record<string, string>
   /** Newest first, capped at ACTIVITY_LIMIT. */
   activity: ActivityEntry[]
 }
