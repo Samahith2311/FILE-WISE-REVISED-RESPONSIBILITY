@@ -1,4 +1,39 @@
-import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../types'
+import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../types'
+
+/**
+ * Calendar months (1 = January) of each semester.
+ *
+ * TODO(confirm): Odd = August to January and Even = February to July are assumed.
+ * Confirm the month ranges with the department.
+ */
+export const SEMESTER_MONTHS: Record<Semester, number[]> = {
+  Odd: [8, 9, 10, 11, 12, 1],
+  Even: [2, 3, 4, 5, 6, 7],
+}
+
+/** The latest academic year in state, with the semester that matches today's month. */
+export function currentPeriod(academicYears: string[], today = new Date()): Period | null {
+  const ay = [...academicYears].sort().at(-1)
+  if (!ay) return null
+  return { ay, sem: SEMESTER_MONTHS.Even.includes(today.getMonth() + 1) ? 'Even' : 'Odd' }
+}
+
+/** Every year times Odd and Even, newest first, leaving out periods after `current`. */
+export function periodsUpTo(academicYears: string[], current: Period): Period[] {
+  const all = [...academicYears]
+    .sort()
+    .reverse()
+    .flatMap((ay): Period[] => [
+      { ay, sem: 'Even' },
+      { ay, sem: 'Odd' },
+    ])
+  const start = all.findIndex((p) => p.ay === current.ay && p.sem === current.sem)
+  return start < 0 ? all : all.slice(start)
+}
+
+export function periodLabel(period: Period): string {
+  return `${period.ay} ${period.sem}`
+}
 
 /**
  * Score bands, highest first. A score falls in the first band whose `min` it reaches.
@@ -142,6 +177,20 @@ export function computeScores(
   }
 
   return { file, domain, overall: average([domain.D, domain.P]) }
+}
+
+/** computeScores for any period, each period computed once per state. Rebuild it when the state changes. */
+export function scoreCache(state: Pick<AppState, 'files' | 'items' | 'statuses'>): (period: Period) => Scores {
+  const cache = new Map<string, Scores>()
+  return (period) => {
+    const key = periodLabel(period)
+    let scores = cache.get(key)
+    if (!scores) {
+      scores = computeScores(state, period)
+      cache.set(key, scores)
+    }
+    return scores
+  }
 }
 
 export function sortFiles(files: DeptFile[]): DeptFile[] {

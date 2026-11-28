@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
-import { bandColor, bandFor, computeScores, statusKey } from '../src/lib/scoring'
+import { bandColor, bandFor, computeScores, currentPeriod, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState } from '../src/repo/initialState'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
@@ -106,6 +106,70 @@ check('domain with no scorable files is null; overall uses the rest', () => {
   const r = computeScores(st, ODD)
   assert.equal(r.domain.D, null)
   close(r.overall, 100)
+})
+
+console.log('Periods')
+
+check('current period: latest year, semester from the month (Odd Aug-Jan, Even Feb-Jul)', () => {
+  const years = ['2026-27', '2025-26']
+  assert.deepEqual(currentPeriod(years, new Date(2026, 10, 28)), { ay: '2026-27', sem: 'Odd' }) // Nov
+  assert.deepEqual(currentPeriod(years, new Date(2027, 0, 15)), { ay: '2026-27', sem: 'Odd' }) // Jan
+  assert.deepEqual(currentPeriod(years, new Date(2027, 1, 1)), { ay: '2026-27', sem: 'Even' }) // Feb
+  assert.deepEqual(currentPeriod(years, new Date(2027, 6, 31)), { ay: '2026-27', sem: 'Even' }) // Jul
+  assert.deepEqual(currentPeriod(years, new Date(2027, 7, 1)), { ay: '2026-27', sem: 'Odd' }) // Aug
+  assert.equal(currentPeriod([]), null)
+})
+
+check('periods newest first, stopping at the current period', () => {
+  const labels = (ps: Period[]) => ps.map(periodLabel)
+  const years = ['2025-26', '2026-27', '2024-25']
+  assert.deepEqual(labels(periodsUpTo(years, { ay: '2026-27', sem: 'Odd' })), [
+    '2026-27 Odd',
+    '2025-26 Even',
+    '2025-26 Odd',
+    '2024-25 Even',
+    '2024-25 Odd',
+  ])
+  assert.deepEqual(labels(periodsUpTo(years, { ay: '2026-27', sem: 'Even' })).slice(0, 2), ['2026-27 Even', '2026-27 Odd'])
+})
+
+check('per-period file scores: each period scored on its own statuses', () => {
+  const PREV_EVEN: Period = { ay: '2025-26', sem: 'Even' }
+  const st = sample([
+    [file('D01', 'D'), ['completed', 'completed']], // 2026-27 Odd: 100
+    [file('D02', 'D'), ['na', 'na']], // all N/A in 2026-27 Odd
+    [file('D13', 'D', 'A'), []],
+    [file('A01', 'A'), ['partial', 'completed']], // 2026-27 Odd: 75
+    [file('A02', 'A'), ['completed', 'not_completed']], // 2026-27 Odd: 50
+  ])
+  st.academicYears = ['2025-26', '2026-27']
+  st.statuses[statusKey('D01-i1', PREV_EVEN)] = 'partial' // D01 2025-26 Even: (0.5 + 0) / 2 = 25
+  st.statuses[statusKey('D02-i1', PREV_EVEN)] = 'completed' // D02 2025-26 Even: (1 + 0) / 2 = 50
+  st.statuses[statusKey('A01-i1', PREV_EVEN)] = 'completed' // A01 2025-26 Even: 50, A02: 0
+  const scoresFor = scoreCache(st)
+
+  const odd = scoresFor(ODD)
+  close(odd.file.get('D01'), 100)
+  assert.equal(odd.file.get('D02'), null, 'all-N/A file has no score')
+  close(odd.file.get('D13'), (75 + 50) / 2)
+
+  const prev = scoresFor(PREV_EVEN)
+  close(prev.file.get('D01'), 25)
+  close(prev.file.get('D02'), 50) // the same file scores in a period where it is not N/A
+  close(prev.file.get('D13'), (50 + 0) / 2)
+
+  const empty = scoresFor({ ay: '2025-26', sem: 'Odd' }) // no statuses at all: every item not completed
+  close(empty.file.get('D01'), 0)
+  close(empty.file.get('D02'), 0)
+  close(empty.file.get('D13'), 0)
+  close(empty.overall, 0)
+})
+
+check('score cache computes each period once and returns the same result', () => {
+  const scoresFor = scoreCache(state)
+  assert.equal(scoresFor(ODD), scoresFor({ ay: '2026-27', sem: 'Odd' }))
+  assert.notEqual(scoresFor(ODD), scoresFor(EVEN))
+  assert.deepEqual(scoresFor(ODD), computeScores(state, ODD))
 })
 
 check('bands: 95+, 80 to 94, 70 to 79, below 70, none', () => {
