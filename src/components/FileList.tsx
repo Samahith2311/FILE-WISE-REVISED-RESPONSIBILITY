@@ -28,9 +28,10 @@ export interface FileFocus {
   n: number
 }
 
-/** Ordered list of file rows. Container files (D13) expand into their own list. */
+/** Grid of file tiles, one open at a time. A container file (D13) opens into its own grid. */
 export function FileList({ files, query = '', focus = null, nested = false }: { files: DeptFile[]; query?: string; focus?: FileFocus | null; nested?: boolean }) {
   const { state } = useStore()
+  const [openId, setOpenId] = useState<string | null>(null)
   if (!state) return null
 
   type Row = { file: DeptFile; children: DeptFile[] | null; forceOpen: boolean }
@@ -50,13 +51,15 @@ export function FileList({ files, query = '', focus = null, nested = false }: { 
   }
 
   return (
-    <ul className={nested ? 'space-y-2' : 'space-y-3 bg-surface p-3 sm:p-4'}>
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${nested ? '' : 'bg-surface p-3 sm:p-4'}`}>
       {rows.map(({ file, children, forceOpen }) => (
         <FileRow
           key={file.id}
           file={file}
           childFiles={children}
           forceOpen={forceOpen}
+          open={openId === file.id}
+          setOpen={(v) => setOpenId((cur) => (v ? file.id : cur === file.id ? null : cur))}
           query={query}
           focus={focus?.id === file.id ? focus.n : 0}
         />
@@ -78,19 +81,25 @@ function FileRow({
   file,
   childFiles,
   forceOpen,
+  open,
+  setOpen,
   query,
   focus,
 }: {
   file: DeptFile
   childFiles: DeptFile[] | null
   forceOpen: boolean
+  /** True when this is the grid's open tile; the grid keeps only one. */
+  open: boolean
+  setOpen: (open: boolean) => void
   query: string
   /** Non-zero when this row was asked to open and scroll into view. */
   focus: number
 }) {
   const { state, isAdmin, actions } = useStore()
-  const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
+  // Stays true until the close animation ends, so the tile does not shrink around its own body.
+  const [wide, setWide] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const rowRef = useRef<HTMLLIElement>(null)
@@ -99,6 +108,8 @@ function FileRow({
     [state?.items, file.id],
   )
   const expanded = open || forceOpen || editing !== null
+  if (expanded && !wide) setWide(true)
+  const full = expanded || wide
   const panelId = `file-panel-${file.id}`
   const formId = `edit-${file.id}`
   const update: UpdateDraft = (change) => setEditing((e) => e && { ...e, draft: { ...e.draft, ...change } })
@@ -107,7 +118,7 @@ function FileRow({
     if (!focus) return
     setOpen(true)
     // Wait for the domain panel and this row to finish opening before scrolling.
-    const timer = setTimeout(() => rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+    const timer = setTimeout(() => rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)
     return () => clearTimeout(timer)
   }, [focus])
 
@@ -132,9 +143,9 @@ function FileRow({
   }
 
   return (
-    <li ref={rowRef} className="flex scroll-mt-20 flex-col items-stretch gap-2 sm:flex-row">
+    <li ref={rowRef} className={`flex scroll-mt-20 items-stretch ${full ? 'col-span-full flex-col gap-2 sm:flex-row' : ''}`}>
       <form id={formId} onSubmit={save} />
-      <div className={`min-w-0 flex-1 overflow-hidden rounded-lg border border-l-4 border-stone-200 bg-white shadow-sm transition-colors ${editing ? 'border-l-orange' : expanded ? 'border-l-navy' : 'border-l-stone-200'}`}>
+      <div className={`min-w-0 flex-1 overflow-hidden rounded-lg border border-l-[3px] border-stone-200 bg-white shadow-sm transition-colors ${editing ? 'border-l-orange' : 'border-l-navy'}`}>
         {editing ? (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-orange/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
             <StaffDatalist />
@@ -172,47 +183,58 @@ function FileRow({
             </div>
           </div>
         ) : (
+          // One button for both shapes, so keyboard focus survives the tile opening and closing.
           <button
             type="button"
             onClick={() => setOpen(!expanded)}
             aria-expanded={expanded}
             aria-controls={panelId}
-            className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]"
+            className={`w-full text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange ${
+              full
+                ? 'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]'
+                : 'flex h-full flex-col gap-0.5 px-3 py-2.5'
+            }`}
           >
-            <span className="pt-1.5">
-              <Chevron open={expanded} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
-                {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
-                {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
-              </div>
-              <p className="text-sm font-semibold text-navy-deep">
-                {file.title}
-                {file.proposedTitle && <span className="font-normal italic text-stone-600"> (proposed part title)</span>}
-              </p>
-              {file.description && <p className="text-xs text-stone-600">{file.description}</p>}
-            </div>
-            <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-              <span className="block text-[11px] text-stone-600">Maintainer</span>
-              <span className="block truncate text-stone-800" title={file.maintainer}>
-                {file.maintainer || muted}
-              </span>
-            </div>
-            <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-              <span className="block text-[11px] text-stone-600">Presented in</span>
-              <span className="block truncate text-stone-800" title={presentedInText(file)}>
-                {presentedInText(file) || muted}
-              </span>
-            </div>
-            <div className="col-start-2 sm:col-start-auto">
-              <CurrentScore file={file} />
-            </div>
+            {full ? (
+              <>
+                <span className="pt-1.5">
+                  <Chevron open={expanded} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+                    {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
+                    {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
+                  </div>
+                  <p className="text-sm font-semibold text-navy-deep">
+                    {file.title}
+                    {file.proposedTitle && <span className="font-normal italic text-stone-600"> (proposed part title)</span>}
+                  </p>
+                  {file.description && <p className="text-xs text-stone-600">{file.description}</p>}
+                </div>
+                <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
+                  <span className="block text-[11px] text-stone-600">Maintainer</span>
+                  <span className="block truncate text-stone-800" title={file.maintainer}>
+                    {file.maintainer || muted}
+                  </span>
+                </div>
+                <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
+                  <span className="block text-[11px] text-stone-600">Presented in</span>
+                  <span className="block truncate text-stone-800" title={presentedInText(file)}>
+                    {presentedInText(file) || muted}
+                  </span>
+                </div>
+                <div className="col-start-2 sm:col-start-auto">
+                  <CurrentScore file={file} />
+                </div>
+              </>
+            ) : (
+              <TileBody file={file} childCount={childFiles?.length ?? null} />
+            )}
           </button>
         )}
 
-        <Collapse open={expanded}>
+        <Collapse open={expanded} onExitComplete={() => setWide(false)}>
           <div id={panelId} className="space-y-4 border-t border-stone-200 bg-surface px-4 py-4 sm:pl-11">
             <FileDetails file={file} draft={editing?.draft ?? null} update={update} />
             {childFiles ? (
@@ -224,7 +246,7 @@ function FileRow({
         </Collapse>
       </div>
 
-      {isAdmin && (
+      {isAdmin && full && (
         <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-20 sm:flex-col">
           {editing ? (
             <>
@@ -308,6 +330,38 @@ async function applyEdit(fileId: string, { initial, items, draft }: Editing, act
     }
   }
   return null
+}
+
+/** What a collapsed tile shows: code, title, description, then maintainer, current % and bar. */
+function TileBody({ file, childCount }: { file: DeptFile; childCount: number | null }) {
+  const { state, currentPeriod, scoresFor } = useStore()
+  const score = (currentPeriod && scoresFor(currentPeriod)?.file.get(file.id)) ?? null
+  const hasRemark = !!currentPeriod && !!state?.remarks[remarkKey(file.id, currentPeriod)]
+  return (
+    <>
+      <span className="flex items-center gap-2">
+        <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+        {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
+        {file.container && <Badge>{childCount === null ? 'Container' : `${childCount} files`}</Badge>}
+        {hasRemark && <span className="ml-auto"><RemarkMarker /></span>}
+      </span>
+      <span className="block truncate text-sm font-semibold text-navy-deep" title={file.title}>
+        {file.title}
+      </span>
+      <span className="block h-4 truncate text-xs text-stone-600" title={file.description}>
+        {file.description}
+      </span>
+      <span className="mt-auto block pt-1.5">
+        <span className="mb-1 flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-[11px] text-stone-600" title={file.maintainer}>
+            {file.maintainer || '--'}
+          </span>
+          <Pct score={score} className="text-sm" />
+        </span>
+        <ProgressBar score={score} />
+      </span>
+    </>
+  )
 }
 
 /** The current period's label, percentage and bar. */

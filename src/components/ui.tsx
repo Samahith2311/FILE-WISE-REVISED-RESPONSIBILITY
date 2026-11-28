@@ -66,9 +66,9 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 }
 
 /** Smooth height open/close. */
-export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+export function Collapse({ open, children, onExitComplete }: { open: boolean; children: ReactNode; onExitComplete?: () => void }) {
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} onExitComplete={onExitComplete}>
       {open && (
         <motion.div
           key="collapse"
