@@ -159,26 +159,12 @@ function checklistScore(
 }
 
 /**
- * Computes every file, domain and overall score for one period.
- *
- * Rules:
- * - completed = 1, partial = 0.5, not completed = 0, N/A is excluded.
- * - File % = average of its scorable items (null if none).
+ * Scores the container files, then the domains and overall, from the plain files' scores.
  * - Container files (D13) score as the average of the files of the domain they hold (A).
  * - Domain % = average of its files' non-null scores.
  * - Overall = average of the D and P domain scores.
  */
-export function computeScores(
-  state: Pick<AppState, 'files' | 'items' | 'statuses'>,
-  period: Period,
-): Scores {
-  const byFile = itemsByFile(state.items)
-  const file = new Map<string, number | null>()
-
-  for (const f of state.files) {
-    if (!f.container) file.set(f.id, checklistScore(byFile.get(f.id) ?? [], state, period))
-  }
-
+function rollUp(state: Pick<AppState, 'files'>, file: Map<string, number | null>): Scores {
   const domainAverage = (d: DomainId) =>
     average(state.files.filter((f) => f.domain === d).map((f) => file.get(f.id) ?? null))
 
@@ -200,14 +186,61 @@ export function computeScores(
   return { file, domain, overall: average([domain.D, domain.P]) }
 }
 
-/** computeScores for any period, each period computed once per state. Rebuild it when the state changes. */
-export function scoreCache(state: Pick<AppState, 'files' | 'items' | 'statuses'>): (period: Period) => Scores {
+/**
+ * Computes every file, domain and overall score for one period.
+ *
+ * Rules:
+ * - completed = 1, partial = 0.5, not completed = 0, N/A is excluded.
+ * - File % = average of its scorable items (null if none).
+ * - A file that does not have the period's year in its own list has no score (null).
+ * - Container, domain and overall scores follow from the files (see rollUp).
+ */
+export function computeScores(
+  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
+  period: Period,
+): Scores {
+  const byFile = itemsByFile(state.items)
+  const file = new Map<string, number | null>()
+  for (const f of state.files) {
+    if (!f.container) {
+      const tracked = state.fileYears[f.id]?.includes(period.ay)
+      file.set(f.id, tracked ? checklistScore(byFile.get(f.id) ?? [], state, period) : null)
+    }
+  }
+  return rollUp(state, file)
+}
+
+/**
+ * Every file's total across all its own years up to `current`: the average of its
+ * periods' scores (periods with no scorable items are left out), then the same
+ * container, domain and overall rules as computeScores.
+ */
+export function computeTotals(
+  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
+  current: Period,
+): Scores {
+  const byFile = itemsByFile(state.items)
+  const file = new Map<string, number | null>()
+  for (const f of state.files) {
+    if (!f.container) {
+      const items = byFile.get(f.id) ?? []
+      file.set(f.id, average(periodsUpTo(state.fileYears[f.id] ?? [], current).map((p) => checklistScore(items, state, p))))
+    }
+  }
+  return rollUp(state, file)
+}
+
+/** Scores for one period, or the all-years totals for 'all', each computed once per state. Rebuild it when the state changes. */
+export function scoreCache(
+  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
+  current: Period,
+): (period: Period | 'all') => Scores {
   const cache = new Map<string, Scores>()
   return (period) => {
-    const key = periodLabel(period)
+    const key = period === 'all' ? 'all' : periodLabel(period)
     let scores = cache.get(key)
     if (!scores) {
-      scores = computeScores(state, period)
+      scores = period === 'all' ? computeTotals(state, current) : computeScores(state, period)
       cache.set(key, scores)
     }
     return scores

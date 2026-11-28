@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
-import { bandColor, bandFor, computeScores, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
+import { bandColor, bandFor, computeScores, computeTotals, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
 import { checkFileYear } from '../src/repo/shared'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
@@ -159,10 +159,11 @@ check('per-period file scores: each period scored on its own statuses', () => {
     [file('A02', 'A'), ['completed', 'not_completed']], // 2026-27 Odd: 50
   ])
   st.academicYears = ['2025-26', '2026-27']
+  for (const id of Object.keys(st.fileYears)) st.fileYears[id] = ['2025-26', '2026-27']
   st.statuses[statusKey('D01-i1', PREV_EVEN)] = 'partial' // D01 2025-26 Even: (0.5 + 0) / 2 = 25
   st.statuses[statusKey('D02-i1', PREV_EVEN)] = 'completed' // D02 2025-26 Even: (1 + 0) / 2 = 50
   st.statuses[statusKey('A01-i1', PREV_EVEN)] = 'completed' // A01 2025-26 Even: 50, A02: 0
-  const scoresFor = scoreCache(st)
+  const scoresFor = scoreCache(st, ODD)
 
   const odd = scoresFor(ODD)
   close(odd.file.get('D01'), 100)
@@ -182,10 +183,115 @@ check('per-period file scores: each period scored on its own statuses', () => {
 })
 
 check('score cache computes each period once and returns the same result', () => {
-  const scoresFor = scoreCache(state)
+  const scoresFor = scoreCache(state, ODD)
   assert.equal(scoresFor(ODD), scoresFor({ ay: '2026-27', sem: 'Odd' }))
   assert.notEqual(scoresFor(ODD), scoresFor(EVEN))
   assert.deepEqual(scoresFor(ODD), computeScores(state, ODD))
+  assert.equal(scoresFor('all'), scoresFor('all'))
+  assert.deepEqual(scoresFor('all'), computeTotals(state, ODD))
+})
+
+console.log('All-years totals')
+
+const Y25_ODD: Period = { ay: '2025-26', sem: 'Odd' }
+const Y25_EVEN: Period = { ay: '2025-26', sem: 'Even' }
+/** Sets one status on both items of a two-item file for a period. */
+function setBoth(st: AppState, code: string, period: Period, status: ItemStatus) {
+  for (const n of [1, 2]) st.statuses[statusKey(`${code}-i${n}`, period)] = status
+}
+/** A01 and A02 with two items each, tracked in the given years; all statuses start not completed. */
+function twoFiles(a01Years: string[], a02Years: string[]): AppState {
+  const st = sample([
+    [file('A01', 'A'), ['not_completed', 'not_completed']],
+    [file('A02', 'A'), ['not_completed', 'not_completed']],
+  ])
+  st.academicYears = ['2025-26', '2026-27']
+  st.fileYears = { A01: a01Years, A02: a02Years }
+  return st
+}
+const totalOf = (st: AppState, code: string, current = ODD) => computeTotals(st, current).file.get(code)
+
+check('a year that is all N/A adds nothing: the total uses the other year only', () => {
+  const st = twoFiles(['2025-26', '2026-27'], ['2026-27'])
+  setBoth(st, 'A01', Y25_EVEN, 'na')
+  setBoth(st, 'A01', Y25_ODD, 'na')
+  st.statuses[statusKey('A01-i1', ODD)] = 'completed' // 2026-27 Odd: 50; 2026-27 Even is after today
+  close(totalOf(st, 'A01'), 50)
+})
+
+check('adding a year later changes only that file; a future year changes nothing', () => {
+  const st = twoFiles(['2026-27'], ['2026-27'])
+  st.statuses[statusKey('A01-i1', ODD)] = 'completed' // A01 2026-27 Odd: 50
+  setBoth(st, 'A01', Y25_EVEN, 'completed')
+  setBoth(st, 'A01', Y25_ODD, 'completed')
+  close(totalOf(st, 'A01'), 50)
+  const a02Before = totalOf(st, 'A02')
+
+  st.fileYears.A01 = ['2025-26', '2026-27']
+  close(totalOf(st, 'A01'), (50 + 100 + 100) / 3)
+  assert.equal(totalOf(st, 'A02'), a02Before)
+
+  const withFuture = totalOf(st, 'A01')
+  st.academicYears.push('2027-28')
+  st.fileYears.A01 = ['2025-26', '2026-27', '2027-28']
+  assert.equal(totalOf(st, 'A01'), withFuture)
+  assert.deepEqual(currentPeriod(new Date(2026, 10, 28)), ODD)
+})
+
+check('a file whose periods are all empty has no total', () => {
+  const st = sample([
+    [file('A01', 'A'), []], // no items
+    [file('A02', 'A'), ['na', 'na']], // all N/A
+    [file('A03', 'A'), ['completed']], // no years
+    [file('A04', 'A'), ['completed']],
+  ])
+  st.fileYears.A03 = []
+  const t = computeTotals(st, ODD)
+  assert.equal(t.file.get('A01'), null)
+  assert.equal(t.file.get('A02'), null)
+  assert.equal(t.file.get('A03'), null)
+  close(t.file.get('A04'), 100)
+  close(t.domain.A, 100) // the empty files are left out of the average
+})
+
+check('D13, domains and overall come from the file totals', () => {
+  const st = sample([
+    [file('D01', 'D'), ['completed', 'not_completed']], // 50
+    [file('D13', 'D', 'A'), []],
+    [file('A01', 'A'), ['completed']], // 2026-27 Odd: 100, 2025-26 Even: 0 -> total 50
+    [file('A02', 'A'), ['completed']], // 100 in the one year it has
+    [file('P01', 'P'), ['completed', 'completed', 'completed', 'not_completed']], // 75
+  ])
+  st.fileYears.A01 = ['2025-26', '2026-27']
+  const t = computeTotals(st, ODD)
+  close(t.file.get('A01'), (100 + 0 + 0) / 3) // 2026-27 Odd, 2025-26 Even, 2025-26 Odd
+  close(t.file.get('A02'), 100)
+  close(t.file.get('D13'), (100 / 3 + 100) / 2)
+  close(t.domain.A, (100 / 3 + 100) / 2)
+  close(t.domain.D, (50 + (100 / 3 + 100) / 2) / 2)
+  close(t.domain.P, 75)
+  close(t.overall, ((50 + (100 / 3 + 100) / 2) / 2 + 75) / 2)
+})
+
+check('removing a year stops its statuses counting', () => {
+  const st = twoFiles(['2025-26', '2026-27'], ['2026-27'])
+  st.statuses[statusKey('A01-i1', ODD)] = 'completed' // 50
+  setBoth(st, 'A01', Y25_EVEN, 'completed')
+  setBoth(st, 'A01', Y25_ODD, 'completed')
+  close(totalOf(st, 'A01'), (50 + 100 + 100) / 3)
+  st.fileYears.A01 = ['2026-27']
+  close(totalOf(st, 'A01'), 50)
+  assert.equal(st.statuses[statusKey('A01-i1', Y25_EVEN)], 'completed') // the data is kept
+})
+
+check('a single period has no score for a file without that year, and the file is left out of averages', () => {
+  const st = twoFiles(['2026-27'], ['2025-26', '2026-27'])
+  setBoth(st, 'A01', Y25_EVEN, 'completed')
+  setBoth(st, 'A02', Y25_EVEN, 'partial') // 50
+  const r = computeScores(st, Y25_EVEN)
+  assert.equal(r.file.get('A01'), null)
+  close(r.file.get('A02'), 50)
+  close(r.domain.A, 50)
 })
 
 check('bands: 95+, 80 to 94, 70 to 79, below 70, none', () => {
