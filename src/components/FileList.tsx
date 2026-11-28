@@ -380,23 +380,92 @@ function CurrentScore({ file }: { file: DeptFile }) {
   )
 }
 
-/** One row per period, newest first, each opening into that period's checklist and remark. */
+/** The file's own years, newest first, each with a row per period that opens into its checklist and remark. */
 function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistItem[]; edit: ChecklistEdit | null }) {
-  const { state, currentPeriod } = useStore()
-  if (!state || !currentPeriod) return null
-  const periods = periodsUpTo(state.academicYears, currentPeriod)
+  const { state, currentPeriod, isAdmin } = useStore()
+  if (!state) return null
+  const years = [...(state.fileYears[file.id] ?? [])].sort().reverse()
 
   return (
     <section>
-      <h4 className="mb-2 text-sm font-bold text-navy">
-        Checklist by period <span className="font-normal font-sans text-stone-600">({items.length} items)</span>
-      </h4>
-      <ul className="divide-y divide-stone-200 overflow-hidden rounded-md border border-stone-200 bg-white">
-        {periods.map((p, i) => (
-          <PeriodRow key={periodLabel(p)} file={file} period={p} items={items} edit={edit} defaultOpen={i === 0} />
-        ))}
-      </ul>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-navy">
+          Checklist by period <span className="font-normal font-sans text-stone-600">({items.length} items)</span>
+        </h4>
+        {isAdmin && <AddYearForm fileId={file.id} />}
+      </div>
+      {years.length === 0 ? (
+        <p className="text-sm text-stone-600">No years yet.</p>
+      ) : (
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-md border border-stone-200 bg-white">
+          {years.flatMap((ay) => {
+            // A year that has not started yet has no periods, but still shows so it can be removed.
+            const periods = periodsUpTo([ay], currentPeriod)
+            return [
+              <YearHeading key={ay} fileId={file.id} ay={ay} canRemove={edit !== null} />,
+              ...(periods.length === 0
+                ? [
+                    <li key={`${ay}-none`} className="px-3 py-2 text-sm text-stone-600">
+                      No periods yet
+                    </li>,
+                  ]
+                : periods.map((p) => (
+                    <PeriodRow
+                      key={periodLabel(p)}
+                      file={file}
+                      period={p}
+                      items={items}
+                      edit={edit}
+                      current={p.ay === currentPeriod.ay && p.sem === currentPeriod.sem}
+                    />
+                  ))),
+            ]
+          })}
+        </ul>
+      )}
     </section>
+  )
+}
+
+function AddYearForm({ fileId }: { fileId: string }) {
+  const { actions } = useStore()
+  const [ay, setAy] = useState('')
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    if (await actions.addFileYear(fileId, ay)) setAy('')
+  }
+
+  return (
+    <form onSubmit={add} className="flex items-center gap-1.5">
+      <input className={`${inputClass} w-24`} value={ay} onChange={(e) => setAy(e.target.value)} placeholder="2021-22" aria-label="Year to add" required />
+      <Button type="submit">Add year</Button>
+    </form>
+  )
+}
+
+function YearHeading({ fileId, ay, canRemove }: { fileId: string; ay: string; canRemove: boolean }) {
+  const { actions } = useStore()
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <li className="flex items-center justify-between gap-2 bg-stone-100 px-3 py-1.5">
+      <span className="text-xs font-semibold uppercase tracking-wide text-stone-700">AY {ay}</span>
+      {canRemove &&
+        (confirm ? (
+          <span className="flex items-center gap-1">
+            <Button variant="danger" className="text-xs" onClick={() => void actions.removeFileYear(fileId, ay)}>
+              Remove {ay}
+            </Button>
+            <Button variant="ghost" className="text-xs" onClick={() => setConfirm(false)}>
+              Keep
+            </Button>
+          </span>
+        ) : (
+          <Button variant="ghost" className="text-xs text-band-red" onClick={() => setConfirm(true)}>
+            Remove year
+          </Button>
+        ))}
+    </li>
   )
 }
 
@@ -405,16 +474,17 @@ function PeriodRow({
   period,
   items,
   edit,
-  defaultOpen,
+  current,
 }: {
   file: DeptFile
   period: Period
   items: ChecklistItem[]
   edit: ChecklistEdit | null
-  defaultOpen: boolean
+  /** The period today falls in: starts open and carries the Current badge. */
+  current: boolean
 }) {
   const { state, scoresFor } = useStore()
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpen] = useState(current)
   const score = scoresFor(period)?.file.get(file.id) ?? null
   const remark = state?.remarks[remarkKey(file.id, period)] ?? ''
   const panelId = `period-${file.id}-${period.ay}-${period.sem}`
@@ -431,7 +501,7 @@ function PeriodRow({
         <Chevron open={open} />
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-navy-deep">
           {periodLabel(period)}
-          {defaultOpen && <Badge tone="outline">Current</Badge>}
+          {current && <Badge tone="outline">Current</Badge>}
           {remark && <RemarkMarker />}
         </span>
         <span className="hidden sm:block">
