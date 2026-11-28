@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
-import type { ChecklistItem, DeptFile, ItemPatch, Period } from '../types'
+import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
 import {
   draftOf,
@@ -483,11 +483,22 @@ function PeriodRow({
   /** The period today falls in: starts open and carries the Current badge. */
   current: boolean
 }) {
-  const { state, scoresFor } = useStore()
+  const { state, scoresFor, isAdmin, actions } = useStore()
   const [open, setOpen] = useState(current)
+  const [running, setRunning] = useState(false)
   const score = scoresFor(period)?.file.get(file.id) ?? null
   const remark = state?.remarks[remarkKey(file.id, period)] ?? ''
   const panelId = `period-${file.id}-${period.ay}-${period.sem}`
+
+  // One request per item, in order, so each is saved and logged like a single click.
+  async function setAll(status: ItemStatus) {
+    setRunning(true)
+    try {
+      for (const item of items) await actions.setStatus(item.id, period, status)
+    } finally {
+      setRunning(false)
+    }
+  }
 
   return (
     <li>
@@ -515,6 +526,16 @@ function PeriodRow({
             <ProgressBar score={score} />
             <BandLabel score={score} />
           </div>
+          {isAdmin && items.length > 0 && (
+            <div className="flex gap-2">
+              <Button variant="ghost" className="text-xs" disabled={running} onClick={() => void setAll('completed')}>
+                All completed
+              </Button>
+              <Button variant="ghost" className="text-xs" disabled={running} onClick={() => void setAll('na')}>
+                All N/A
+              </Button>
+            </div>
+          )}
           <Checklist items={items} period={period} edit={edit} />
           <RemarkBox fileId={file.id} period={period} remark={remark} score={score} />
         </div>
