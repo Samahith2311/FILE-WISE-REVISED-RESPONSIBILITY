@@ -333,7 +333,13 @@ const counts = await one(`select
   (select string_agg(code, ',' order by sort_order) from public.files where domain = 'D') dorder`)
 assert.deepEqual([counts.d, counts.a, counts.p, counts.i, counts.fa, counts.c, counts.described], [33, 52, 31, 460, 31, 9, 116])
 assert.ok(counts.dorder.startsWith('D01,D02') && counts.dorder.includes('D12,D13,D14'))
-ok('seed.sql loads twice: 33 D, 52 A, 31 P, 460 items, 31 faculty, 9 criteria, every file described')
+const seededYears = await one(`select
+  (select count(*)::int from public.files where container is null) plain,
+  (select count(*)::int from (select file_id from public.file_years group by file_id having count(*) = 5) f) with_five,
+  (select count(*)::int from public.file_years) total,
+  (select count(*)::int from public.file_years where file_id = 'D13') d13`)
+assert.deepEqual(seededYears, { plain: 115, with_five: 115, total: 575, d13: 0 })
+ok('seed.sql loads twice: 33 D, 52 A, 31 P, 460 items, 31 faculty, 9 criteria, every file described, 5 years per file and none for D13')
 
 // The description migration fills empty descriptions on a database that already has the files.
 await db.exec(`update public.files set description = '' where id in ('A08', 'D13'); update public.files set description = 'Kept' where id = 'A14';`)

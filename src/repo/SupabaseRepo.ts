@@ -36,12 +36,13 @@ import {
   type CriterionRow,
   type FacultyRow,
   type FileRow,
+  type FileYearRow,
   type ItemRow,
   type RemarkRow,
   type StatusRow,
 } from './supabaseMap'
 
-const TABLES = ['academic_years', 'faculty', 'criteria', 'files', 'checklist_items', 'item_status', 'file_remarks', 'activity_log'] as const
+const TABLES = ['academic_years', 'faculty', 'criteria', 'files', 'checklist_items', 'item_status', 'file_remarks', 'file_years', 'activity_log'] as const
 type Table = (typeof TABLES)[number]
 type Row = Record<string, unknown>
 interface DbError {
@@ -292,7 +293,7 @@ export class SupabaseRepo implements Repo {
   }
 
   private async fetchAll(): Promise<AppState> {
-    const [years, faculty, criteria, files, items, statuses, remarks, activity] = await Promise.all([
+    const [years, faculty, criteria, files, items, statuses, remarks, fileYearRows, activity] = await Promise.all([
       this.all<{ ay: string }>('academic_years', ['ay'], 'ay'),
       this.all<FacultyRow>('faculty', ['name']),
       this.all<CriterionRow>('criteria', ['id']),
@@ -300,6 +301,7 @@ export class SupabaseRepo implements Repo {
       this.all<ItemRow>('checklist_items', ['file_id', 'sort_order', 'id']),
       this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status'),
       this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem'], 'file_id, ay, sem, remark'),
+      this.all<FileYearRow>('file_years', ['file_id', 'ay'], 'file_id, ay'),
       this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT),
     ])
     if (activity.error) fail(activity.error)
@@ -307,9 +309,12 @@ export class SupabaseRepo implements Repo {
     for (const r of statuses) statusMap[statusKey(r.item_id, { ay: r.ay, sem: r.sem })] = r.status
     const remarkMap: Record<string, string> = {}
     for (const r of remarks) remarkMap[remarkKey(r.file_id, { ay: r.ay, sem: r.sem })] = r.remark
+    const fileYears: Record<string, string[]> = {}
+    for (const r of fileYearRows) (fileYears[r.file_id] ??= []).push(r.ay)
     return {
       version: STATE_VERSION,
       academicYears: years.map((y) => y.ay),
+      fileYears,
       domains: seed.domains as Domain[],
       files: files.map(toFile),
       items: items.map(toItem),
@@ -430,6 +435,7 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
         items: row ? s.items : s.items.filter((i) => i.fileId !== id),
         statuses: dropStatuses(s.statuses, gone),
         remarks: row ? s.remarks : Object.fromEntries(Object.entries(s.remarks).filter(([k]) => !k.startsWith(`${id}|`))),
+        fileYears: row ? s.fileYears : Object.fromEntries(Object.entries(s.fileYears).filter(([k]) => k !== id)),
       }
       break
     }
@@ -463,6 +469,13 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       if (row) remarks[k] = (row as RemarkRow).remark
       else delete remarks[k]
       next = { ...s, remarks }
+      break
+    }
+    case 'file_years': {
+      const fileId = String(key.file_id)
+      const ay = String(key.ay)
+      const rest = (s.fileYears[fileId] ?? []).filter((y) => y !== ay)
+      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? [...rest, ay].sort() : rest } }
       break
     }
     case 'academic_years': {

@@ -1,6 +1,6 @@
 /**
- * Writes supabase/seed.sql from src/data/seed.json: the 2026-27 year, faculty,
- * criteria, files and checklist items. Safe to run twice (existing rows are kept).
+ * Writes supabase/seed.sql from src/data/seed.json: the five academic years, faculty,
+ * criteria, files, their years (file_years) and checklist items. Safe to run twice (existing rows are kept).
  * Run: npm run seed:sql
  */
 import { writeFileSync } from 'node:fs'

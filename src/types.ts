@@ -80,7 +80,10 @@ export interface ActivityEntry {
 
 export interface AppState {
   version: number
+  /** Every valid academic year (the catalogue). */
   academicYears: string[]
+  /** File id to the academic years the file is tracked in, sorted. Container files have none. */
+  fileYears: Record<string, string[]>
   domains: Domain[]
   files: DeptFile[]
   items: ChecklistItem[]

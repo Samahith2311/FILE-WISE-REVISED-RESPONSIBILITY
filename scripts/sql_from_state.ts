@@ -22,6 +22,12 @@ function insert(table: string, rows: Array<Record<string, Val>>, tail: string): 
   return out.join('\n')
 }
 
+function fileYearRows(s: AppState, years: Set<string>, fileIds: Set<string>) {
+  return Object.entries(s.fileYears ?? {}).flatMap(([file_id, ays]) =>
+    fileIds.has(file_id) ? ays.filter((ay) => years.has(ay)).map((ay) => ({ file_id, ay })) : [],
+  )
+}
+
 /**
  * seed:    adds the starting data; rows that already exist are left alone.
  * replace: deletes all file data (not profiles or users) and loads the state, statuses and log included.
@@ -37,6 +43,7 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
       '-- Replaces all file data. Profiles and sign-in accounts are not touched.',
       'delete from public.activity_log;',
       'delete from public.file_remarks;',
+      'delete from public.file_years;',
       'delete from public.item_status;',
       'delete from public.checklist_items;',
       'delete from public.files;',
@@ -51,6 +58,7 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
     insert('faculty', s.faculty.map((f) => ({ id: f.id, name: f.name, designation: f.designation, active: f.active })), tail),
     insert('criteria', s.criteria.map((c) => ({ id: c.id, title: c.title, coordinator: c.coordinator })), tail),
     insert('files', s.files.map((f) => ({ ...fileToRow(f) })), tail),
+    insert('file_years', fileYearRows(s, new Set(s.academicYears), fileIds), tail),
     insert('checklist_items', s.items.map((i) => ({ ...itemToRow(i) })), tail),
   )
 

@@ -53,6 +53,7 @@ function sample(spec: Array<[DeptFile, ItemStatus[]]>, period: Period = ODD): Ap
   return {
     version: 1,
     academicYears: ['2026-27'],
+    fileYears: Object.fromEntries(spec.filter(([f]) => !f.container).map(([f]) => [f.id, ['2026-27']])),
     domains: [],
     files: spec.map(([f]) => f),
     items,
@@ -205,6 +206,7 @@ check('bands: 95+, 80 to 94, 70 to 79, below 70, none', () => {
 })
 
 console.log('Seed')
+const FIVE_YEARS = ['2022-23', '2023-24', '2024-25', '2025-26', '2026-27']
 const seed = initialState()
 const codes = (d: DomainId) => seed.files.filter((f) => f.domain === d).sort((a, b) => a.order - b.order).map((f) => f.code)
 
@@ -247,6 +249,23 @@ check('older local data gains the seed descriptions when migrated', () => {
   assert.equal(a08.description, 'Batch list, guide allotment, reviews and final reports of major projects.')
   assert.deepEqual(migrated.remarks, {})
   assert.equal(migrated.version, initialState().version)
+  assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
+})
+check('v4 local data gains five years per file and keeps extra catalogue years', () => {
+  const old = initialState() as unknown as { version: number; academicYears: string[]; fileYears?: unknown }
+  old.version = 4
+  old.academicYears = ['2026-27', '2027-28']
+  delete old.fileYears
+  const migrated = migrate(old as unknown as AppState)!
+  assert.equal(migrated.version, 5)
+  assert.deepEqual(migrated.academicYears, [...FIVE_YEARS, '2027-28'])
+  assert.equal(migrated.fileYears['D13'], undefined)
+  assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
+  assert.equal(Object.keys(migrated.fileYears).length, migrated.files.filter((f) => !f.container).length)
+})
+check('seed gives every non-container file the five years', () => {
+  assert.deepEqual(seed.academicYears, FIVE_YEARS)
+  for (const f of seed.files) assert.deepEqual(seed.fileYears[f.id], f.container ? undefined : FIVE_YEARS, f.code)
 })
 check('fresh seed scores 0 everywhere (default not completed)', () => {
   const r = computeScores(seed, ODD)

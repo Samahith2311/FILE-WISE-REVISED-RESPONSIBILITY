@@ -57,6 +57,11 @@ export interface RemarkRow {
   remark: string
 }
 
+export interface FileYearRow {
+  file_id: string
+  ay: string
+}
+
 export interface ActivityRow {
   id: number | string
   at: string
