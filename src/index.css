@@ -6,6 +6,10 @@
 @import "@fontsource/merriweather-sans/latin-300.css";
 @import "@fontsource/merriweather-sans/latin-400.css";
 @import "@fontsource/merriweather-sans/latin-600.css";
+@import "@fontsource/inter-tight/latin-400.css";
+@import "@fontsource/inter-tight/latin-500.css";
+@import "@fontsource/inter-tight/latin-600.css";
+@import "@fontsource/inter-tight/latin-700.css";
 
 /*
  * MIT Mysore brand tokens (from mitmysore.in). Every colour the app uses for the brand lives here.
@@ -30,6 +34,49 @@
   --color-band-green-ink: #047857;
   --color-band-amber-ink: #8f5500;
   --color-band-red: #b91c1c;
+
+  /*
+   * New brand (landing page and login). The dashboard keeps the tokens above until it is restyled.
+   * Coral buttons carry midnight text, never white. Small coral text on cream uses coral-ink.
+   */
+  --font-tight: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-midnight: #14213d;
+  --color-cream: #f4ede0;
+  --color-cream-light: #fbf7f0;
+  --color-cream-deep: #e2d9c8;
+  --color-sand: #d8cdb8;
+  --color-coral: #ff6b5b;
+  /* Small coral text on cream. */
+  --color-coral-ink: #b8402f;
+  /* Small coral text on midnight. */
+  --color-coral-soft: #ffb3aa;
+  /* Muted text on cream. */
+  --color-slate-ink: #5a6275;
+  /* Muted text on midnight. */
+  --color-mist: #b9c0d0;
+  --color-mist-light: #d5dae5;
+}
+
+/* Midnight background with a coral and a blue glow. */
+@utility bg-night-glow {
+  background:
+    radial-gradient(ellipse 45% 55% at 58% 55%, rgb(255 107 91 / 0.55), rgb(255 107 91 / 0) 70%),
+    radial-gradient(ellipse 60% 70% at 20% 30%, rgb(60 86 150 / 0.55), rgb(20 33 61 / 0) 70%),
+    var(--color-midnight);
+}
+
+/* Focus outlines: cream on midnight, coral-ink on cream (plain coral is under 3:1 on cream). */
+@utility focus-ring-dark {
+  &:focus-visible {
+    outline: 3px solid var(--color-cream);
+    outline-offset: 3px;
+  }
+}
+@utility focus-ring-light {
+  &:focus-visible {
+    outline: 3px solid var(--color-coral-ink);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
@@ -48,6 +95,13 @@
   input[type="checkbox"],
   input[type="radio"] {
     accent-color: var(--color-navy);
+  }
+}
+
+/* Smooth in-page anchor scrolling on the landing page only. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing-page) {
+    scroll-behavior: smooth;
   }
 }
 
