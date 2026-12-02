@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Project** | Department Files – QAR / NBA File Tracking Dashboard |
+| **Project** | Department Files – SAR / NBA File Tracking Dashboard |
 | **Institution** | Maharaja Institute of Technology Mysore, Department of Computer Science and Engineering |
 | **Document version** | 1.0 (December 2026) |
 | **Live system** | <https://file-tracking-dashboard.vercel.app> |
@@ -44,7 +44,6 @@ The system tracks the completion of the department's accreditation files (D, A a
 
 | Term | Meaning |
 |------|---------|
-| QAR | Quality Audit Report, the department's internal audit of its files |
 | NBA / SAR | National Board of Accreditation / Self-Assessment Report |
 | D files | Department files, D01 to D33 |
 | A files | Academic files, A01 to A52, held inside D13 |
@@ -70,7 +69,7 @@ A web dashboard that:
 - keeps a checklist per file, with a status per item for every academic year and semester (Completed, Not completed, N/A; older data may still hold Partial), with an optional remark per item and period;
 - calculates completion percentages for each file, each domain (D, A, P) and the department overall, and classifies them into score bands;
 - lets the single admin edit everything, while two view-only accounts see every change **live**, without refreshing;
-- produces reports: files needing attention, criteria-wise and faculty-wise views, a printable QAR sheet and a full activity log.
+- produces reports: files needing attention, criteria-wise and faculty-wise views, a printable SAR sheet and a full activity log.
 
 ### 2.3 Users
 
@@ -114,7 +113,7 @@ The system is a **client–server application using a Backend-as-a-Service (BaaS
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
-| 1. Presentation | `src/components/` | Screens and widgets: login, domain cards, file tiles, period checklists, remarks, reports, QAR sheet, activity log. Shows edit controls only to the admin |
+| 1. Presentation | `src/components/` | Screens and widgets: login, domain cards, file tiles, period checklists, remarks, reports, SAR sheet, activity log. Shows edit controls only to the admin |
 | 2. Application state | `src/store.tsx` | One React context holding the signed-in user, the full data state, the current period and a score cache. Exposes *actions* (set status, edit file, add year, …) to the UI |
 | 3. Domain logic | `src/lib/` | Pure functions with no UI or storage code: scoring rules and bands, current-period calculation, faculty name matching and bulk-edit rules |
 | 4. Data access | `src/repo/`, `src/auth/` | The `Repo` and `AuthService` interfaces and their local and Supabase implementations. Converts between database rows and app types |
@@ -135,7 +134,7 @@ Each layer depends only on the layer below it. No component imports a repository
 | Settings and inline editing | `AdminForms.tsx`, `FileList.tsx`, `FileDetails.tsx` | Admin-only Settings menu: *Edit* makes every open file editable in place (Save sends only changed fields), *Add year* adds a year to every file in one step, *Add file* |
 | Needs attention | `Insights.tsx` | Files scoring below 70%, lowest first |
 | Criteria / People / Faculty | `Insights.tsx`, `FacultyView.tsx`, `CriteriaAdmin.tsx` | Criteria-wise and person-wise readiness; admin tools to rename or reassign faculty and bulk-edit criteria |
-| QAR sheet | `QarSheet.tsx` | Printable sheet in the format of the department's QAR form |
+| SAR sheet | `QarSheet.tsx` | Printable sheet in the format of the department's SAR form |
 | Activity log | `ActivityLog.tsx` | Latest 500 changes: who, what and when |
 | Scoring engine | `lib/scoring.ts` | Status weights, period / file / domain / overall scores, score bands, current period |
 | Repositories | `repo/LocalRepo.ts`, `repo/SupabaseRepo.ts` | All reads and writes; realtime subscription; permission check before every write |
@@ -249,7 +248,7 @@ Each layer depends only on the layer below it. No component imports a repository
 | Real-time consistency | Admin edits reach viewers within about a second; the screen changes only after the database confirms a write |
 | Availability | Static app on a global CDN; managed database. Demo mode works fully offline |
 | Scalability | New files, checklist items, years and faculty are data, not code. A new academic year needs no code change |
-| Usability | Official file order and codes; compact tiles that expand on click; colour-coded bands with text labels; search by code, title or maintainer; print-ready QAR sheet |
+| Usability | Official file order and codes; compact tiles that expand on click; colour-coded bands with text labels; search by code, title or maintainer; print-ready SAR sheet |
 | Accessibility | Keyboard-operable controls, `aria-expanded` on expandable elements, text labels beside colours, contrast checked against WCAG AA, reduced-motion support |
 | Maintainability | Strict TypeScript, layered structure, one source for scoring rules, versioned migrations, automated checks |
 | Portability | Runs in any modern browser on desktop or mobile |

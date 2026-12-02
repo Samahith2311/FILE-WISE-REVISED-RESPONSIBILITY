@@ -2,7 +2,7 @@
 
 How to run, configure, deploy and maintain the Department Files dashboard. For an overview of the project see the [README](../README.md), and for the design see the [System Architecture Document](ARCHITECTURE.md).
 
-Admin dashboard for tracking the department's accreditation (QAR / NBA) files. There are no physical files and no uploads. Each file has a checklist, and its completion is calculated from the checklist ticks.
+Admin dashboard for tracking the department's accreditation (SAR / NBA) files. There are no physical files and no uploads. Each file has a checklist, and its completion is calculated from the checklist ticks.
 
 **Live site:** [file-tracking-dashboard.vercel.app](https://file-tracking-dashboard.vercel.app/)
 
@@ -154,11 +154,11 @@ src/
 - The **current period** comes from today's date only: the academic year starts in August, Odd is August to January and Even is February to July (`SEMESTER_MONTHS` in `src/lib/scoring.ts`). **Confirm these months with the department.** In November 2026 it is 2026-27 Odd; in February 2027 it is 2026-27 Even; in August 2027 it is 2027-28 Odd.
 - **Each file has its own list of academic years** (table `file_years`, `fileYears` in the app). `academic_years` stays the catalogue of valid years. A new file starts with 2022-23 up to the current academic year. Container files (D13) have no years.
 - A file's headline % is its **total across all its years up to today**: the average of the scores of its periods (every year times Odd and Even, up to the current period; periods with no scorable items are left out). Domain cards, the header's overall score and the tiles use these totals. D13 is the average of the A files' totals, a domain is the average of its files' totals, and overall is the average of D and P.
-- Needs attention, Criteria, Faculty, People and the QAR sheet each have their own picker, starting at **All years**. Picking one year and semester shows that single period instead. A file that does not have the chosen year in its own list has no score for that period (`--`) and is left out of averages.
+- Needs attention, Criteria, Faculty, People and the SAR sheet each have their own picker, starting at **All years**. Picking one year and semester shows that single period instead. A file that does not have the chosen year in its own list has no score for that period (`--`) and is left out of averages.
 - An open file lists its own years newest first, each with its periods (Even, then Odd) up to the current one. A year that has not started yet shows "No periods yet". Each period has its own checklist statuses and score. The admin adds a year to every file at once with **Settings, Add year** (it is also added to the catalogue; files that already have it are skipped, and the action writes one log row) and, in Edit mode, removes one from a file with **Remove year**. Removing a year keeps its statuses and remarks but they stop counting, and adding it back counts them again. Each open period also has **All completed** and **All N/A** buttons for the admin, which set every item of that period one request at a time.
 - **Remarks** explain why a file is not complete. There is one per file, academic year and semester (table `file_remarks`, keyed `${fileId}|${ay}|${sem}` in the app). Only the admin writes them; viewers see them read-only. Saving an empty remark deletes it, and deleting a file deletes its remarks. Each checklist item can also have its own remark per period (`item_status.remark`, `itemRemarks` in the app, up to 500 characters), shown under the item's row for everyone.
 - Every file has a one-line **description**, shown under its title. The admin edits it, with the other fields, after turning on **Settings, Edit**: every open file is then editable in place, with Save and Cancel per file. Save sends only the fields that changed.
-- Bands (`SCORE_BANDS` in `src/lib/scoring.ts`), applied to the rounded score: 95 and above Excellence, 80 to 94 Compliant, 70 to 79 Moderate gaps, below 70 Intensive intervention. **The top two bands are assumed. Confirm them against the QAR sheet.**
+- Bands (`SCORE_BANDS` in `src/lib/scoring.ts`), applied to the rounded score: 95 and above Excellence, 80 to 94 Compliant, 70 to 79 Moderate gaps, below 70 Intensive intervention. **The top two bands are assumed. Confirm them against the SAR sheet.**
 - The activity log shows the latest 500 changes.
 - People are free text in files ("Bhavya H S, Shalini M K"). Names match ignoring titles (Prof., Dr., Mr., Ms.), case and notes such as "(proposed)", so "Mr. Sharath" and "Sharath" are one person. Renaming a faculty member updates every file and criterion that names them. Reassigning moves only the ticked files and can record the old maintainer as the previous maintainer.
 
@@ -178,4 +178,4 @@ The script stops with an error if the row counts are not 33 / 52 / 31.
 
 ## Notes
 
-- Use the QAR sheet view's Print button, or the browser's print command, to print. The header and navigation are hidden when printing.
+- Use the SAR sheet view's Print button, or the browser's print command, to print. The header and navigation are hidden when printing.
