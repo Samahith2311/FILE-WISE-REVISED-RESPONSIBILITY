@@ -1,4 +1,4 @@
-/** Turns an AppState into SQL for Supabase. Used by build_seed_sql.ts and import_local_export.ts. */
+/** Turns an AppState into SQL for Supabase. Used by build_seed_sql.ts. */
 import { fileToRow, itemToRow } from '../src/repo/supabaseMap'
 import type { AppState } from '../src/types'
 
