@@ -10,6 +10,15 @@ export interface SarData {
   submissions: SarSubmission[]
   /** The signed-in user's own, newest first, at most NOTIFICATION_LIMIT. */
   notifications: SarNotification[]
+  /** The faculty member the signed-in account is linked to, or null. */
+  facultyId: string | null
+}
+
+/** One sign-in account, for the admin's picker in the Faculty view. */
+export interface Account {
+  userId: string
+  name: string
+  facultyId: string | null
 }
 
 export interface UploadResult {
@@ -41,4 +50,8 @@ export interface SarRepo {
   getDownloadUrl(submissionId: string): Promise<string>
   listNotifications(): Promise<SarNotification[]>
   markRead(ids: string[] | 'all'): Promise<void>
+  /** Admin only. */
+  listAccounts(actor: User): Promise<Account[]>
+  /** Admin only. Links an account to a faculty member, or unlinks it with null. */
+  setAccountFaculty(userId: string, facultyId: string | null, actor: User): Promise<void>
 }

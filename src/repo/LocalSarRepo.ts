@@ -1,8 +1,10 @@
 import { nodes } from '../data/sar_seed.json'
+// Named import: only the faculty list, for the demo account links.
+import { faculty } from '../data/seed.json'
 import { fileProblem, mimeOf, safeFileName, type SarNode, type SarNotification, type SarSubmission } from '../lib/sar'
 import type { User } from '../types'
 import { PermissionError } from './Repo'
-import { NOTIFICATION_LIMIT, type SarData, type SarRepo, type UploadProgress, type UploadResult } from './SarRepo'
+import { NOTIFICATION_LIMIT, type Account, type SarData, type SarRepo, type UploadProgress, type UploadResult } from './SarRepo'
 
 const STORAGE_KEY = 'dept-files:sar:v1'
 const CHANNEL_NAME = 'dept-files-sar'
@@ -12,6 +14,14 @@ type Note = SarNotification & { userId: string }
 interface Stored {
   submissions: SarSubmission[]
   notifications: Note[]
+  /** User id to faculty id. */
+  links: Record<string, string | null>
+}
+
+/** The demo viewers' faculty links, until the admin changes them. */
+function demoLinks(): Record<string, string | null> {
+  const idOf = (name: string) => faculty.find((f) => f.name === name)?.id ?? null
+  return { 'u-viewer1': idOf('Akshatha M'), 'u-viewer2': idOf('Bhavya H S') }
 }
 
 /**
@@ -43,6 +53,7 @@ export class LocalSarRepo implements SarRepo {
       nodes: nodes.map((n) => ({ ...n }) as SarNode),
       submissions: stored.submissions.filter((s) => s.status !== 'rejected' || admin || s.uploadedBy === user?.id),
       notifications: stored.notifications.filter((n) => n.userId === user?.id).slice(0, NOTIFICATION_LIMIT),
+      facultyId: (user && stored.links[user.id]) ?? null,
     }
   }
 
@@ -141,6 +152,20 @@ export class LocalSarRepo implements SarRepo {
     })
   }
 
+  async listAccounts(actor: User): Promise<Account[]> {
+    this.guard(actor)
+    const { links } = this.read()
+    return this.users.map((u) => ({ userId: u.id, name: u.name, facultyId: links[u.id] ?? null }))
+  }
+
+  async setAccountFaculty(userId: string, facultyId: string | null, actor: User): Promise<void> {
+    this.guard(actor)
+    this.write((s) => {
+      for (const [id, linked] of Object.entries(s.links)) if (facultyId && linked === facultyId) s.links[id] = null
+      s.links[userId] = facultyId
+    })
+  }
+
   // ---------------------------------------------------------------------------
 
   private guard(actor: User): void {
@@ -159,7 +184,7 @@ export class LocalSarRepo implements SarRepo {
 
   private read(): Stored {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as Stored) : { submissions: [], notifications: [] }
+    return raw ? (JSON.parse(raw) as Stored) : { submissions: [], notifications: [], links: demoLinks() }
   }
 
   /** Reads, changes and saves in one go; a throw from `change` saves nothing. */

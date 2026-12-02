@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { fileProblem, mimeOf, safeFileName, type SarNode, type SarNotification, type SarSubmission } from '../lib/sar'
 import type { User } from '../types'
 import { PermissionError } from './Repo'
-import { NOTIFICATION_LIMIT, type SarData, type SarRepo, type UploadProgress, type UploadResult } from './SarRepo'
+import { NOTIFICATION_LIMIT, type Account, type SarData, type SarRepo, type UploadProgress, type UploadResult } from './SarRepo'
 
 const BUCKET = 'sar-evidence'
 /** PostgREST returns at most 1000 rows per request. */
@@ -13,6 +13,7 @@ export const SAR_COLUMNS = {
   sar_submissions:
     'id, item_code, uploaded_by, uploader_name, file_path, file_name, mime_type, size_bytes, status, remarks, reviewer_name, reviewed_at, created_at',
   sar_notifications: 'id, submission_id, kind, message, read_at, created_at',
+  profiles: 'faculty_id',
 }
 
 type Row = Record<string, unknown>
@@ -70,8 +71,13 @@ export class SupabaseSarRepo implements SarRepo {
   constructor(private readonly sb: SupabaseClient) {}
 
   async load(): Promise<SarData> {
-    const [nodes, submissions, notifications] = await Promise.all([this.loadNodes(), this.loadSubmissions(), this.listNotifications()])
-    return { nodes, submissions, notifications }
+    const [nodes, submissions, notifications, facultyId] = await Promise.all([
+      this.loadNodes(),
+      this.loadSubmissions(),
+      this.listNotifications(),
+      this.loadFacultyId(),
+    ])
+    return { nodes, submissions, notifications, facultyId }
   }
 
   subscribe(listener: (data: SarData) => void): () => void {
@@ -157,7 +163,27 @@ export class SupabaseSarRepo implements SarRepo {
     if (error) fail(error)
   }
 
+  async listAccounts(): Promise<Account[]> {
+    const { data, error } = await this.sb.rpc('list_accounts')
+    if (error) fail(error)
+    return (data as Row[]).map((r) => ({ userId: r.user_id as string, name: r.display_name as string, facultyId: r.faculty_id as string | null }))
+  }
+
+  async setAccountFaculty(userId: string, facultyId: string | null): Promise<void> {
+    const { error } = await this.sb.rpc('set_profile_faculty', { p_user_id: userId, p_faculty_id: facultyId })
+    if (error) fail(error)
+  }
+
   // ---------------------------------------------------------------------------
+
+  private async loadFacultyId(): Promise<string | null> {
+    const session = await this.sb.auth.getSession()
+    const userId = session.data.session?.user.id
+    if (!userId) return null
+    const { data, error } = await this.sb.from('profiles').select(SAR_COLUMNS.profiles).eq('user_id', userId).maybeSingle()
+    if (error) fail(error)
+    return (data as unknown as Row | null)?.faculty_id as string | null
+  }
 
   private async loadNodes(): Promise<SarNode[]> {
     if (this.nodes) return this.nodes
