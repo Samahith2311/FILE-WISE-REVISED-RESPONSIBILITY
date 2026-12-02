@@ -58,11 +58,11 @@ export function Pct({ score, className = '' }: { score: number | null; className
 
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'dark' | 'outline' }) {
   const tones = {
-    neutral: 'bg-stone-100 text-stone-700',
-    dark: 'bg-navy text-white',
-    outline: 'border border-navy/40 text-navy',
+    neutral: 'bg-cream text-midnight',
+    dark: 'bg-midnight text-cream',
+    outline: 'border border-sand-strong text-midnight',
   }
-  return <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>
 }
 
 /** Smooth height open/close. */
@@ -89,7 +89,7 @@ export function Chevron({ open }: { open: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
-      className={`h-4 w-4 shrink-0 text-navy/70 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+      className={`h-4 w-4 shrink-0 text-slate-ink transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
       aria-hidden="true"
     >
       <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
