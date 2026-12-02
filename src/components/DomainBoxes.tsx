@@ -3,7 +3,7 @@ import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm, AddYearDialog, SettingsMenu } from './AdminForms'
-import { FileChips, useLift, usePeek } from './DomainFilesPanel'
+import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
@@ -49,7 +49,8 @@ export function DomainBoxes() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* A box opened in place by its Files toggle grows alone; its neighbours keep their height. */}
+      <div className="grid gap-3 sm:grid-cols-3 has-[[data-inline-open]]:items-start">
         {state.domains.map((d) => (
           <DomainCard
             key={d.id}
@@ -131,22 +132,29 @@ function DomainCard({
   const inProgress = rounded.filter((r) => r > 0 && r < 100).length
   const notStarted = rounded.filter((r) => r === 0).length
   const attention = rounded.filter((r) => r < ATTENTION_THRESHOLD).length
-  const peek = usePeek()
+  const hoverLayout = useHoverLayout()
+  const peek = usePeek(hoverLayout)
   const card = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const footprint = useLift(peek.open, peek.ref, card, list)
+  const footprint = useLift(peek.open && hoverLayout, peek.ref, card, list)
   const lifted = footprint !== null
   // While the card shrinks back after closing, it already shows the dots again.
-  const showChips = peek.open && lifted
+  const showChips = peek.open && (lifted || !hoverLayout)
   const panelId = `domain-files-${domain.id}`
 
   return (
-    <div ref={peek.ref} className="relative" style={lifted ? { height: footprint } : undefined} {...peek.handlers}>
+    <div
+      ref={peek.ref}
+      className="relative"
+      style={lifted ? { height: footprint } : undefined}
+      data-inline-open={showChips && !hoverLayout ? '' : undefined}
+      {...peek.handlers}
+    >
       <div
         ref={card}
         onClick={onToggle}
         className={`cursor-pointer rounded-2xl border bg-white p-4 transition ${
-          lifted ? 'absolute z-[12] flex max-h-[75vh] flex-col shadow-xl' : 'h-full'
+          lifted ? 'absolute z-[12] flex max-h-[75vh] flex-col shadow-xl' : 'relative h-full'
         } ${active ? 'border-coral-ink ring-1 ring-coral-ink' : lifted ? 'border-sand-strong' : 'border-sand hover:border-sand-strong'}`}
       >
         <button
@@ -184,6 +192,7 @@ function DomainCard({
             scores={scores}
             card={card}
             listRef={list}
+            hint={hoverLayout ? 'Hover a file for details. Click to open.' : 'Tap a file to open.'}
             onPick={(file) => {
               peek.dismiss()
               onOpenFile(file)
@@ -203,7 +212,7 @@ function DomainCard({
             {complete} complete &middot; {inProgress} in progress &middot; {notStarted} not started
             {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
           </p>
-          {/* Touch screens have no hover: this toggle opens the same chips. */}
+          {/* Touch and narrow screens: this toggle opens the same chips inside the box, in the page flow. */}
           <button
             type="button"
             onClick={(e) => {
@@ -212,7 +221,7 @@ function DomainCard({
             }}
             aria-expanded={peek.open}
             aria-controls={panelId}
-            className="hidden shrink-0 items-center rounded-full border border-midnight px-2.5 py-1 text-xs font-semibold text-midnight focus-ring-light [@media(hover:none)]:inline-flex"
+            className="hidden shrink-0 items-center rounded-full border border-midnight px-2.5 py-1 text-xs font-semibold text-midnight focus-ring-light max-sm:inline-flex [@media(hover:none)]:inline-flex"
           >
             Files
           </button>

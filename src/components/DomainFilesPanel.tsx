@@ -12,9 +12,9 @@ const CLOSE_DELAY = 120
  * Open state for the enlarged domain box with its file chips. It opens after a short hover, on keyboard
  * focus inside the box, or with the touch toggle; it closes shortly after the pointer leaves, when focus leaves,
  * on Escape and on a click outside. After Escape it stays shut until the pointer or focus
- * leaves and comes back.
+ * leaves and comes back. Without `hover` (touch and narrow screens) only the toggle opens it.
  */
-export function usePeek() {
+export function usePeek(hover: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -49,7 +49,7 @@ export function usePeek() {
 
   const handlers = {
     onPointerEnter(e: PointerEvent<HTMLDivElement>) {
-      if (e.pointerType === 'touch') return
+      if (!hover || e.pointerType === 'touch') return
       // Entering again ends a dismissal. Leave alone is not enough: when a chip click removes
       // the panel under the pointer, the browser may never send this box its pointerleave.
       dismissed.current = false
@@ -57,7 +57,7 @@ export function usePeek() {
       timer.current = setTimeout(() => setOpen(true), HOVER_DELAY)
     },
     onPointerLeave(e: PointerEvent<HTMLDivElement>) {
-      if (e.pointerType === 'touch') return
+      if (!hover || e.pointerType === 'touch') return
       dismissed.current = false
       // Keyboard focus inside keeps it open (focus-within); blur closes it then.
       clearTimeout(timer.current)
@@ -67,7 +67,7 @@ export function usePeek() {
     },
     // Keyboard focus only: a mouse click on the box must not pin the panel open.
     onFocus(e: FocusEvent<HTMLDivElement>) {
-      if (dismissed.current || !e.target.matches(':focus-visible')) return
+      if (!hover || dismissed.current || !e.target.matches(':focus-visible')) return
       clearTimeout(timer.current)
       setOpen(true)
     },
@@ -103,6 +103,22 @@ export function usePeek() {
       setOpen((o) => !o)
     },
   }
+}
+
+/**
+ * True where the domain box grows over the grid on hover: a pointer that hovers and a screen at
+ * least 640px wide. Elsewhere the "Files" toggle opens the chips inside the box, in the page flow.
+ */
+export function useHoverLayout(): boolean {
+  const query = '(hover: hover) and (min-width: 640px)'
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const onChange = () => setMatches(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return matches
 }
 
 function percentWords(score: number | null): string {
@@ -232,6 +248,7 @@ export function FileChips({
   scores,
   card,
   listRef,
+  hint,
   onPick,
 }: {
   id: string
@@ -240,6 +257,8 @@ export function FileChips({
   scores: Scores
   card: RefObject<HTMLDivElement | null>
   listRef: RefObject<HTMLUListElement | null>
+  /** The muted line under the chips. */
+  hint: string
   onPick: (file: DeptFile) => void
 }) {
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -289,7 +308,7 @@ export function FileChips({
             )
           })}
         </ul>
-        <p className="mt-1 shrink-0 px-1 text-[11px] text-slate-ink">Hover a file for details. Click to open.</p>
+        <p className="mt-1 shrink-0 px-1 text-[11px] text-slate-ink">{hint}</p>
       </div>
       {preview && (
         <div
