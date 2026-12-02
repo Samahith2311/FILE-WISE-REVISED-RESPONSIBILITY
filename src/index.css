@@ -42,6 +42,17 @@
   --color-band-amber: #e8a317;
   --color-band-amber-ink: #855000;
   --color-band-red: #a8173a;
+
+  /* The file chips fade in where the dots were, as the domain box grows. */
+  --animate-chips-in: chips-in 200ms ease-out;
+  @keyframes chips-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 /* Midnight background with a coral and a blue glow. */

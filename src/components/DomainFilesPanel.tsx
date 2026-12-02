@@ -261,7 +261,7 @@ export function FileChips({
 
   return (
     <>
-      <div id={id} data-peek-panel role="group" aria-label={label} className="-mx-1 mt-2 flex min-h-0 flex-col">
+      <div id={id} data-peek-panel role="group" aria-label={label} className="-mx-1 mt-2 flex min-h-0 animate-chips-in flex-col motion-reduce:animate-none">
         <ul ref={listRef} onScroll={hide} className="flex min-h-0 flex-wrap content-start gap-1.5 overflow-y-auto p-1">
           {files.map((f) => {
             const score = scores.file.get(f.id) ?? null
