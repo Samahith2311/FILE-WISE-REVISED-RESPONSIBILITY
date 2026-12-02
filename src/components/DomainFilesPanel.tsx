@@ -74,6 +74,8 @@ export function usePeek(hover: boolean) {
     onBlur(e: FocusEvent<HTMLDivElement>) {
       if (ref.current?.contains(e.relatedTarget as Node | null)) return
       dismissed.current = false
+      // The pointer still on the enlarged box keeps it open; leaving closes it then.
+      if (hover && ref.current?.matches(':hover')) return
       shut()
     },
     onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
