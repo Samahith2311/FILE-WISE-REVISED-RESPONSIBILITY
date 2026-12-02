@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { COLUMNS } from '../src/repo/supabaseMap.ts'
+import { SAR_COLUMNS } from '../src/repo/SupabaseSarRepo.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = process.argv[2] ?? join(root, 'supabase/migrations')
@@ -556,6 +557,9 @@ await rejects(upload(7), '42501')
 await rejects(`select public.review_submission('${sid(2)}', true, null)`, '42501')
 await db.exec(`reset role;`)
 ok('anon sees no SAR rows, cannot insert and cannot call review_submission')
+
+for (const [table, columns] of Object.entries(SAR_COLUMNS)) await db.query(`select ${columns} from public.${table} limit 0`)
+ok('the columns the SAR repo selects exist')
 
 const bucket = await one(`select public, file_size_limit::int size, allowed_mime_types types from storage.buckets where id = 'sar-evidence'`)
 assert.deepEqual([bucket.public, bucket.size, bucket.types.length], [false, 26214400, 12])
