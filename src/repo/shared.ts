@@ -48,13 +48,6 @@ export function parseAcademicYear(ay: string): string {
   return year
 }
 
-/** Trims and validates a year typed for a file, e.g. 2021-22. Returns the clean year. */
-export function checkFileYear(ay: string, existing: string[], code: string): string {
-  const year = parseAcademicYear(ay)
-  if (existing.includes(year)) throw new Error(`${code} already has ${year}.`)
-  return year
-}
-
 const DOMAIN_ORDER = ['D', 'A', 'P']
 
 /**

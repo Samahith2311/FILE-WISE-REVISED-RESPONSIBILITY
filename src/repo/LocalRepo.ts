@@ -19,7 +19,7 @@ import type {
 } from '../types'
 import { initialState, migrate } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { FIELD_LABELS, applyYearToAll, checkFileYear, facultyChangeText, itemChangeText, newFile, yearToAllText } from './shared'
+import { FIELD_LABELS, applyYearToAll, facultyChangeText, itemChangeText, newFile, yearToAllText } from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
 const CHANNEL_NAME = 'dept-files'
@@ -168,17 +168,6 @@ export class LocalRepo implements Repo {
       delete s.fileYears[fileId]
       renumber(s, file.domain)
       return { what: `Deleted file ${file.code} "${file.title}"` }
-    })
-  }
-
-  async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
-    await this.commit(actor, (s) => {
-      const file = this.requireFile(s, fileId)
-      if (file.container) throw new Error(`${file.code} is a container and has no years.`)
-      const year = checkFileYear(ay, s.fileYears[fileId] ?? [], file.code)
-      if (!s.academicYears.includes(year)) s.academicYears = [...s.academicYears, year].sort()
-      s.fileYears[fileId] = [...(s.fileYears[fileId] ?? []), year].sort()
-      return { what: `Added year ${year} to ${file.code}`, fileId }
     })
   }
 

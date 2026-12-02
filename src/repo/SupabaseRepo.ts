@@ -22,7 +22,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { checkFileYear, newFile, parseAcademicYear } from './shared'
+import { newFile, parseAcademicYear } from './shared'
 import {
   fileToRow,
   filePatchToRow,
@@ -214,16 +214,6 @@ export class SupabaseRepo implements Repo {
     if (file.container) throw new Error(`${file.code} holds the ${file.container} files and cannot be deleted.`)
     const row = await this.one<FileRow>(this.sb.from('files').delete().eq('id', fileId).select())
     this.apply('files', null, row)
-  }
-
-  async addFileYear(fileId: string, ay: string, actor: User): Promise<void> {
-    this.guard(actor)
-    const file = this.requireFile(fileId)
-    if (file.container) throw new Error(`${file.code} is a container and has no years.`)
-    const year = checkFileYear(ay, this.cached().fileYears[fileId] ?? [], file.code)
-    await this.ensureYears([year])
-    const row = await this.one<FileYearRow>(this.sb.from('file_years').insert({ file_id: fileId, ay: year }).select())
-    this.apply('file_years', row)
   }
 
   async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {

@@ -33,7 +33,6 @@ export interface Actions {
   addFile(input: NewFileInput): Promise<DeptFile | undefined>
   deleteFile(fileId: string): Promise<void>
   /** Resolves true when saved. */
-  addFileYear(fileId: string, ay: string): Promise<boolean>
   /** Resolves true when removed. */
   removeFileYear(fileId: string, ay: string): Promise<boolean>
   /** Adds the year to every file that has years; undefined if it failed (the error is shown). */
@@ -125,7 +124,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteItem: async (id) => (await run((u) => repo.deleteItem(id, u).then(() => true))) ?? false,
       addFile: (input) => run((u) => repo.addFile(input, u)),
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
-      addFileYear: async (fileId, ay) => (await run((u) => repo.addFileYear(fileId, ay, u).then(() => true))) ?? false,
       removeFileYear: async (fileId, ay) => (await run((u) => repo.removeFileYear(fileId, ay, u).then(() => true))) ?? false,
       addYearToAllFiles: (ay) => run((u) => repo.addYearToAllFiles(ay, u)),
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),

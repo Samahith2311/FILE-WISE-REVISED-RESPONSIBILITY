@@ -58,8 +58,6 @@ export interface Repo {
   // Admin housekeeping (Phase 5).
   addFile(input: NewFileInput, actor: User): Promise<DeptFile>
   deleteFile(fileId: string, actor: User): Promise<void>
-  /** Adds a year to one file's list (and to the catalogue if it is new). */
-  addFileYear(fileId: string, ay: string, actor: User): Promise<void>
   /**
    * Adds one year to every file that has years (all but containers), in one atomic step with one
    * log entry. Files that already have it are skipped. Returns how many gained it and were skipped.

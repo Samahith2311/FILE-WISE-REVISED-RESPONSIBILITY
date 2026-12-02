@@ -434,17 +434,12 @@ function CurrentScore({ file }: { file: DeptFile }) {
 
 /** The file's own years, newest first, each with a row per period that opens into its checklist and remark. */
 function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistItem[]; edit: ChecklistEdit | null }) {
-  const { state, currentPeriod, isAdmin } = useStore()
+  const { state, currentPeriod } = useStore()
   if (!state) return null
   const years = [...(state.fileYears[file.id] ?? [])].sort().reverse()
 
   return (
     <section>
-      {isAdmin && (
-        <div className="mb-2 flex justify-end">
-          <AddYearForm fileId={file.id} />
-        </div>
-      )}
       {years.length === 0 ? (
         <p className="text-sm text-slate-ink">No years yet.</p>
       ) : (
@@ -475,23 +470,6 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
         </ul>
       )}
     </section>
-  )
-}
-
-function AddYearForm({ fileId }: { fileId: string }) {
-  const { actions } = useStore()
-  const [ay, setAy] = useState('')
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    if (await actions.addFileYear(fileId, ay)) setAy('')
-  }
-
-  return (
-    <form onSubmit={add} className="flex items-center gap-1.5">
-      <input className={`${inputClass} w-24`} value={ay} onChange={(e) => setAy(e.target.value)} placeholder="2021-22" aria-label="Year to add" required />
-      <Button type="submit">Add year</Button>
-    </form>
   )
 }
 
