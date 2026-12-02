@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { NOTIFICATION_LIMIT } from '../repo/SarRepo'
+import { useSar } from '../sarStore'
 import { useStore } from '../store'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
 
@@ -30,7 +32,32 @@ function Brand() {
   )
 }
 
-export function Header({ children }: { children?: ReactNode }) {
+/** Unread count of the signed-in user's notifications; opens the Notifications tab. */
+function Bell({ onClick }: { onClick: () => void }) {
+  const { unread } = useSar()
+  // Only the newest notifications are loaded, so a full count means "at least".
+  const label = unread >= NOTIFICATION_LIMIT ? '99+' : String(unread)
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Notifications, ${unread} unread`}
+      className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-sand-strong text-midnight hover:bg-cream-deep/60 focus-ring-light"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M18 9a6 6 0 1 0-12 0c0 6-2 7.5-2 7.5h16S18 15 18 9Z" />
+        <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+      </svg>
+      {unread > 0 && (
+        <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-midnight px-1 text-[11px] font-semibold tabular-nums text-cream">
+          {label}
+        </span>
+      )}
+    </button>
+  )
+}
+
+export function Header({ children, onNotifications }: { children?: ReactNode; onNotifications: () => void }) {
   const { user, isAdmin, scoresFor, signOut } = useStore()
   // The shell shows as soon as someone is signed in; the score fills in with the data.
   if (!user) return null
@@ -43,6 +70,7 @@ export function Header({ children }: { children?: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Brand />
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Bell onClick={onNotifications} />
             <div className="min-w-0 text-right">
               <p className="truncate text-sm font-semibold leading-tight" title={user.name}>
                 {user.name}
