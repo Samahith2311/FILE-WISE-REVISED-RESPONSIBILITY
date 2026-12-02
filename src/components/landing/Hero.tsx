@@ -8,7 +8,7 @@ const SAMPLE_ROWS = [
 ]
 
 const FEATURES = [
-  { title: 'Checklist per semester', note: 'Completed, partial, not done or N/A' },
+  { title: 'Checklist per semester', note: 'Completed, not done or N/A' },
   { title: 'Scores across all years', note: 'Each file tracked from 2022-23' },
   { title: 'Remarks on gaps', note: 'Why a file is not complete' },
   { title: 'Live for every viewer', note: 'No refresh needed' },
