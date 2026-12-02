@@ -5,18 +5,19 @@ import type { ChecklistItem, ItemStatus, Period } from '../types'
 import type { Draft, DraftItem, UpdateDraft } from './FileDetails'
 import { Badge, Button, inputClass } from './ui'
 
+// Status colours follow the score bands: green, amber, crimson (not coral), slate. Every chip and pill keeps its label.
 const SELECTED: Record<ItemStatus, string> = {
-  completed: 'border-band-green-ink bg-band-green-ink text-white',
-  partial: 'border-amber bg-amber text-navy-deep',
+  completed: 'border-band-green bg-band-green text-white',
+  partial: 'border-band-amber-ink bg-band-amber text-midnight',
   not_completed: 'border-band-red bg-band-red text-white',
-  na: 'border-stone-600 bg-stone-600 text-white',
+  na: 'border-slate-ink bg-slate-ink text-white',
 }
 
 const PILL: Record<ItemStatus, string> = {
-  completed: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  partial: 'bg-amber-50 text-amber-800 ring-amber-200',
-  not_completed: 'bg-rose-50 text-rose-800 ring-rose-200',
-  na: 'bg-stone-100 text-stone-600 ring-stone-200',
+  completed: 'bg-band-green/12 text-band-green ring-band-green/30',
+  partial: 'bg-band-amber/12 text-band-amber-ink ring-band-amber/50',
+  not_completed: 'bg-band-red/12 text-band-red ring-band-red/30',
+  na: 'bg-slate-ink/12 text-slate-ink ring-slate-ink/30',
 }
 
 export function StatusPill({ status }: { status: ItemStatus }) {
@@ -39,8 +40,8 @@ export function StatusChips({ value, onChange, label }: { value: ItemStatus; onC
             role="radio"
             aria-checked={on}
             onClick={() => !on && onChange(s)}
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
-              on ? SELECTED[s] : 'border-stone-300 bg-white text-stone-600 hover:border-orange hover:text-navy'
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-ring-light ${
+              on ? SELECTED[s] : 'border-sand-strong bg-white text-slate-ink hover:border-midnight hover:text-midnight'
             }`}
           >
             {STATUS_LABELS[s]}
