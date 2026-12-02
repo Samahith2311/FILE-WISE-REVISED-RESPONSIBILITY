@@ -3,7 +3,7 @@ import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm, AddYearDialog, SettingsMenu } from './AdminForms'
-import { FileChipsPanel, usePeek } from './DomainFilesPanel'
+import { FileChips, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
@@ -106,7 +106,8 @@ export function DomainBoxes() {
 /**
  * One domain at a glance: score, a dot per file coloured by band, and counts. A click
  * anywhere on the card opens the domain; the main button gives keyboard access. Hover,
- * keyboard focus or the touch "Files" toggle shows a panel of file chips under the card.
+ * keyboard focus or the touch "Files" toggle lifts the card out of the grid and grows it over
+ * its place, with a chip per file where the dots were.
  */
 function DomainCard({
   domain,
@@ -131,21 +132,28 @@ function DomainCard({
   const notStarted = rounded.filter((r) => r === 0).length
   const attention = rounded.filter((r) => r < ATTENTION_THRESHOLD).length
   const peek = usePeek()
+  const card = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const footprint = useLift(peek.open, peek.ref, card, list)
+  const lifted = footprint !== null
+  // While the card shrinks back after closing, it already shows the dots again.
+  const showChips = peek.open && lifted
   const panelId = `domain-files-${domain.id}`
 
   return (
-    <div ref={peek.ref} className="relative" {...peek.handlers}>
+    <div ref={peek.ref} className="relative" style={lifted ? { height: footprint } : undefined} {...peek.handlers}>
       <div
+        ref={card}
         onClick={onToggle}
-        className={`h-full cursor-pointer border bg-white p-4 transition ${peek.open ? 'rounded-t-2xl' : 'rounded-2xl'} ${
-          active ? 'border-coral-ink ring-1 ring-coral-ink' : peek.open ? 'border-sand-strong' : 'border-sand hover:border-sand-strong'
-        }`}
+        className={`cursor-pointer rounded-2xl border bg-white p-4 transition ${
+          lifted ? 'absolute z-[12] flex max-h-[75vh] flex-col shadow-xl' : 'h-full'
+        } ${active ? 'border-coral-ink ring-1 ring-coral-ink' : lifted ? 'border-sand-strong' : 'border-sand hover:border-sand-strong'}`}
       >
         <button
           type="button"
           aria-expanded={active}
           aria-controls="domain-panel"
-          className="block w-full rounded-md text-left focus-ring-light"
+          className="block w-full shrink-0 rounded-md text-left focus-ring-light"
         >
           <span className="flex items-start justify-between gap-3">
             <span className="flex min-w-0 items-center gap-3">
@@ -168,19 +176,34 @@ function DomainCard({
           </span>
         </button>
 
-        <div className="mt-3 flex flex-wrap gap-1">
-          {files.map((f) => {
-            const label = `${f.code} · ${pctText(scoreOf(f))}`
-            return <span key={f.id} role="img" aria-label={label} title={label} className={`h-2.5 w-2.5 rounded-sm ${bandBg(scoreOf(f))}`} />
-          })}
-        </div>
+        {showChips ? (
+          <FileChips
+            id={panelId}
+            label={`${domain.name} files, ${files.length} files`}
+            files={files}
+            scores={scores}
+            card={card}
+            listRef={list}
+            onPick={(file) => {
+              peek.dismiss()
+              onOpenFile(file)
+            }}
+          />
+        ) : (
+          <div className="mt-3 flex shrink-0 flex-wrap gap-1">
+            {files.map((f) => {
+              const label = `${f.code} · ${pctText(scoreOf(f))}`
+              return <span key={f.id} role="img" aria-label={label} title={label} className={`h-2.5 w-2.5 rounded-sm ${bandBg(scoreOf(f))}`} />
+            })}
+          </div>
+        )}
 
-        <div className="mt-2 flex items-start justify-between gap-2">
+        <div className="mt-2 flex shrink-0 items-start justify-between gap-2">
           <p className="text-xs text-slate-ink">
             {complete} complete &middot; {inProgress} in progress &middot; {notStarted} not started
             {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
           </p>
-          {/* Touch screens have no hover: this toggle opens the same panel. */}
+          {/* Touch screens have no hover: this toggle opens the same chips. */}
           <button
             type="button"
             onClick={(e) => {
@@ -195,19 +218,6 @@ function DomainCard({
           </button>
         </div>
       </div>
-      {peek.open && (
-        <FileChipsPanel
-          id={panelId}
-          label={`${domain.name} files, ${files.length} files`}
-          files={files}
-          scores={scores}
-          active={active}
-          onPick={(file) => {
-            peek.dismiss()
-            onOpenFile(file)
-          }}
-        />
-      )}
     </div>
   )
 }

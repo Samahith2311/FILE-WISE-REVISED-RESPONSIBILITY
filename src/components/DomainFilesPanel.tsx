@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { roundScore, type Scores } from '../lib/scoring'
 import type { DeptFile } from '../types'
 import { BandLabel, bandChip, Pct, ProgressBar } from './ui'
@@ -7,7 +7,7 @@ import { BandLabel, bandChip, Pct, ProgressBar } from './ui'
 const HOVER_DELAY = 150
 
 /**
- * Open state for the files panel under a domain box. It opens after a short hover, on keyboard
+ * Open state for the enlarged domain box with its file chips. It opens after a short hover, on keyboard
  * focus inside the box, or with the touch toggle; it closes when the pointer or focus leaves,
  * on Escape and on a click outside. After Escape it stays shut until the pointer or focus
  * leaves and comes back.
@@ -109,7 +109,97 @@ function percentWords(score: number | null): string {
   return r === null ? 'no data' : `${r} percent`
 }
 
-/** Where the preview card sits inside the panel: under the chip, or over it near the viewport's foot. */
+
+/** How far the enlarged card rises above the box's top edge, in px. */
+const LIFT = 12
+/** The enlarged card's width as a share of the box's own width. */
+const GROW = 1.4
+const DURATION = 200
+const EASE = 'cubic-bezier(0.2, 0, 0, 1)'
+
+interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const px = (r: Rect) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+
+/** Where the enlarged card sits, relative to the box's place in the grid: wider, raised a little, centred. */
+function targetOf(wrap: HTMLElement): Pick<Rect, 'left' | 'top' | 'width'> {
+  const width = Math.round(wrap.offsetWidth * GROW)
+  return { left: Math.round((wrap.offsetWidth - width) / 2), top: -LIFT, width }
+}
+
+/**
+ * Lifts a domain box out of the grid while it is open: its place keeps the box's height, and
+ * the same card grows over it to the enlarged size, then shrinks back before it drops into the
+ * grid again. Real left, top, width and height are animated (never a scale), so text stays sharp.
+ * Returns the height the box's place keeps, or null while the card is in the grid.
+ */
+export function useLift(
+  open: boolean,
+  wrap: RefObject<HTMLDivElement | null>,
+  card: RefObject<HTMLDivElement | null>,
+  scroller: RefObject<HTMLElement | null>,
+): number | null {
+  const [footprint, setFootprint] = useState<number | null>(null)
+  const lifted = footprint !== null
+
+  // Measure the box while it is still in the grid, then lift it, all before paint.
+  useLayoutEffect(() => {
+    if (open && !lifted && wrap.current) setFootprint(wrap.current.offsetHeight)
+  }, [open, lifted, wrap])
+
+  useLayoutEffect(() => {
+    const el = card.current
+    const w = wrap.current
+    if (!el || !w) return
+    if (!lifted) {
+      el.getAnimations().forEach((a) => a.cancel())
+      el.style.removeProperty('left')
+      el.style.removeProperty('top')
+      el.style.removeProperty('width')
+      el.style.removeProperty('height')
+      return
+    }
+    const home: Rect = { left: 0, top: 0, width: w.offsetWidth, height: footprint }
+    // Start from where the card is now: its place in the grid, or mid-way through the last animation.
+    let from = home
+    if (el.style.width) {
+      const cs = getComputedStyle(el)
+      from = { left: parseFloat(cs.left), top: parseFloat(cs.top), width: parseFloat(cs.width), height: parseFloat(cs.height) }
+    }
+    el.getAnimations().forEach((a) => a.cancel())
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (open) {
+      const t = targetOf(w)
+      Object.assign(el.style, { left: `${t.left}px`, top: `${t.top}px`, width: `${t.width}px` })
+      el.style.removeProperty('height')
+      if (reduce) return
+      const to = { ...t, height: el.offsetHeight }
+      // The list would show a scrollbar while the card is still short.
+      const list = scroller.current
+      if (list) list.style.overflowY = 'hidden'
+      el.animate([px(from), px(to)], { duration: DURATION, easing: EASE }).onfinish = () => {
+        if (list) list.style.removeProperty('overflow-y')
+      }
+    } else {
+      if (reduce) {
+        setFootprint(null)
+        return
+      }
+      el.animate([px(from), px(home)], { duration: DURATION, easing: EASE, fill: 'forwards' }).onfinish = () =>
+        setFootprint(null)
+    }
+  }, [open, lifted, footprint, wrap, card, scroller])
+
+  return footprint
+}
+
+/** Where the preview card sits inside the domain card: under the chip, or over it near the viewport's foot. */
 interface Preview {
   file: DeptFile
   left: number
@@ -122,32 +212,33 @@ interface Preview {
 const PREVIEW_ROOM = 170
 
 /**
- * The panel attached under a domain box: one chip per file (sub-parts included), coloured by
- * band, always labelled with the code. It overlays what is below, so nothing moves. Hovering
- * or focusing a chip shows a preview card; the card sits outside the scrolling list, so the
- * list's overflow never clips it.
+ * The file chips that take the place of the dots in an open domain card: one per file (sub-parts
+ * included), coloured by band, always labelled with the code. Hovering or focusing a chip shows a
+ * preview card, placed in the domain card (`card`) outside the scrolling list, so the list's
+ * overflow never clips it.
  */
-export function FileChipsPanel({
+export function FileChips({
   id,
   label,
   files,
   scores,
-  active,
+  card,
+  listRef,
   onPick,
 }: {
   id: string
   label: string
   files: DeptFile[]
   scores: Scores
-  active: boolean
+  card: RefObject<HTMLDivElement | null>
+  listRef: RefObject<HTMLUListElement | null>
   onPick: (file: DeptFile) => void
 }) {
-  const outer = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const previewId = `${id}-preview`
 
   function show(file: DeptFile, chip: HTMLElement) {
-    const box = outer.current?.getBoundingClientRect()
+    const box = card.current?.getBoundingClientRect()
     if (!box) return
     const r = chip.getBoundingClientRect()
     const width = Math.min(256, box.width - 16)
@@ -162,38 +253,35 @@ export function FileChipsPanel({
   const previewScore = preview ? (scores.file.get(preview.file.id) ?? null) : null
 
   return (
-    <div
-      ref={outer}
-      id={id}
-      data-peek-panel
-      role="group"
-      aria-label={label}
-      className={`absolute inset-x-0 top-full z-10 animate-panel-open rounded-b-2xl border border-t-0 bg-white shadow-md motion-reduce:animate-none ${
-        active ? 'border-coral-ink' : 'border-sand-strong'
-      }`}
-    >
-      <ul onScroll={hide} className="flex max-h-[40vh] flex-wrap content-start gap-1.5 overflow-y-auto p-3">
-        {files.map((f) => {
-          const score = scores.file.get(f.id) ?? null
-          return (
-            <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => onPick(f)}
-                onPointerEnter={(e) => show(f, e.currentTarget)}
-                onPointerLeave={hide}
-                onFocus={(e) => show(f, e.currentTarget)}
-                onBlur={hide}
-                aria-label={`${f.code} ${f.title}, ${percentWords(score)}`}
-                aria-describedby={preview?.file.id === f.id ? previewId : undefined}
-                className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums hover:ring-2 hover:ring-midnight focus-ring-light ${bandChip(score)}`}
-              >
-                {f.code}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+    <>
+      <div id={id} data-peek-panel role="group" aria-label={label} className="-mx-1 mt-2 flex min-h-0 flex-col">
+        <ul ref={listRef} onScroll={hide} className="flex min-h-0 flex-wrap content-start gap-1.5 overflow-y-auto p-1">
+          {files.map((f) => {
+            const score = scores.file.get(f.id) ?? null
+            return (
+              <li key={f.id}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    // The card's own click opens the domain; a chip goes further, to its file.
+                    e.stopPropagation()
+                    onPick(f)
+                  }}
+                  onPointerEnter={(e) => show(f, e.currentTarget)}
+                  onPointerLeave={hide}
+                  onFocus={(e) => show(f, e.currentTarget)}
+                  onBlur={hide}
+                  aria-label={`${f.code} ${f.title}, ${percentWords(score)}`}
+                  aria-describedby={preview?.file.id === f.id ? previewId : undefined}
+                  className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums hover:ring-2 hover:ring-midnight focus-ring-light ${bandChip(score)}`}
+                >
+                  {f.code}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
       {preview && (
         <div
           id={previewId}
@@ -213,6 +301,6 @@ export function FileChipsPanel({
           <BandLabel score={previewScore} />
         </div>
       )}
-    </div>
+    </>
   )
 }
