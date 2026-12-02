@@ -35,6 +35,83 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
 
+## SAR Report
+
+The *SAR Report* tab is a structured copy of the NBA Self-Assessment Report template for undergraduate engineering programs (Tier I, August 2024): the Criteria Summary, nine criteria and their numbered sections and items. Teachers upload evidence files against an item, and the admin approves or rejects them. No table of the template is reproduced: items that are only data or formula tables are shown with one line of information and take no upload.
+
+### Roles
+
+| | Teacher (viewer account) | Admin |
+|---|---|---|
+| Read the template and search it | Yes | Yes |
+| Upload files to an item | Yes, saved as *On hold* | Yes, saved as *Approved* |
+| Withdraw or delete a file | Own file, while *On hold* | Any file |
+| Approve or reject | No | Yes; rejecting needs remarks |
+| See rejected files and remarks | Own only | All |
+
+This is the only thing a viewer account can change. Everything else stays read-only.
+
+### Item status
+
+| Status | Meaning |
+|---|---|
+| Not uploaded | No file |
+| On hold | At least one file is waiting for review |
+| Rejected - re-upload needed | A file was rejected, none is approved and none is waiting |
+| Approved | A file is approved and none is waiting |
+
+Because a teacher cannot read another teacher's rejected file, an item can show *Not uploaded* to one teacher and *Rejected* to the admin. For the same reason another teacher's screen may keep showing *On hold* after a rejection until it reloads.
+
+### Set up on Supabase
+
+1. Apply the new migrations: `npx supabase db push --remote`.
+2. In the SQL Editor, paste and run `supabase/sar_seed.sql`. It fills the template and is safe to run again. `db push` does not run it. Do not use `--include-seed` for this: it runs `supabase/seed.sql`.
+
+The migrations create the private storage bucket `sar-evidence`. Files are reached only through signed links that last 60 seconds.
+
+- Allowed types: JPG, PNG, WebP, PDF, Word, Excel, CSV, PowerPoint and plain text. HTML, SVG, ZIP and programs are refused.
+- Size limit: 25 MB per file.
+- The Supabase free plan holds 1 GB of files in total, about 40 files at the 25 MB limit. Check the usage in the dashboard and delete files that are no longer needed from the app.
+
+In local (demo) mode the files are held in memory and are lost on refresh.
+
+### Re-run the parser
+
+The template is parsed from the PDF, which is not committed.
+
+```bash
+pip install pdfplumber
+# copy the template PDF to scripts/sar_source.pdf
+python scripts/build_sar_seed.py
+```
+
+It writes `src/data/sar_seed.json`, `supabase/sar_seed.sql` and `scripts/sar_review.md` (every item, for review), and prints the marks checks. Then run `supabase/sar_seed.sql` again. Re-running it updates and adds items but never deletes one.
+
+## Notifications
+
+The *Notifications* tab shows each person their work to do and the updates they have received. The bell shows the number of unread updates. Work to do is worked out from the current data each time, so it cannot go stale.
+
+| | Work to do |
+|---|---|
+| Teacher | Own rejected SAR files with the remarks and *Upload again*; own files waiting for review; department files they maintain or present that have items left in the chosen year and semester |
+| Admin | SAR files waiting for review, oldest first; SAR items with no file; department files that need attention |
+
+**Updates:** the admin is told of every teacher upload; a teacher is told when their file is approved or rejected. The tab shows the newest 100. Row-level security lets each account read only its own updates.
+
+### Link accounts to faculty
+
+To find a teacher's own files, each account is linked to a faculty member.
+
+1. Apply the migrations: `npx supabase db push --remote`.
+2. In the SQL Editor, run `supabase/link_profiles_faculty.sql`. It links accounts that are not linked yet and lists those still without a link.
+3. Link the rest in the *Faculty* tab: open a person and choose their *Sign-in account*.
+
+`scripts/link_review.md` lists the names that could not be matched. To generate both files again from the live data, download the results of `select display_name from public.profiles` and `select name from public.faculty` as CSV, then run:
+
+```bash
+npx tsx scripts/link_profiles_faculty.ts accounts.csv faculty.csv
+```
+
 ## Scoring
 
 | Status | Weight |
@@ -100,6 +177,7 @@ npm run build          # strict type check and production build
 npm run check:scoring  # scoring rules, period totals, D13 container, seed counts
 npm run check:sql      # every migration, row-level security, triggers and seed on an in-memory PostgreSQL
 npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
+npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
 npm run perf:scoring   # time spent computing scores on the full data set
 ```
 
@@ -126,7 +204,7 @@ What changed:
 - The first load is shown as soon as it arrives. The reload that follows the realtime subscription runs after it instead of discarding it.
 - Each table takes one request (paged in steps of 1000 only when it holds more) and reads only the columns the app uses.
 - The header and a placeholder appear as soon as someone is signed in.
-- Reports and admin forms download when first opened. The seed data and the Supabase Storage and Functions clients are left out of the Supabase build.
+- Reports and admin forms download when first opened. The seed data and the Supabase Functions client are left out of the Supabase build. (The Storage client was added back for SAR evidence after these measurements.)
 - Scores are recomputed only for files that changed.
 - Files under `/assets` are cached for a year (their names change with their content), brand images for a day.
 
@@ -139,7 +217,6 @@ Each request is recorded as a `performance` measure (`sb:load` and `sb:<table>`,
 
 ## Future scope
 
-- SAR (Self-Assessment Report) page linked to this dashboard, with PDF attachments.
 - Faculty logins so maintainers can update their own files.
 - Excel / PDF export of reports and periodic summaries for the HoD.
 
