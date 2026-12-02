@@ -47,11 +47,11 @@ export function FileList({ files, query = '', focus = null, nested = false }: { 
   })
 
   if (rows.length === 0) {
-    return <p className="px-4 py-6 text-center text-sm text-stone-600">No files match "{query}".</p>
+    return <p className="px-4 py-6 text-center text-sm text-slate-ink">No files match "{query}".</p>
   }
 
   return (
-    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${nested ? '' : 'bg-surface p-3 sm:p-4'}`}>
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${nested ? '' : 'bg-cream-light p-3 sm:p-4'}`}>
       {rows.map(({ file, children, forceOpen }) => (
         <FileRow
           key={file.id}
@@ -68,7 +68,7 @@ export function FileList({ files, query = '', focus = null, nested = false }: { 
   )
 }
 
-const muted = <span className="text-stone-600">--</span>
+const muted = <span className="text-slate-ink">--</span>
 
 /** Edit mode: the file and items as they were when Edit was pressed, and the admin's draft. */
 interface Editing {
@@ -145,15 +145,15 @@ function FileRow({
   return (
     <li ref={rowRef} className={`flex scroll-mt-20 items-stretch ${full ? 'col-span-full flex-col gap-2 sm:flex-row' : ''}`}>
       <form id={formId} onSubmit={save} />
-      <div className={`min-w-0 flex-1 overflow-hidden rounded-lg border border-l-[3px] border-stone-200 bg-white shadow-sm transition-colors ${editing ? 'border-l-orange' : 'border-l-navy'}`}>
+      <div className={`min-w-0 flex-1 overflow-hidden rounded-2xl border border-l-[3px] border-sand bg-white transition-colors ${editing ? 'border-l-coral' : 'border-l-sand'}`}>
         {editing ? (
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-orange/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-coral/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
             <StaffDatalist />
             <span className="pt-1.5">
               <Chevron open />
             </span>
             <div className="min-w-0 space-y-1">
-              <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+              <span className="text-xl font-semibold leading-tight text-midnight">{file.code}</span>
               <input
                 form={formId}
                 required
@@ -171,11 +171,11 @@ function FileRow({
               />
             </div>
             <div className="col-start-2 text-sm sm:col-start-auto">
-              <span className="block text-[11px] text-stone-600">Maintainer</span>
+              <span className="block text-[11px] text-slate-ink">Maintainer</span>
               <MaintainerInput draft={editing.draft} update={update} />
             </div>
             <div className="col-start-2 text-sm sm:col-start-auto">
-              <span className="block text-[11px] text-stone-600">Presented in</span>
+              <span className="block text-[11px] text-slate-ink">Presented in</span>
               <PresentedInInputs draft={editing.draft} update={update} />
             </div>
             <div className="col-start-2 sm:col-start-auto">
@@ -189,7 +189,7 @@ function FileRow({
             onClick={() => setOpen(!expanded)}
             aria-expanded={expanded}
             aria-controls={panelId}
-            className={`w-full text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange ${
+            className={`w-full text-left transition-colors hover:bg-cream focus-visible:bg-cream focus-ring-inset ${
               full
                 ? 'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]'
                 : 'flex h-full flex-col gap-0.5 px-3 py-2.5'
@@ -202,25 +202,25 @@ function FileRow({
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+                    <span className="text-xl font-semibold leading-tight text-midnight">{file.code}</span>
                     {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
                     {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
                   </div>
-                  <p className="text-sm font-semibold text-navy-deep">
+                  <p className="text-sm font-semibold text-midnight">
                     {file.title}
-                    {file.proposedTitle && <span className="font-normal italic text-stone-600"> (proposed part title)</span>}
+                    {file.proposedTitle && <span className="font-normal italic text-slate-ink"> (proposed part title)</span>}
                   </p>
-                  {file.description && <p className="text-xs text-stone-600">{file.description}</p>}
+                  {file.description && <p className="text-xs text-slate-ink">{file.description}</p>}
                 </div>
                 <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-                  <span className="block text-[11px] text-stone-600">Maintainer</span>
-                  <span className="block truncate text-stone-800" title={file.maintainer}>
+                  <span className="block text-[11px] text-slate-ink">Maintainer</span>
+                  <span className="block truncate text-midnight" title={file.maintainer}>
                     {file.maintainer || muted}
                   </span>
                 </div>
                 <div className="col-start-2 min-w-0 text-sm sm:col-start-auto">
-                  <span className="block text-[11px] text-stone-600">Presented in</span>
-                  <span className="block truncate text-stone-800" title={presentedInText(file)}>
+                  <span className="block text-[11px] text-slate-ink">Presented in</span>
+                  <span className="block truncate text-midnight" title={presentedInText(file)}>
                     {presentedInText(file) || muted}
                   </span>
                 </div>
@@ -235,7 +235,7 @@ function FileRow({
         )}
 
         <Collapse open={expanded} onExitComplete={() => setWide(false)}>
-          <div id={panelId} className="space-y-4 border-t border-stone-200 bg-surface px-4 py-4 sm:pl-11">
+          <div id={panelId} className="space-y-4 border-t border-sand bg-cream-light px-4 py-4 sm:pl-11">
             <FileDetails file={file} draft={editing?.draft ?? null} update={update} />
             {childFiles ? (
               <FileList files={childFiles} query={query} nested />
@@ -340,20 +340,20 @@ function TileBody({ file, childCount }: { file: DeptFile; childCount: number | n
   return (
     <>
       <span className="flex items-center gap-2">
-        <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+        <span className="text-xl font-semibold leading-tight text-midnight">{file.code}</span>
         {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
         {file.container && <Badge>{childCount === null ? 'Container' : `${childCount} files`}</Badge>}
         {hasRemark && <span className="ml-auto"><RemarkMarker /></span>}
       </span>
-      <span className="block truncate text-sm font-semibold text-navy-deep" title={file.title}>
+      <span className="block truncate text-sm font-semibold text-midnight" title={file.title}>
         {file.title}
       </span>
-      <span className="block h-4 truncate text-xs text-stone-600" title={file.description}>
+      <span className="block h-4 truncate text-xs text-slate-ink" title={file.description}>
         {file.description}
       </span>
       <span className="mt-auto block pt-1.5">
         <span className="mb-1 flex items-baseline justify-between gap-2">
-          <span className="min-w-0 truncate text-[11px] text-stone-600" title={file.maintainer}>
+          <span className="min-w-0 truncate text-[11px] text-slate-ink" title={file.maintainer}>
             {file.maintainer || '--'}
           </span>
           <Pct score={score} className="text-sm" />
@@ -371,7 +371,7 @@ function CurrentScore({ file }: { file: DeptFile }) {
   return (
     <>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] text-stone-600">All years</span>
+        <span className="text-[11px] text-slate-ink">All years</span>
         <Pct score={score} />
       </div>
       <ProgressBar score={score} />
@@ -389,15 +389,15 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-navy">
-          Checklist by period <span className="font-normal font-sans text-stone-600">({items.length} items)</span>
+        <h4 className="text-sm font-semibold text-midnight">
+          Checklist by period <span className="font-normal font-sans text-slate-ink">({items.length} items)</span>
         </h4>
         {isAdmin && <AddYearForm fileId={file.id} />}
       </div>
       {years.length === 0 ? (
-        <p className="text-sm text-stone-600">No years yet.</p>
+        <p className="text-sm text-slate-ink">No years yet.</p>
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-md border border-stone-200 bg-white">
+        <ul className="divide-y divide-sand overflow-hidden rounded-xl border border-sand bg-white">
           {years.flatMap((ay) => {
             // A year that has not started yet has no periods, but still shows so it can be removed.
             const periods = periodsUpTo([ay], currentPeriod)
@@ -405,7 +405,7 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
               <YearHeading key={ay} fileId={file.id} ay={ay} canRemove={edit !== null} />,
               ...(periods.length === 0
                 ? [
-                    <li key={`${ay}-none`} className="px-3 py-2 text-sm text-stone-600">
+                    <li key={`${ay}-none`} className="px-3 py-2 text-sm text-slate-ink">
                       No periods yet
                     </li>,
                   ]
@@ -448,8 +448,8 @@ function YearHeading({ fileId, ay, canRemove }: { fileId: string; ay: string; ca
   const { actions } = useStore()
   const [confirm, setConfirm] = useState(false)
   return (
-    <li className="flex items-center justify-between gap-2 bg-stone-100 px-3 py-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wide text-stone-700">AY {ay}</span>
+    <li className="flex items-center justify-between gap-2 bg-cream px-3 py-1.5">
+      <span className="text-xs font-semibold uppercase tracking-wide text-midnight">AY {ay}</span>
       {canRemove &&
         (confirm ? (
           <span className="flex items-center gap-1">
@@ -507,10 +507,10 @@ function PeriodRow({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-3 py-2 text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange sm:grid-cols-[auto_minmax(0,1fr)_12rem_3.5rem]"
+        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-3 py-2 text-left transition-colors hover:bg-cream focus-visible:bg-cream focus-ring-inset sm:grid-cols-[auto_minmax(0,1fr)_12rem_3.5rem]"
       >
         <Chevron open={open} />
-        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-navy-deep">
+        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-midnight">
           {periodLabel(period)}
           {current && <Badge tone="outline">Current</Badge>}
           {remark && <RemarkMarker />}
@@ -521,7 +521,7 @@ function PeriodRow({
         <Pct score={score} className="text-right text-sm" />
       </button>
       <Collapse open={open}>
-        <div id={panelId} className="space-y-3 border-t border-stone-100 bg-surface/60 px-3 py-3">
+        <div id={panelId} className="space-y-3 border-t border-sand bg-cream-light px-3 py-3">
           <div>
             <ProgressBar score={score} />
             <BandLabel score={score} />
@@ -546,7 +546,7 @@ function PeriodRow({
 
 function RemarkMarker() {
   return (
-    <span className="inline-flex text-orange" title="Has a remark">
+    <span className="inline-flex text-coral-ink" title="Has a remark">
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden="true">
         <path
           d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"
