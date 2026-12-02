@@ -27,8 +27,23 @@ export interface FileFocus {
   n: number
 }
 
-/** Grid of file tiles, one open at a time. A container file (D13) opens into its own grid. */
-export function FileList({ files, query = '', focus = null, nested = false }: { files: DeptFile[]; query?: string; focus?: FileFocus | null; nested?: boolean }) {
+/**
+ * Grid of file tiles, one open at a time. A container file (D13) opens into its own grid.
+ * With `canEdit` (the admin's global Edit mode) every open tile is editable in place.
+ */
+export function FileList({
+  files,
+  query = '',
+  focus = null,
+  nested = false,
+  canEdit = false,
+}: {
+  files: DeptFile[]
+  query?: string
+  focus?: FileFocus | null
+  nested?: boolean
+  canEdit?: boolean
+}) {
   const { state } = useStore()
   const [openId, setOpenId] = useState<string | null>(null)
   if (!state) return null
@@ -61,6 +76,7 @@ export function FileList({ files, query = '', focus = null, nested = false }: { 
           setOpen={(v) => setOpenId((cur) => (v ? file.id : cur === file.id ? null : cur))}
           query={query}
           focus={focus?.id === file.id ? focus.n : 0}
+          canEdit={canEdit}
         />
       ))}
     </ul>
@@ -69,7 +85,7 @@ export function FileList({ files, query = '', focus = null, nested = false }: { 
 
 const muted = <span className="text-slate-ink">--</span>
 
-/** Edit mode: the file and items as they were when Edit was pressed, and the admin's draft. */
+/** Edit mode: the file and items as they were when the tile became editable (or was last saved), and the admin's draft. */
 interface Editing {
   initial: DeptFile
   items: ChecklistItem[]
@@ -84,6 +100,7 @@ function FileRow({
   setOpen,
   query,
   focus,
+  canEdit,
 }: {
   file: DeptFile
   childFiles: DeptFile[] | null
@@ -94,8 +111,10 @@ function FileRow({
   query: string
   /** Non-zero when this row was asked to open and scroll into view. */
   focus: number
+  /** Global Edit mode (admin only): an open tile is editable in place. */
+  canEdit: boolean
 }) {
-  const { state, isAdmin, actions } = useStore()
+  const { state, actions } = useStore()
   const [editing, setEditing] = useState<Editing | null>(null)
   // Stays true until the close animation ends, so the tile does not shrink around its own body.
   const [wide, setWide] = useState(false)
@@ -105,10 +124,20 @@ function FileRow({
   const [flash, setFlash] = useState(false)
   const rowRef = useRef<HTMLLIElement>(null)
   const tileRef = useRef<HTMLDivElement>(null)
+  // Set when the tile's header control had focus as it switched between view and edit shapes.
+  const refocus = useRef(false)
   const items = useMemo(
     () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
     [state?.items, file.id],
   )
+  const snapshot = (): Editing => ({ initial: file, items, draft: draftOf(file, items) })
+  // An open tile is editable while Edit mode is on; turning it off drops unsaved drafts.
+  const editable = canEdit && (open || forceOpen)
+  if (editable !== (editing !== null)) {
+    refocus.current = !!tileRef.current?.contains(document.activeElement)
+    setEditing(editable ? snapshot() : null)
+    setConfirmDelete(false)
+  }
   const expanded = open || forceOpen || editing !== null
   if (expanded && !wide) setWide(true)
   const full = expanded || wide
@@ -131,20 +160,22 @@ function FileRow({
     return () => clearTimeout(timer)
   }, [focus])
 
+  // The header control is a different element in each shape: keep focus on it across the switch.
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    tileRef.current?.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)?.focus()
+  }, [editing !== null])
+
   useEffect(() => {
     if (!flash) return
     const timer = setTimeout(() => setFlash(false), 1500)
     return () => clearTimeout(timer)
   }, [flash])
 
-  function startEdit() {
-    setEditing({ initial: file, items, draft: draftOf(file, items) })
-    setConfirmDelete(false)
-    setOpen(true)
-  }
-
+  // Discards this file's unsaved changes; the tile stays editable.
   function cancel() {
-    setEditing(null)
+    setEditing(snapshot())
     setConfirmDelete(false)
   }
 
@@ -152,9 +183,10 @@ function FileRow({
     e.preventDefault()
     if (!editing || saving) return
     setSaving(true)
-    const left = await applyEdit(file.id, editing, actions)
+    const next = await applyEdit(file.id, editing, actions)
     setSaving(false)
-    setEditing(left)
+    // Edit mode may have been turned off meanwhile: then the tile is back in view mode.
+    setEditing((cur) => cur && next)
   }
 
   return (
@@ -170,9 +202,16 @@ function FileRow({
         {editing ? (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-coral/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
             <StaffDatalist />
-            <span className="pt-1.5">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-expanded
+              aria-controls={panelId}
+              aria-label={`Close ${file.code}`}
+              className="mt-1 rounded-md p-0.5 hover:bg-cream focus-ring-light"
+            >
               <Chevron open />
-            </span>
+            </button>
             <div className="min-w-0 space-y-1">
               <span className="text-xl font-semibold leading-tight text-midnight">{file.code}</span>
               <input
@@ -258,7 +297,7 @@ function FileRow({
         <Collapse open={expanded} onExitComplete={() => setWide(false)}>
           <div id={panelId} className="space-y-4 border-t border-sand bg-cream-light px-4 py-4 sm:pl-11">
             {childFiles ? (
-              <FileList files={childFiles} query={query} nested />
+              <FileList files={childFiles} query={query} nested canEdit={canEdit} />
             ) : (
               <PeriodList file={file} items={items} edit={editing && { draft: editing.draft, update, formId }} />
             )}
@@ -266,38 +305,30 @@ function FileRow({
         </Collapse>
       </div>
 
-      {isAdmin && full && (
+      {editing && (
         <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-20 sm:flex-col">
-          {editing ? (
-            <>
-              {/* Keyed apart from Edit: if React reused Edit's node, the click that pressed Edit would submit this form. */}
-              <Button key="save" type="submit" form={formId} variant="primary" disabled={saving}>
-                {saving ? 'Saving' : 'Save'}
+          {/* Keyed so React never reuses another button's node for this submit button (that made Edit submit on its own click). */}
+          <Button key="save" type="submit" form={formId} variant="primary" disabled={saving}>
+            {saving ? 'Saving' : 'Save'}
+          </Button>
+          <Button onClick={cancel} disabled={saving}>
+            Cancel
+          </Button>
+          {!file.container &&
+            (confirmDelete ? (
+              <>
+                <Button variant="danger" className="whitespace-normal text-xs" onClick={() => void actions.deleteFile(file.id)}>
+                  Delete {file.code}
+                </Button>
+                <Button variant="ghost" className="text-xs" onClick={() => setConfirmDelete(false)}>
+                  Keep
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" className="text-xs text-band-red!" onClick={() => setConfirmDelete(true)}>
+                Delete file
               </Button>
-              <Button onClick={cancel} disabled={saving}>
-                Cancel
-              </Button>
-              {!file.container &&
-                (confirmDelete ? (
-                  <>
-                    <Button variant="danger" className="whitespace-normal text-xs" onClick={() => void actions.deleteFile(file.id)}>
-                      Delete {file.code}
-                    </Button>
-                    <Button variant="ghost" className="text-xs" onClick={() => setConfirmDelete(false)}>
-                      Keep
-                    </Button>
-                  </>
-                ) : (
-                  <Button variant="ghost" className="text-xs text-band-red!" onClick={() => setConfirmDelete(true)}>
-                    Delete file
-                  </Button>
-                ))}
-            </>
-          ) : (
-            <Button key="edit" onClick={startEdit} aria-label={`Edit ${file.code}`}>
-              Edit
-            </Button>
-          )}
+            ))}
         </div>
       )}
     </li>
@@ -305,12 +336,12 @@ function FileRow({
 }
 
 /**
- * Saves only what changed since Edit was pressed: the file fields, then removed and edited
- * items, then new items. Returns null when everything was saved. If a write fails, returns
- * the edit with what was saved moved into its snapshot, so pressing Save again does not
- * repeat it.
+ * Saves only what changed since the snapshot: the file fields, then removed and edited items,
+ * then new items. When everything was saved, returns a fresh snapshot of the saved values.
+ * If a write fails, returns the edit with what was saved moved into its snapshot, so pressing
+ * Save again does not repeat it.
  */
-async function applyEdit(fileId: string, { initial, items, draft }: Editing, actions: Actions): Promise<Editing | null> {
+async function applyEdit(fileId: string, { initial, items, draft }: Editing, actions: Actions): Promise<Editing> {
   let base = initial
   let before = items
   const draftItems = [...draft.items]
@@ -350,7 +381,7 @@ async function applyEdit(fileId: string, { initial, items, draft }: Editing, act
       before = before.map((i) => (i.id === created.id ? { ...i, note: d.note.trim(), repeating: d.repeating } : i))
     }
   }
-  return null
+  return { initial: base, items: before, draft: draftOf(base, before) }
 }
 
 /** What a collapsed tile shows: code, title, description, then maintainer, current % and bar. */

@@ -5,7 +5,7 @@ import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm, SettingsMenu } from './AdminForms'
 import { FileChipsPanel, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
-import { BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
+import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
   const { state, scoresFor, isAdmin } = useStore()
@@ -14,6 +14,9 @@ export function DomainBoxes() {
   const [openDomain, setOpenDomain] = useState<DomainId | null>(null)
   const [query, setQuery] = useState('')
   const [focus, setFocus] = useState<FileFocus | null>(null)
+  // Global Edit mode: open files become editable in place. Admin only; viewers never see Settings.
+  const [editMode, setEditMode] = useState(false)
+  const canEdit = isAdmin && editMode
   // Keep the last domain rendered while the panel animates closed.
   const lastDomain = useRef<DomainId | null>(null)
   if (openDomain) lastDomain.current = openDomain
@@ -75,11 +78,21 @@ export function DomainBoxes() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
-                {isAdmin && <SettingsMenu items={[{ label: 'Add file', onSelect: () => setAdding(true) }]} />}
+                {isAdmin && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {canEdit && <Badge tone="dark">Edit on</Badge>}
+                    <SettingsMenu
+                      items={[
+                        { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
+                        { label: 'Add file', onSelect: () => setAdding(true) },
+                      ]}
+                    />
+                  </div>
+                )}
               </div>
             </div>
             {isAdmin && adding && <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />}
-            <FileList files={state.files.filter((f) => f.domain === shown)} query={query} focus={focus} />
+            <FileList files={state.files.filter((f) => f.domain === shown)} query={query} focus={focus} canEdit={canEdit} />
           </section>
         )}
       </Collapse>
