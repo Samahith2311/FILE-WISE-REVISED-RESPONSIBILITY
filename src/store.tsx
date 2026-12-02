@@ -25,6 +25,7 @@ export interface Actions {
   setStatus(itemId: string, period: Period, status: ItemStatus): Promise<void>
   /** Resolves true when saved. An empty remark removes it. */
   setRemark(fileId: string, period: Period, remark: string): Promise<boolean>
+  setItemRemark(itemId: string, period: Period, remark: string): Promise<boolean>
   addItem(fileId: string, label: string): Promise<ChecklistItem | undefined>
   /** Resolves true when saved. */
   updateItem(itemId: string, patch: ItemPatch): Promise<boolean>
@@ -119,6 +120,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setStatus: (itemId, period, status) => run((u) => repo.setStatus(itemId, period, status, u)),
       setRemark: async (fileId, period, remark) =>
         (await run((u) => repo.setRemark(fileId, period, remark, u).then(() => true))) ?? false,
+      setItemRemark: async (itemId, period, remark) =>
+        (await run((u) => repo.setItemRemark(itemId, period, remark, u).then(() => true))) ?? false,
       addItem: (fileId, label) => run((u) => repo.addItem(fileId, label, u)),
       updateItem: async (id, patch) => (await run((u) => repo.updateItem(id, patch, u).then(() => true))) ?? false,
       deleteItem: async (id) => (await run((u) => repo.deleteItem(id, u).then(() => true))) ?? false,

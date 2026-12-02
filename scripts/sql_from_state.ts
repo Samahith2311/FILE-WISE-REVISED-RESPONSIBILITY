@@ -64,9 +64,13 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
 
   if (mode === 'replace') {
     const years = new Set(s.academicYears)
-    const statuses = Object.entries(s.statuses).flatMap(([key, status]) => {
+    // One row per item and period with a status, a remark or both (a remark alone is Not completed).
+    const itemRemarks = s.itemRemarks ?? {}
+    const keys = [...new Set([...Object.keys(s.statuses), ...Object.keys(itemRemarks)])]
+    const statuses = keys.flatMap((key) => {
       const [item_id = '', ay = '', sem = ''] = key.split('|')
-      return itemIds.has(item_id) && years.has(ay) ? [{ item_id, ay, sem, status }] : []
+      const row = { item_id, ay, sem, status: s.statuses[key] ?? 'not_completed', remark: itemRemarks[key] ?? null }
+      return itemIds.has(item_id) && years.has(ay) ? [row] : []
     })
     parts.push(insert('item_status', statuses, ''))
     const remarks = Object.entries(s.remarks ?? {}).flatMap(([key, remark]) => {

@@ -93,6 +93,8 @@ export interface AppState {
   statuses: Record<string, ItemStatus>
   /** Keyed `${fileId}|${ay}|${sem}`. A missing key means no remark. */
   remarks: Record<string, string>
+  /** Remarks on single checklist items, keyed like `statuses`. A missing key means no remark. */
+  itemRemarks: Record<string, string>
   /** Newest first, capped at ACTIVITY_LIMIT. */
   activity: ActivityEntry[]
 }

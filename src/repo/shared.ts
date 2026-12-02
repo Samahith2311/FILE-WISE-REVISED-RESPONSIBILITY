@@ -1,5 +1,5 @@
 /** Validation and activity-log wording shared by LocalRepo and SupabaseRepo. */
-import type { AppState, ChecklistItem, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
+import type { AppState, ChecklistItem, Period, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
   title: 'title',
@@ -46,6 +46,21 @@ export function parseAcademicYear(ay: string): string {
   const m = /^(\d{4})-(\d{2})$/.exec(year)
   if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) throw new Error('Year must look like 2021-22, with the second part the year after.')
   return year
+}
+
+/** The longest remark on one checklist item (the database checks the same). */
+export const ITEM_REMARK_MAX = 500
+
+/** Trims a remark typed for a checklist item and checks its length. Empty means remove it. */
+export function checkItemRemark(remark: string): string {
+  const text = remark.trim()
+  if (text.length > ITEM_REMARK_MAX) throw new Error(`A remark can be at most ${ITEM_REMARK_MAX} characters.`)
+  return text
+}
+
+/** Same wording as private.log_item_status() in the item_status_remark migration. */
+export function itemRemarkText(text: string, label: string, fileCode: string, period: Period): string {
+  return `${text ? 'Edited' : 'Removed'} remark on "${label}" in ${fileCode} (${period.ay} ${period.sem})`
 }
 
 const DOMAIN_ORDER = ['D', 'A', 'P']

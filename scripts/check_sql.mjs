@@ -110,6 +110,8 @@ await as(VIEWER, async () => {
   const upd = await db.query(`update public.files set title = 'hacked' where id = 'A13' returning id`)
   assert.equal(upd.rows.length, 0)
   await rejects(`insert into public.item_status (item_id, ay, sem, status) values ('A13-i1','2026-27','Odd','completed')`, '42501')
+  await rejects(`insert into public.item_status (item_id, ay, sem, remark) values ('A13-i1','2026-27','Even','forged')`, '42501')
+  assert.equal((await db.query(`update public.item_status set remark = 'hacked' returning item_id`)).rows.length, 0)
   await rejects(`insert into public.file_remarks (file_id, ay, sem, remark) values ('A14','2026-27','Odd','forged')`, '42501')
   assert.equal((await db.query(`update public.file_remarks set remark = 'hacked' returning file_id`)).rows.length, 0)
   assert.equal((await db.query(`delete from public.file_remarks returning file_id`)).rows.length, 0)
@@ -260,6 +262,29 @@ await as(ADMIN, async () => {
   assert.deepEqual(await logged(upsert('partial')), [])
   assert.equal((await one(`select status from public.item_status`)).status, 'partial')
 
+  // item remarks: a remark-only upsert keeps the status and logs only the remark
+  const remark = (sem, text) => `insert into public.item_status (item_id, ay, sem, remark) values ('A13-i1','2026-27','${sem}',${text === null ? 'null' : `'${text}'`})
+    on conflict (item_id, ay, sem) do update set remark = excluded.remark`
+  assert.deepEqual(await logged(remark('Odd', 'Signed copy pending')), [entry('Edited remark on "Data collected" in A13 (2026-27 Odd)', 'A13')])
+  assert.deepEqual(await one(`select status, remark from public.item_status where sem = 'Odd'`), { status: 'partial', remark: 'Signed copy pending' })
+  assert.deepEqual(await logged(remark('Odd', 'Signed copy pending')), [])
+  // a new row made only for a remark starts as Not completed and logs no "Marked" line
+  assert.deepEqual(await logged(remark('Even', 'Not started yet')), [entry('Edited remark on "Data collected" in A13 (2026-27 Even)', 'A13')])
+  assert.equal((await one(`select status from public.item_status where sem = 'Even'`)).status, 'not_completed')
+  // a status change keeps the remark and logs only the status
+  assert.deepEqual(
+    await logged(`update public.item_status set status = 'na' where sem = 'Even'`),
+    [entry('Marked "Data collected" in A13 as N/A (2026-27 Even)', 'A13')],
+  )
+  assert.equal((await one(`select remark from public.item_status where sem = 'Even'`)).remark, 'Not started yet')
+  assert.deepEqual(
+    await logged(`update public.item_status set remark = null where sem = 'Even'`),
+    [entry('Removed remark on "Data collected" in A13 (2026-27 Even)', 'A13')],
+  )
+  await rejects(`update public.item_status set remark = '${'x'.repeat(501)}' where sem = 'Even'`, '23514')
+  await rejects(`update public.item_status set remark = '' where sem = 'Even'`, '23514')
+  assert.deepEqual(await logged(`update public.item_status set remark = '${'x'.repeat(500)}' where sem = 'Even'`).then((r) => r.length), 1)
+
   // each bulk action writes one summary row and no per-row rows
   assert.deepEqual(
     await logged(`select public.rename_faculty((select id from public.faculty where name='Akshatha M'), 'Akshatha M R')`),
@@ -328,9 +353,9 @@ await as(ADMIN, async () => {
   assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'A13'`)).c, 0)
   // older rows about A13 stay in the log, unlinked from the deleted file
   const a13log = await one(`select count(*) filter (where file_id = 'A13')::int linked, count(*) filter (where what like '% in A13 as %')::int kept from public.activity_log`)
-  assert.deepEqual(a13log, { linked: 0, kept: 2 })
+  assert.deepEqual(a13log, { linked: 0, kept: 3 })
 })
-ok('admin upsert, rename, reassign, bulk criteria (atomic), add year, add year to all files, cascades; one log row each')
+ok('admin upsert, item remarks, rename, reassign, bulk criteria (atomic), add year, add year to all files, cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
 assert.equal(pub.rows.length, 9)

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
 import { bandColor, bandFor, computeScores, computeTotals, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { applyYearToAll, parseAcademicYear } from '../src/repo/shared'
+import { applyYearToAll, checkItemRemark, parseAcademicYear } from '../src/repo/shared'
+import { stateToSql } from './sql_from_state'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
 const ODD: Period = { ay: '2026-27', sem: 'Odd' }
@@ -62,6 +63,7 @@ function sample(spec: Array<[DeptFile, ItemStatus[]]>, period: Period = ODD): Ap
     criteria: [],
     statuses,
     remarks: {},
+    itemRemarks: {},
     activity: [],
   }
 }
@@ -355,6 +357,7 @@ check('older local data gains the seed descriptions when migrated', () => {
   assert.equal(a08.title, 'Edited title')
   assert.equal(a08.description, 'Batch list, guide allotment, reviews and final reports of major projects.')
   assert.deepEqual(migrated.remarks, {})
+  assert.deepEqual(migrated.itemRemarks, {})
   assert.equal(migrated.version, initialState().version)
   assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
 })
@@ -364,11 +367,38 @@ check('v4 local data gains five years per file and keeps extra catalogue years',
   old.academicYears = ['2026-27', '2027-28']
   delete old.fileYears
   const migrated = migrate(old as unknown as AppState)!
-  assert.equal(migrated.version, 5)
+  assert.equal(migrated.version, initialState().version)
   assert.deepEqual(migrated.academicYears, [...FIVE_YEARS, '2027-28'])
   assert.equal(migrated.fileYears['D13'], undefined)
   assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
   assert.equal(Object.keys(migrated.fileYears).length, migrated.files.filter((f) => !f.container).length)
+})
+check('v5 local data gains empty item remarks and keeps its statuses', () => {
+  const old = initialState() as unknown as { version: number; itemRemarks?: unknown; statuses: Record<string, string> }
+  old.version = 5
+  delete old.itemRemarks
+  old.statuses['A08-i1|2026-27|Odd'] = 'partial'
+  const migrated = migrate(old as unknown as AppState)!
+  assert.equal(migrated.version, 6)
+  assert.deepEqual(migrated.itemRemarks, {})
+  assert.equal(migrated.statuses['A08-i1|2026-27|Odd'], 'partial')
+})
+check('item remarks: trimmed, at most 500 characters, empty removes', () => {
+  assert.equal(checkItemRemark('  Signed copy pending '), 'Signed copy pending')
+  assert.equal(checkItemRemark('   '), '')
+  assert.equal(checkItemRemark('x'.repeat(500)).length, 500)
+  assert.throws(() => checkItemRemark('x'.repeat(501)), { message: 'A remark can be at most 500 characters.' })
+})
+check('replace export writes item remarks, with Not completed for a remark alone', () => {
+  const st = initialState()
+  const [a, b] = st.items.filter((i) => i.fileId === 'A08')
+  st.statuses[`${a!.id}|2026-27|Odd`] = 'completed'
+  st.itemRemarks[`${a!.id}|2026-27|Odd`] = 'Filed late'
+  st.itemRemarks[`${b!.id}|2026-27|Odd`] = "HoD's copy"
+  const sql = stateToSql(st, 'replace')
+  assert.ok(sql.includes('insert into public.item_status (item_id, ay, sem, status, remark)'))
+  assert.ok(sql.includes(`('${a!.id}', '2026-27', 'Odd', 'completed', 'Filed late')`))
+  assert.ok(sql.includes(`('${b!.id}', '2026-27', 'Odd', 'not_completed', 'HoD''s copy')`))
 })
 check('seed gives every non-container file the five years', () => {
   assert.deepEqual(seed.academicYears, FIVE_YEARS)

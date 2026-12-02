@@ -48,6 +48,7 @@ export interface StatusRow {
   ay: string
   sem: Semester
   status: ItemStatus
+  remark: string | null
 }
 
 export interface RemarkRow {

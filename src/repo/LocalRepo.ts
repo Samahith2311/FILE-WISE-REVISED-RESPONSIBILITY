@@ -19,7 +19,7 @@ import type {
 } from '../types'
 import { initialState, migrate } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { FIELD_LABELS, applyYearToAll, facultyChangeText, itemChangeText, newFile, yearToAllText } from './shared'
+import { FIELD_LABELS, applyYearToAll, checkItemRemark, facultyChangeText, itemRemarkText, itemChangeText, newFile, yearToAllText } from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
 const CHANNEL_NAME = 'dept-files'
@@ -107,6 +107,19 @@ export class LocalRepo implements Repo {
       if (text) s.remarks[key] = text
       else delete s.remarks[key]
       return { what: `${text ? 'Edited' : 'Removed'} remark on ${file.code} (${period.ay} ${period.sem})`, fileId }
+    })
+  }
+
+  async setItemRemark(itemId: string, period: Period, remark: string, actor: User): Promise<void> {
+    const text = checkItemRemark(remark)
+    await this.commit(actor, (s) => {
+      const item = this.requireItem(s, itemId)
+      const file = this.requireFile(s, item.fileId)
+      const key = statusKey(itemId, period)
+      if ((s.itemRemarks[key] ?? '') === text) return null
+      if (text) s.itemRemarks[key] = text
+      else delete s.itemRemarks[key]
+      return { what: itemRemarkText(text, item.label, file.code, period), fileId: file.id }
     })
   }
 
@@ -327,9 +340,10 @@ export class LocalRepo implements Repo {
   }
 }
 
+/** Drops the statuses and item remarks of deleted items. */
 function dropStatuses(s: AppState, itemIds: Set<string>): void {
-  for (const key of Object.keys(s.statuses)) {
-    if (itemIds.has(key.split('|')[0] ?? '')) delete s.statuses[key]
+  for (const map of [s.statuses, s.itemRemarks]) {
+    for (const key of Object.keys(map)) if (itemIds.has(key.split('|')[0] ?? '')) delete map[key]
   }
 }
 

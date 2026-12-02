@@ -22,7 +22,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { newFile, parseAcademicYear } from './shared'
+import { checkItemRemark, newFile, parseAcademicYear } from './shared'
 import {
   fileToRow,
   filePatchToRow,
@@ -141,6 +141,26 @@ export class SupabaseRepo implements Repo {
           { onConflict: 'item_id,ay,sem' },
         )
         .select(),
+    )
+    this.apply('item_status', row)
+  }
+
+  async setItemRemark(itemId: string, period: Period, remark: string, actor: User): Promise<void> {
+    this.guard(actor)
+    const text = checkItemRemark(remark)
+    const { data } = await this.sb.auth.getSession()
+    const stamp = { updated_at: new Date().toISOString(), updated_by: data.session?.user.id ?? null }
+    const where = { item_id: itemId, ay: period.ay, sem: period.sem }
+    if (!text) {
+      // Clearing updates an existing row only, so no status row is created just to say "no remark".
+      const { data: rows, error } = await this.sb.from('item_status').update({ remark: null, ...stamp }).match(where).select()
+      if (error) fail(error)
+      for (const row of (rows ?? []) as StatusRow[]) this.apply('item_status', row)
+      return
+    }
+    // Only these columns are sent: an existing row keeps its status, a new one starts as Not completed.
+    const row = await this.one<StatusRow>(
+      this.sb.from('item_status').upsert({ ...where, remark: text, ...stamp }, { onConflict: 'item_id,ay,sem' }).select(),
     )
     this.apply('item_status', row)
   }
@@ -330,14 +350,19 @@ export class SupabaseRepo implements Repo {
       this.all<CriterionRow>('criteria', ['id']),
       this.all<FileRow>('files', ['sort_order', 'id']),
       this.all<ItemRow>('checklist_items', ['file_id', 'sort_order', 'id']),
-      this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status'),
+      this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status, remark'),
       this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem'], 'file_id, ay, sem, remark'),
       this.all<FileYearRow>('file_years', ['file_id', 'ay'], 'file_id, ay'),
       this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT),
     ])
     if (activity.error) fail(activity.error)
     const statusMap: Record<string, ItemStatus> = {}
-    for (const r of statuses) statusMap[statusKey(r.item_id, { ay: r.ay, sem: r.sem })] = r.status
+    const itemRemarks: Record<string, string> = {}
+    for (const r of statuses) {
+      const k = statusKey(r.item_id, { ay: r.ay, sem: r.sem })
+      statusMap[k] = r.status
+      if (r.remark) itemRemarks[k] = r.remark
+    }
     const remarkMap: Record<string, string> = {}
     for (const r of remarks) remarkMap[remarkKey(r.file_id, { ay: r.ay, sem: r.sem })] = r.remark
     const fileYears: Record<string, string[]> = {}
@@ -353,6 +378,7 @@ export class SupabaseRepo implements Repo {
       criteria: criteria.map(toCriterion).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))),
       statuses: statusMap,
       remarks: remarkMap,
+      itemRemarks,
       activity: ((activity.data ?? []) as ActivityRow[]).map(toActivity),
     }
   }
@@ -465,6 +491,7 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
         files,
         items: row ? s.items : s.items.filter((i) => i.fileId !== id),
         statuses: dropStatuses(s.statuses, gone),
+        itemRemarks: dropStatuses(s.itemRemarks, gone),
         remarks: row ? s.remarks : Object.fromEntries(Object.entries(s.remarks).filter(([k]) => !k.startsWith(`${id}|`))),
         fileYears: row ? s.fileYears : Object.fromEntries(Object.entries(s.fileYears).filter(([k]) => k !== id)),
       }
@@ -472,7 +499,12 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
     }
     case 'checklist_items': {
       const items = replaceById(s.items, row && toItem(row as unknown as ItemRow), id).sort((a, b) => a.order - b.order)
-      next = { ...s, items, statuses: row ? s.statuses : dropStatuses(s.statuses, [id]) }
+      next = {
+        ...s,
+        items,
+        statuses: row ? s.statuses : dropStatuses(s.statuses, [id]),
+        itemRemarks: row ? s.itemRemarks : dropStatuses(s.itemRemarks, [id]),
+      }
       break
     }
     case 'faculty':
@@ -488,10 +520,14 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       break
     case 'item_status': {
       const k = statusKey(String(key.item_id), { ay: String(key.ay), sem: key.sem as Semester })
+      const r = row as StatusRow | null
       const statuses = { ...s.statuses }
-      if (row) statuses[k] = (row as StatusRow).status
+      const itemRemarks = { ...s.itemRemarks }
+      if (r) statuses[k] = r.status
       else delete statuses[k]
-      next = { ...s, statuses }
+      if (r?.remark) itemRemarks[k] = r.remark
+      else delete itemRemarks[k]
+      next = { ...s, statuses, itemRemarks }
       break
     }
     case 'file_remarks': {
@@ -530,8 +566,9 @@ function replaceById<T extends { id: string }>(list: T[], item: T | null, id: st
   return item ? [...rest, item] : rest
 }
 
-function dropStatuses(statuses: Record<string, ItemStatus>, itemIds: string[]): Record<string, ItemStatus> {
-  if (itemIds.length === 0) return statuses
+/** Drops the entries (statuses or item remarks) of deleted items. */
+function dropStatuses<T>(map: Record<string, T>, itemIds: string[]): Record<string, T> {
+  if (itemIds.length === 0) return map
   const ids = new Set(itemIds)
-  return Object.fromEntries(Object.entries(statuses).filter(([k]) => !ids.has(k.split('|')[0] ?? '')))
+  return Object.fromEntries(Object.entries(map).filter(([k]) => !ids.has(k.split('|')[0] ?? '')))
 }

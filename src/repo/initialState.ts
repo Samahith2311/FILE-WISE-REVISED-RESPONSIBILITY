@@ -1,7 +1,7 @@
 import seed from '../data/seed.json'
 import type { AppState, ChecklistItem, Criterion, DeptFile, Domain, Faculty } from '../types'
 
-export const STATE_VERSION = 5
+export const STATE_VERSION = 6
 
 /** Every file except containers starts with the seed's five years. */
 function seedFileYears(files: DeptFile[]): Record<string, string[]> {
@@ -22,6 +22,7 @@ export function initialState(): AppState {
     criteria: seed.criteria as Criterion[],
     statuses: {},
     remarks: {},
+    itemRemarks: {},
     activity: [],
   })
 }
@@ -49,6 +50,10 @@ export function migrate(saved: AppState): AppState | null {
       academicYears: [...new Set([...s.academicYears, ...seed.academicYears])].sort(),
       fileYears: seedFileYears(s.files),
     }
+  }
+  if (s.version === 5) {
+    // Checklist items gained their own remarks.
+    s = { ...s, version: 6, itemRemarks: s.itemRemarks ?? {} }
   }
   return s.version === STATE_VERSION ? s : null
 }
