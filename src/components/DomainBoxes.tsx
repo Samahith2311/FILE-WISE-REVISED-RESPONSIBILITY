@@ -153,7 +153,7 @@ function DomainCard({
       <div
         ref={card}
         onClick={onToggle}
-        className={`cursor-pointer rounded-2xl border bg-white p-4 transition ${
+        className={`cursor-pointer rounded-2xl border bg-white p-4 transition motion-reduce:transition-none ${
           lifted ? 'absolute z-[12] flex max-h-[75vh] flex-col shadow-xl' : 'relative h-full'
         } ${active ? 'border-coral-ink ring-1 ring-coral-ink' : lifted ? 'border-sand-strong' : 'border-sand hover:border-sand-strong'}`}
       >
