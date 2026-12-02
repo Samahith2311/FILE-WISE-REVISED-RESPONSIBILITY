@@ -67,10 +67,10 @@ export default function App() {
       {error && (
         <div
           role="alert"
-          className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-md border-l-4 border-orange bg-navy-deep px-4 py-2 text-sm text-white shadow-lg print:hidden"
+          className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border-l-4 border-coral bg-midnight px-4 py-2 text-sm text-cream shadow-lg print:hidden"
         >
           {error}
-          <button type="button" onClick={clearError} className="text-stone-300 underline hover:text-white">
+          <button type="button" onClick={clearError} className="rounded text-mist underline hover:text-cream focus-ring-dark">
             Dismiss
           </button>
         </div>
