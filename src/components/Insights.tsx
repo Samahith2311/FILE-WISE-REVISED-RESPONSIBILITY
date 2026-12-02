@@ -9,11 +9,11 @@ import { BandLabel, Chevron, Collapse, Pct, PeriodPicker, ProgressBar } from './
 
 export function Panel({ title, subtitle, aside, children }: { title: string; subtitle?: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-t-4 border-stone-200 border-t-navy bg-white shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-4 py-3">
+    <section className="overflow-hidden rounded-2xl border border-sand bg-white">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-sand px-4 py-3">
         <div className="min-w-0">
-          <h2 className="font-bold text-navy">{title}</h2>
-          {subtitle && <p className="text-xs text-stone-600">{subtitle}</p>}
+          <h2 className="font-semibold text-midnight">{title}</h2>
+          {subtitle && <p className="text-xs text-slate-ink">{subtitle}</p>}
         </div>
         {aside}
       </header>
@@ -26,11 +26,11 @@ export function Panel({ title, subtitle, aside, children }: { title: string; sub
 export function FileLine({ file, score }: { file: DeptFile; score: number | null }) {
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_12rem_9rem_3.5rem]">
-      <span className="font-bold text-navy-deep">{file.code}</span>
-      <span className="truncate text-sm text-stone-600" title={file.title}>
+      <span className="font-semibold text-midnight">{file.code}</span>
+      <span className="truncate text-sm text-slate-ink" title={file.title}>
         {file.title}
       </span>
-      <span className="hidden truncate text-sm text-stone-600 sm:block" title={file.maintainer}>
+      <span className="hidden truncate text-sm text-slate-ink sm:block" title={file.maintainer}>
         {file.maintainer}
       </span>
       <span className="hidden sm:block">
@@ -76,9 +76,9 @@ export function NeedsAttention() {
       aside={picker}
     >
       {list.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-stone-600">Every scored file is at {ATTENTION_THRESHOLD}% or above.</p>
+        <p className="px-4 py-6 text-center text-sm text-slate-ink">Every scored file is at {ATTENTION_THRESHOLD}% or above.</p>
       ) : (
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-sand">
           {list.map(({ file, score }) => (
             <FileLine key={file.id} file={file} score={score} />
           ))}
@@ -108,12 +108,12 @@ function Group({
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-surface sm:grid-cols-[auto_minmax(0,1fr)_10rem_3.5rem]"
+        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-cream focus-ring-inset sm:grid-cols-[auto_minmax(0,1fr)_10rem_3.5rem]"
       >
         <Chevron open={open} />
         <span className="min-w-0">
           <span className="block font-semibold">{title}</span>
-          <span className="block text-xs text-stone-600">{meta}</span>
+          <span className="block text-xs text-slate-ink">{meta}</span>
         </span>
         <span className="hidden sm:block">
           <ProgressBar score={score} />
@@ -122,8 +122,8 @@ function Group({
         <Pct score={score} className="text-right" />
       </button>
       <Collapse open={open}>
-        {extra && <div className="border-t border-stone-100 bg-surface px-4 py-3 sm:pl-11">{extra}</div>}
-        <ul className="divide-y divide-stone-100 border-t border-stone-100 bg-surface">
+        {extra && <div className="border-t border-sand bg-cream-light px-4 py-3 sm:pl-11">{extra}</div>}
+        <ul className="divide-y divide-sand border-t border-sand bg-cream-light">
           {files.map(({ file, score: s }) => (
             <FileLine key={file.id} file={file} score={s} />
           ))}
@@ -145,7 +145,7 @@ export function CriteriaView() {
       subtitle="Files presented under each criterion. Related files count toward the criterion but not its score."
       aside={picker}
     >
-      <ul className="divide-y divide-stone-200">
+      <ul className="divide-y divide-sand">
         {CRITERIA.map((c) => {
           const criterion = state?.criteria.find((x) => x.id === c)
           const presented = scored.filter((x) => x.file.presentedIn.criteria === c)
@@ -194,7 +194,7 @@ export function PeopleView() {
       subtitle="Each maintainer's files and average completion. Shared files count for every maintainer named."
       aside={picker}
     >
-      <ul className="divide-y divide-stone-200">
+      <ul className="divide-y divide-sand">
         {people.map((p) => (
           <Group
             key={p.name}
