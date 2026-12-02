@@ -1,5 +1,6 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
-import seed from '../data/seed.json'
+// Named import: the build keeps only this key, not the whole seed.
+import { domains } from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
 import { defaultFileYears, remarkKey, statusKey } from '../lib/scoring'
 import type {
@@ -385,7 +386,7 @@ export class SupabaseRepo implements Repo {
       version: STATE_VERSION,
       academicYears: years.map((y) => y.ay),
       fileYears,
-      domains: seed.domains as Domain[],
+      domains: domains as Domain[],
       files: files.map(toFile),
       items: items.map(toItem),
       faculty: faculty.map(toFaculty),
