@@ -7,30 +7,23 @@
 @import "@fontsource/inter-tight/latin-700.css";
 
 /*
- * MIT Mysore brand tokens (from mitmysore.in). Every colour the app uses for the brand lives here.
- * Contrast on white: navy 10.3:1, navy-deep 20:1, amber-ink 6.1:1, band-red 6.5:1, orange-ink 5.4:1.
- * White on orange is only 3.4:1, so orange is for accents, borders and focus rings, never behind white text.
+ * Brand tokens. Every colour the app uses lives here.
+ * Contrast (WCAG): midnight on cream 13.7:1; slate-ink on cream 5.3:1; coral-ink on cream 4.7:1;
+ * midnight on coral 5.7:1; cream on midnight 13.7:1. White on coral fails, so coral buttons carry midnight text.
  */
 @theme {
   --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-
-  /* Score bands. Text variants are darker where the bar colour fails AA as text. */
-  --color-band-green: #1e6b45;
-  --color-band-amber-ink: #855000;
-  --color-band-red: #a8173a;
-
-  /*
-   * New brand (landing page and login). The dashboard keeps the tokens above until it is restyled.
-   * Coral buttons carry midnight text, never white. Small coral text on cream uses coral-ink.
-   */
   --color-midnight: #14213d;
   --color-cream: #f4ede0;
   --color-cream-light: #fbf7f0;
   --color-cream-deep: #e2d9c8;
   --color-sand: #d8cdb8;
+  /* Borders of inputs, selects and chips: 3.4:1 on cream-light (plain sand is 1.5:1, too faint for a control). */
+  --color-sand-strong: #8e8472;
+  /* Brand accent only: never a status colour, never behind white text. */
   --color-coral: #ff6b5b;
-  /* Small coral text on cream. */
+  /* Small coral text and focus rings on cream. */
   --color-coral-ink: #b8402f;
   /* Small coral text on midnight. */
   --color-coral-soft: #ffb3aa;
@@ -39,12 +32,16 @@
   /* Muted text on midnight. */
   --color-mist: #b9c0d0;
   --color-mist-light: #d5dae5;
-  /* Borders of inputs, selects and chips: 3.4:1 on cream-light (plain sand is 1.5:1, too faint for a control). */
-  --color-sand-strong: #8e8472;
 
-  /* Score bands and checklist statuses on cream. Compliant blue and the amber fill are new. */
+  /*
+   * Score bands and checklist statuses. Text on cream: green 5.6:1, blue 6.7:1, amber-ink 5.7:1, red 6.3:1.
+   * Red is crimson so it never reads as coral. The amber fill carries midnight text (7.4:1).
+   */
+  --color-band-green: #1e6b45;
   --color-band-blue: #34508f;
   --color-band-amber: #e8a317;
+  --color-band-amber-ink: #855000;
+  --color-band-red: #a8173a;
 }
 
 /* Midnight background with a coral and a blue glow. */
