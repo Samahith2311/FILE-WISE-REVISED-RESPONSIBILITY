@@ -1,0 +1,84 @@
+erDiagram
+  AUTH_USERS ||--o| PROFILES : "has role"
+  ACADEMIC_YEARS ||--o{ FILE_YEARS : "used by"
+  FILES ||--o{ FILE_YEARS : "tracked in"
+  FILES ||--o{ CHECKLIST_ITEMS : "has"
+  CHECKLIST_ITEMS ||--o{ ITEM_STATUS : "status per period"
+  ACADEMIC_YEARS ||--o{ ITEM_STATUS : "period year"
+  FILES ||--o{ FILE_REMARKS : "remark per period"
+  ACADEMIC_YEARS ||--o{ FILE_REMARKS : "period year"
+  FILES |o--o{ ACTIVITY_LOG : "logged against"
+  AUTH_USERS |o--o{ ITEM_STATUS : "updated by"
+
+  AUTH_USERS {
+    uuid id PK
+    text email
+  }
+  PROFILES {
+    uuid user_id PK,FK
+    text display_name
+    text role "admin or viewer"
+  }
+  ACADEMIC_YEARS {
+    text ay PK "e.g. 2026-27"
+  }
+  FILES {
+    text id PK
+    text code UK "D01, A08, P08.1"
+    text domain "D, A or P"
+    int sort_order
+    text title
+    text description
+    text group_code "parent of sub-parts"
+    text container "D13 holds A"
+    text maintainer
+    text previous_maintainer
+    text presented_criteria "C1 to C9"
+    text presented_person
+    text_array related_criteria
+    text physical_location
+    text notes
+  }
+  FILE_YEARS {
+    text file_id PK,FK
+    text ay PK,FK
+  }
+  CHECKLIST_ITEMS {
+    text id PK
+    text file_id FK
+    int sort_order
+    text label
+    boolean repeating
+    text note
+  }
+  ITEM_STATUS {
+    text item_id PK,FK
+    text ay PK,FK
+    text sem PK "Odd or Even"
+    text status "completed, partial, not_completed, na"
+    uuid updated_by FK
+  }
+  FILE_REMARKS {
+    text file_id PK,FK
+    text ay PK,FK
+    text sem PK
+    text remark
+  }
+  FACULTY {
+    uuid id PK
+    text name UK
+    text designation
+    boolean active
+  }
+  CRITERIA {
+    text id PK "C1 to C9"
+    text title
+    text coordinator
+  }
+  ACTIVITY_LOG {
+    bigint id PK
+    timestamptz at
+    text who
+    text what
+    text file_id FK
+  }

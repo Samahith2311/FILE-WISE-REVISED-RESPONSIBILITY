@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant UI as Login screen
+  participant AU as SupabaseAuth
+  participant SA as Supabase Auth
+  participant DB as PostgreSQL
+  participant R as SupabaseRepo
+
+  U->>UI: Email + password
+  UI->>AU: signIn(email, password)
+  AU->>SA: signInWithPassword
+  alt wrong credentials
+    SA-->>AU: error
+    AU-->>UI: show error message
+  else valid
+    SA-->>AU: session (JWT)
+    AU->>DB: select own row from profiles (RLS: own row only)
+    alt no profile row
+      AU->>SA: sign out
+      AU-->>UI: "This account has no profile yet"
+    else profile found
+      DB-->>AU: display name + role (admin / viewer)
+      AU-->>UI: signed-in user
+      UI->>R: load()
+      R->>DB: read all tables (RLS: signed-in users may read)
+      R->>R: open realtime channel
+      R-->>UI: full state
+      UI-->>U: Dashboard (edit controls only for admin)
+    end
+  end

@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor A as Admin
+  participant UI as Admin browser<br/>(React UI + Store)
+  participant API as Supabase REST
+  participant DB as PostgreSQL
+  participant RT as Supabase Realtime
+  participant V as Viewer browser<br/>(React UI + Store)
+  actor W as Viewer
+
+  A->>UI: Click "Completed" on a checklist item
+  UI->>API: upsert item_status (item, year, semester, status)<br/>with the admin's access token
+  API->>DB: INSERT ... ON CONFLICT UPDATE
+  DB->>DB: RLS check: is_admin() must be true
+  DB->>DB: Trigger writes activity_log row<br/>(same transaction)
+  DB-->>API: Saved row
+  API-->>UI: Saved row
+  UI->>UI: Apply row to cache, recompute scores,<br/>re-render progress bars
+  DB-->>RT: Change on item_status and activity_log
+  RT-->>V: postgres_changes event (WSS)
+  V->>V: Apply event to cache, recompute scores
+  V-->>W: Updated bars and percentages,<br/>no refresh needed

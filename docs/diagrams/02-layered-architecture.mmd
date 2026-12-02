@@ -1,0 +1,57 @@
+flowchart TB
+  subgraph L1["1. Presentation layer (src/components)"]
+    direction LR
+    v1["Login screen"]
+    v2["Files view<br/>domain cards, file tiles,<br/>period checklists, remarks"]
+    v3["Needs attention, Criteria,<br/>Faculty, People"]
+    v4["QAR sheet (print)<br/>Activity log"]
+  end
+
+  subgraph L2["2. Application state (src/store.tsx)"]
+    direction LR
+    s1["StoreProvider (React context)<br/>user, state, current period"]
+    s2["Actions<br/>update file, set status, remarks,<br/>items, years, faculty, criteria"]
+    s3["Score cache<br/>per period and all years"]
+  end
+
+  subgraph L3["3. Domain logic (src/lib)"]
+    direction LR
+    d1["scoring.ts<br/>status weights, bands,<br/>current period, totals"]
+    d2["faculty.ts<br/>name matching, rename,<br/>reassign rules"]
+    d3["types.ts<br/>data model"]
+  end
+
+  subgraph L4["4. Data access layer (src/repo, src/auth)"]
+    direction LR
+    r0{{"Repo interface"}}
+    r1["LocalRepo<br/>localStorage +<br/>BroadcastChannel"]
+    r2["SupabaseRepo<br/>REST + Realtime"]
+    a0{{"AuthService interface"}}
+    a1["MockAuth"]
+    a2["SupabaseAuth"]
+    r0 --> r1
+    r0 --> r2
+    a0 --> a1
+    a0 --> a2
+  end
+
+  subgraph L5["5. Persistence"]
+    direction LR
+    p1[("Browser localStorage<br/>(offline / demo mode)")]
+    p2[("Supabase PostgreSQL<br/>(production mode)")]
+  end
+
+  L1 --> L2
+  L2 --> L3
+  L2 --> r0
+  L2 --> a0
+  r1 --> p1
+  r2 --> p2
+  a2 --> p2
+
+  classDef iface fill:#fff4ec,stroke:#e8692d,color:#5a2a10
+  classDef box fill:#eef1fa,stroke:#283a8f,color:#14205a
+  classDef store fill:#14205a,stroke:#14205a,color:#ffffff
+  class r0,a0 iface
+  class v1,v2,v3,v4,s1,s2,s3,d1,d2,d3,r1,r2,a1,a2 box
+  class p1,p2 store

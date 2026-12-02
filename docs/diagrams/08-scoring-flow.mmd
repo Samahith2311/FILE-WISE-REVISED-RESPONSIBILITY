@@ -1,0 +1,20 @@
+flowchart TB
+  s["Checklist item status<br/>per year and semester"]
+  w["Weight<br/>Completed = 1, Partial = 0.5,<br/>Not completed = 0, N/A = left out"]
+  p["Period score of a file<br/>average of its weighted items"]
+  t["File total (all years)<br/>average of its period scores,<br/>only its own years, up to today"]
+  c["D13 Academic files<br/>average of A01 to A52 totals"]
+  d["Domain score<br/>average of its files' totals"]
+  o["Overall score<br/>average of D and P<br/>(A counted once, through D13)"]
+  b["Score band<br/>95+ Excellence, 80-94 Compliant,<br/>70-79 Moderate gaps,<br/>below 70 Intensive intervention"]
+
+  s --> w --> p --> t --> d --> o
+  t --> c --> d
+  t --> b
+  d --> b
+  o --> b
+
+  classDef box fill:#eef1fa,stroke:#283a8f,color:#14205a
+  classDef hl fill:#fff4ec,stroke:#e8692d,color:#5a2a10
+  class s,w,p,t,c,d,o box
+  class b hl

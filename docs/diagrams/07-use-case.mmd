@@ -1,0 +1,36 @@
+flowchart LR
+  viewer(["Viewer"])
+  admin(["Admin"])
+  admin -. "inherits all viewer<br/>use cases" .-> viewer
+
+  subgraph sys["Department Files system"]
+    direction TB
+    subgraph read["View and report (all signed-in users)"]
+      direction TB
+      uc1(["Sign in / sign out"])
+      uc2(["View D, A, P domain dashboards"])
+      uc3(["Open a file: details, years,<br/>checklists, remarks"])
+      uc4(["Search files"])
+      uc5(["Needs attention, Criteria,<br/>Faculty and People reports"])
+      uc6(["Print QAR sheet"])
+      uc7(["View activity log"])
+    end
+    subgraph manage["Manage (admin only)"]
+      direction TB
+      uc8(["Set checklist status<br/>Completed / Partial / Not / N/A"])
+      uc9(["Write remark for a period"])
+      uc10(["Edit file fields inline"])
+      uc11(["Add / remove checklist items"])
+      uc12(["Add / remove a year for a file"])
+      uc13(["Add / delete files"])
+      uc14(["Manage faculty and criteria<br/>rename, reassign, bulk edit"])
+    end
+  end
+
+  viewer --> read
+  admin --> manage
+
+  classDef actor fill:#fff4ec,stroke:#e8692d,color:#5a2a10
+  classDef uc fill:#eef1fa,stroke:#283a8f,color:#14205a
+  class admin,viewer actor
+  class uc1,uc2,uc3,uc4,uc5,uc6,uc7,uc8,uc9,uc10,uc11,uc12,uc13,uc14 uc

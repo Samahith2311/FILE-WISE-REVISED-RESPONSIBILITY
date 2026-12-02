@@ -1,0 +1,23 @@
+flowchart LR
+  docx["Revised File Allocation<br/>2026-27 (.docx)"]
+  desc["descriptions.json<br/>one line per file"]
+  py["build_seed.py<br/>(python-docx)"]
+  json[("seed.json<br/>116 files, 31 faculty,<br/>C1-C9, checklists, years")]
+  ts["build_seed_sql.ts"]
+  sql[("seed.sql")]
+  local["Local mode<br/>first load"]
+  supa[("Supabase<br/>database")]
+  exp["Local export (JSON)"]
+  imp["import_local_export.ts"]
+
+  docx --> py
+  desc --> py
+  py --> json
+  json --> local
+  json --> ts --> sql --> supa
+  local -. "admin exports" .-> exp --> imp -. "SQL" .-> supa
+
+  classDef box fill:#eef1fa,stroke:#283a8f,color:#14205a
+  classDef store fill:#14205a,stroke:#14205a,color:#ffffff
+  class docx,desc,py,ts,local,exp,imp box
+  class json,sql,supa store

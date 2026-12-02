@@ -1,0 +1,35 @@
+flowchart LR
+  admin(["Department admin<br/>(1 account, can edit)"])
+  viewer(["Viewers<br/>(2 accounts, read only)"])
+
+  subgraph client["User's web browser"]
+    app["Department Files web app<br/>React single-page application"]
+  end
+
+  subgraph vercel["Vercel (static hosting + CDN)"]
+    dist["Built app files<br/>HTML, JS, CSS, brand images"]
+  end
+
+  subgraph supa["Supabase (managed backend)"]
+    authsvc["Supabase Auth<br/>email + password"]
+    rest["REST API (PostgREST)<br/>+ RPC functions"]
+    rt["Realtime<br/>change stream"]
+    db[("PostgreSQL<br/>row-level security")]
+  end
+
+  admin --> app
+  viewer --> app
+  dist -- "HTTPS download" --> app
+  app -- "sign in (HTTPS)" --> authsvc
+  app -- "read / write (HTTPS)" --> rest
+  rt -- "live changes (WSS)" --> app
+  rest --> db
+  db --> rt
+  authsvc --> db
+
+  classDef actor fill:#fff4ec,stroke:#e8692d,color:#5a2a10
+  classDef box fill:#eef1fa,stroke:#283a8f,color:#14205a
+  classDef store fill:#14205a,stroke:#14205a,color:#ffffff
+  class admin,viewer actor
+  class app,dist,authsvc,rest,rt box
+  class db store
