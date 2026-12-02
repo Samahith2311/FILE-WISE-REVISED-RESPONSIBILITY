@@ -1,11 +1,6 @@
 @import "tailwindcss";
 
 /* Self-hosted fonts (bundled by Vite, served from our own origin; no CSP change). */
-@import "@fontsource/merriweather/latin-600.css";
-@import "@fontsource/merriweather/latin-700.css";
-@import "@fontsource/merriweather-sans/latin-300.css";
-@import "@fontsource/merriweather-sans/latin-400.css";
-@import "@fontsource/merriweather-sans/latin-600.css";
 @import "@fontsource/inter-tight/latin-400.css";
 @import "@fontsource/inter-tight/latin-500.css";
 @import "@fontsource/inter-tight/latin-600.css";
