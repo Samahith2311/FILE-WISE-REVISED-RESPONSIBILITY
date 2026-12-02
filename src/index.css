@@ -55,6 +55,12 @@
   /* Muted text on midnight. */
   --color-mist: #b9c0d0;
   --color-mist-light: #d5dae5;
+  /* Borders of inputs, selects and chips: 3.4:1 on cream-light (plain sand is 1.5:1, too faint for a control). */
+  --color-sand-strong: #8e8472;
+
+  /* Score bands and checklist statuses on cream. Compliant blue and the amber fill are new. */
+  --color-band-blue: #34508f;
+  --color-band-amber: #e8a317;
 }
 
 /* Midnight background with a coral and a blue glow. */
