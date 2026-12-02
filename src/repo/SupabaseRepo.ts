@@ -450,7 +450,11 @@ export class SupabaseRepo implements Repo {
     this.channel = channel.subscribe((status) => {
       // Fires again after every reconnect. CHANNEL_ERROR and TIMED_OUT are retried by
       // supabase-js; the reload then runs on the next SUBSCRIBED.
-      if (status === 'SUBSCRIBED') void this.reload()
+      if (status !== 'SUBSCRIBED') return
+      // During the first load, reload after it: starting now would discard the fetch in
+      // flight and keep the screen empty until a later one finishes.
+      const reload = () => (this.channel === channel ? this.reload() : undefined)
+      void (this.loading ? this.loading.then(reload, reload) : reload())
     })
   }
 
