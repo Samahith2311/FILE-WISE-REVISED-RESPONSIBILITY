@@ -3,11 +3,11 @@ import { useState, type ReactNode } from 'react'
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'
-import { ActivityLog, CriteriaView, FacultyView, Lazy, NeedsAttention, PeopleView, QarSheet } from './components/lazy'
+import { ActivityLog, CriteriaView, FacultyView, Lazy, NeedsAttention, PeopleView, QarSheet, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
 import { useStore } from './store'
 
-type View = 'files' | 'attention' | 'criteria' | 'faculty' | 'people' | 'qar' | 'activity'
+type View = 'files' | 'attention' | 'criteria' | 'faculty' | 'people' | 'qar' | 'activity' | 'sar'
 
 const VIEWS: Array<{ id: View; label: string; render: () => ReactNode }> = [
   { id: 'files', label: 'Files', render: () => <DomainBoxes /> },
@@ -17,6 +17,7 @@ const VIEWS: Array<{ id: View; label: string; render: () => ReactNode }> = [
   { id: 'people', label: 'People', render: () => <PeopleView /> },
   { id: 'qar', label: 'QAR sheet', render: () => <QarSheet /> },
   { id: 'activity', label: 'Activity log', render: () => <ActivityLog /> },
+  { id: 'sar', label: 'SAR Report', render: () => <SarReport /> },
 ]
 
 /** Placeholder cards while the data or a view is on its way. */
