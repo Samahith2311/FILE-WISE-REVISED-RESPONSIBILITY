@@ -2,10 +2,10 @@ import { useRef, useState } from 'react'
 import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
-import { AddFileForm } from './AdminForms'
+import { AddFileForm, SettingsMenu } from './AdminForms'
 import { FileChipsPanel, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
-import { BandLabel, bandBg, Button, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
+import { BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
   const { state, scoresFor, isAdmin } = useStore()
@@ -75,7 +75,7 @@ export function DomainBoxes() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
-                {isAdmin && !adding && <Button onClick={() => setAdding(true)}>Add file</Button>}
+                {isAdmin && <SettingsMenu items={[{ label: 'Add file', onSelect: () => setAdding(true) }]} />}
               </div>
             </div>
             {isAdmin && adding && <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />}

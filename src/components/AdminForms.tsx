@@ -1,8 +1,162 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useStore } from '../store'
 import type { DomainId } from '../types'
 import { StaffDatalist } from './FileDetails'
 import { Button, inputClass } from './ui'
+
+export interface SettingsItem {
+  label: string
+  onSelect: () => void
+  /** Set for an on/off item (menuitemcheckbox). */
+  checked?: boolean
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M7.84 1.804A1 1 0 0 1 8.82 1h2.36a1 1 0 0 1 .98.804l.331 1.652a6.993 6.993 0 0 1 1.929 1.115l1.598-.54a1 1 0 0 1 1.186.447l1.18 2.044a1 1 0 0 1-.205 1.251l-1.267 1.113a7.047 7.047 0 0 1 0 2.228l1.267 1.113a1 1 0 0 1 .206 1.25l-1.18 2.045a1 1 0 0 1-1.187.447l-1.598-.54a6.993 6.993 0 0 1-1.929 1.115l-.33 1.652a1 1 0 0 1-.98.804H8.82a1 1 0 0 1-.98-.804l-.331-1.652a6.993 6.993 0 0 1-1.929-1.115l-1.598.54a1 1 0 0 1-1.186-.447l-1.18-2.044a1 1 0 0 1 .205-1.251l1.267-1.114a7.05 7.05 0 0 1 0-2.227L1.821 7.773a1 1 0 0 1-.206-1.25l1.18-2.045a1 1 0 0 1 1.187-.447l1.598.54A6.992 6.992 0 0 1 7.51 3.456l.33-1.652ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Admin-only Settings button and its menu (WAI-ARIA menu button). Arrow keys, Home and End move
+ * between items, Enter or Space picks one, Escape closes and returns focus to the button, Tab
+ * and a click outside close it. The menu is fixed to the viewport under the button, so the
+ * panel's rounded, clipped edges never cut it off; it closes on scroll and resize.
+ */
+export function SettingsMenu({ items }: { items: SettingsItem[] }) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [pos, setPos] = useState({ top: 0, right: 0 })
+  const wrap = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const buttonId = useId()
+  const menuId = useId()
+  const button = () => wrap.current?.querySelector<HTMLButtonElement>(`[id="${buttonId}"]`)
+
+  function show(at: number) {
+    const r = button()?.getBoundingClientRect()
+    if (r) setPos({ top: r.bottom + 4, right: document.documentElement.clientWidth - r.right })
+    setActive(at)
+    setOpen(true)
+  }
+
+  function close(returnFocus: boolean) {
+    setOpen(false)
+    if (returnFocus) button()?.focus()
+  }
+
+  // Roving focus: the active item takes focus whenever it changes or the menu opens.
+  useEffect(() => {
+    if (open) menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]')[active]?.focus()
+  }, [open, active])
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onMove = () => setOpen(false)
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('scroll', onMove, true)
+    window.addEventListener('resize', onMove)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('scroll', onMove, true)
+      window.removeEventListener('resize', onMove)
+    }
+  }, [open])
+
+  function onButtonKey(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      show(0)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      show(items.length - 1)
+    }
+  }
+
+  function onMenuKey(e: KeyboardEvent) {
+    const n = items.length
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => setActive((a) => (a + 1) % n),
+      ArrowUp: () => setActive((a) => (a - 1 + n) % n),
+      Home: () => setActive(0),
+      End: () => setActive(n - 1),
+      Escape: () => close(true),
+    }
+    if (e.key === 'Tab') {
+      setOpen(false)
+      return
+    }
+    const run = keys[e.key]
+    if (!run) return
+    e.preventDefault()
+    e.stopPropagation()
+    run()
+  }
+
+  function pick(item: SettingsItem) {
+    close(true)
+    item.onSelect()
+  }
+
+  return (
+    <div ref={wrap} className="shrink-0">
+      <Button
+        id={buttonId}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? close(false) : show(0))}
+        onKeyDown={onButtonKey}
+      >
+        <GearIcon />
+        Settings
+      </Button>
+      {open && (
+        <div
+          ref={menu}
+          id={menuId}
+          role="menu"
+          aria-labelledby={buttonId}
+          onKeyDown={onMenuKey}
+          style={{ top: pos.top, right: pos.right }}
+          className="fixed z-[15] min-w-48 rounded-xl border border-sand-strong bg-white py-1 shadow-lg"
+        >
+          {items.map((item, i) => (
+            <button
+              key={item.label}
+              type="button"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={item.checked}
+              tabIndex={i === active ? 0 : -1}
+              onClick={() => pick(item)}
+              onPointerMove={() => i !== active && setActive(i)}
+              className="flex w-full items-center justify-between gap-4 px-3 py-2 text-left text-sm text-midnight hover:bg-cream focus:bg-cream focus-ring-inset"
+            >
+              {item.label}
+              {item.checked !== undefined && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.checked ? 'bg-midnight text-cream' : 'border border-sand-strong text-slate-ink'}`}
+                >
+                  {item.checked ? 'On' : 'Off'}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function nextCode(codes: string[], domain: DomainId): string {
   const nums = codes.map((c) => Number(/^[ADP](\d+)/.exec(c)?.[1] ?? 0))
