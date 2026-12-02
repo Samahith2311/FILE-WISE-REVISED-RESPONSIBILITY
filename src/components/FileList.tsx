@@ -5,7 +5,6 @@ import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
 import {
   draftOf,
-  FileDetails,
   filePatchOf,
   MaintainerInput,
   presentedInText,
@@ -258,7 +257,6 @@ function FileRow({
 
         <Collapse open={expanded} onExitComplete={() => setWide(false)}>
           <div id={panelId} className="space-y-4 border-t border-sand bg-cream-light px-4 py-4 sm:pl-11">
-            <FileDetails file={file} draft={editing?.draft ?? null} update={update} />
             {childFiles ? (
               <FileList files={childFiles} query={query} nested />
             ) : (

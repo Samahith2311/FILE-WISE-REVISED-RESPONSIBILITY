@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { CRITERIA } from '../data/criteria'
 import { useStore } from '../store'
 import type { ChecklistItem, DeptFile, FilePatch } from '../types'
@@ -41,7 +40,6 @@ export interface Draft {
   criteria: string
   person: string
   proposed: boolean
-  notes: string
   items: DraftItem[]
 }
 
@@ -55,7 +53,6 @@ export function draftOf(file: DeptFile, items: ChecklistItem[]): Draft {
     criteria: file.presentedIn.criteria,
     person: file.presentedIn.person,
     proposed: file.presentedIn.proposed,
-    notes: file.notes,
     items: items.map((i) => ({ key: i.id, id: i.id, label: i.label, note: i.note, repeating: i.repeating })),
   }
 }
@@ -75,43 +72,7 @@ export function filePatchOf(initial: DeptFile, draft: Draft): FilePatch {
   text('maintainer')
   const presentedIn = { criteria: draft.criteria, person: draft.person.trim(), proposed: draft.proposed }
   if (JSON.stringify(presentedIn) !== JSON.stringify(initial.presentedIn)) patch.presentedIn = presentedIn
-  if (draft.notes.trim() !== initial.notes) patch.notes = draft.notes.trim()
   return patch
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-slate-ink">{label}</dt>
-      <dd className="mt-0.5 text-sm text-midnight">{children}</dd>
-    </div>
-  )
-}
-
-const empty = <span className="text-slate-ink">Not set</span>
-
-/** The file's secondary fields. In edit mode they become inputs in place. */
-export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Draft | null; update: UpdateDraft }) {
-  if (draft) {
-    return (
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StaffDatalist />
-        <div className="sm:col-span-2 lg:col-span-4">
-          <Field label="Notes">
-            <textarea className={`${inputClass} min-h-16`} aria-label="Notes" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} />
-          </Field>
-        </div>
-      </dl>
-    )
-  }
-
-  return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="sm:col-span-2">
-        <Field label="Notes">{file.notes ? <span className="whitespace-pre-wrap">{file.notes}</span> : empty}</Field>
-      </div>
-    </dl>
-  )
 }
 
 /** Header inputs used by the file row in edit mode. */
