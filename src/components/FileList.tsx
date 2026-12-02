@@ -409,12 +409,11 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
 
   return (
     <section>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-midnight">
-          Checklist by period <span className="font-normal font-sans text-slate-ink">({items.length} items)</span>
-        </h4>
-        {isAdmin && <AddYearForm fileId={file.id} />}
-      </div>
+      {isAdmin && (
+        <div className="mb-2 flex justify-end">
+          <AddYearForm fileId={file.id} />
+        </div>
+      )}
       {years.length === 0 ? (
         <p className="text-sm text-slate-ink">No years yet.</p>
       ) : (
