@@ -29,7 +29,6 @@ npm run check:scoring  # scoring, faculty and seed checks
 npm run check:sql      # migrations, row-level security, RPCs and seed.sql on an in-memory Postgres
 npm run seed           # rebuild src/data/seed.json from scripts/allocation.docx
 npm run seed:sql       # rebuild supabase/seed.sql from src/data/seed.json
-npm run import:local -- export.json   # turn a local-mode export into SQL (see below)
 ```
 
 ### Local mode accounts (mock)
@@ -62,7 +61,8 @@ Do these steps once. They need the Supabase dashboard (supabase.com).
    6. `20261202000200_add_year_to_all_files.sql` adds `add_year_to_all_files`, the function behind *Settings, Add year*.
 
    A new project runs every migration in name order, then `seed.sql` (step 3).
-3. **Load the data.** In the SQL Editor, paste and run `supabase/seed.sql`. It adds the five academic years (2022-23 to 2026-27), the 31 faculty, C1 to C9, the 116 files, each file's five years and their checklists. Running it twice does no harm.4. **Turn off public sign-ups.** Go to Authentication, then Sign In / Providers, and switch off "Allow new users to sign up". Only the accounts you create can sign in.
+3. **Load the data.** In the SQL Editor, paste and run `supabase/seed.sql`. It adds the five academic years (2022-23 to 2026-27), the 31 faculty, C1 to C9, the 116 files, each file's five years and their checklists. Running it twice does no harm.
+4. **Turn off public sign-ups.** Go to Authentication, then Sign In / Providers, and switch off "Allow new users to sign up". Only the accounts you create can sign in.
 5. **Create the three users.** Go to Authentication, then Users, then Add user, then Create new user. Enter an email and password, and tick Auto Confirm User. Do this for the admin and for both viewers.
 6. **Give each user a profile.** The role comes only from this table, never from user metadata. In the SQL Editor, run this with your three email addresses:
 
