@@ -62,7 +62,7 @@ export function ExportButton() {
   }
 
   return (
-    <Button variant="ghost" onClick={download}>
+    <Button variant="onDark" onClick={download}>
       Export data (JSON)
     </Button>
   )
