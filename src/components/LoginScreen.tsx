@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { Footer, TopStrip } from './Header'
 import { Button, inputClass } from './ui'
 
-export function LoginScreen() {
+export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const { signIn } = useStore()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -32,6 +32,11 @@ export function LoginScreen() {
         {/* Navy band behind the upper half of the card. */}
         <div className="absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-navy-deep to-navy" aria-hidden="true" />
         <div className="relative w-full max-w-sm">
+          {onBack && (
+            <button type="button" onClick={onBack} className="mb-3 min-h-11 text-sm font-semibold text-white underline-offset-4 hover:underline">
+              &larr; Back to home
+            </button>
+          )}
           <div className="rounded-lg border-t-4 border-orange bg-white p-6 shadow-xl">
             <div className="text-center">
               <img

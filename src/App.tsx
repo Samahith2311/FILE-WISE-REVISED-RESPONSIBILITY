@@ -5,6 +5,7 @@ import { DomainBoxes } from './components/DomainBoxes'
 import { FacultyView } from './components/FacultyView'
 import { Footer, Header } from './components/Header'
 import { CriteriaView, NeedsAttention, PeopleView } from './components/Insights'
+import { LandingPage } from './components/landing/LandingPage'
 import { LoginScreen } from './components/LoginScreen'
 import { QarSheet } from './components/QarSheet'
 import { useStore } from './store'
@@ -24,8 +25,16 @@ const VIEWS: Array<{ id: View; label: string; render: () => ReactNode }> = [
 export default function App() {
   const { user, state, error, clearError } = useStore()
   const [view, setView] = useState<View>('files')
+  // Signed-out visitors see the landing page; any "Sign in" there opens the login screen.
+  const [showLogin, setShowLogin] = useState(false)
 
-  if (!user) return <LoginScreen />
+  if (!user) {
+    const go = (login: boolean) => {
+      setShowLogin(login)
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    return showLogin ? <LoginScreen onBack={() => go(false)} /> : <LandingPage onSignIn={() => go(true)} />
+  }
 
   const current = VIEWS.find((v) => v.id === view) ?? VIEWS[0]!
 
