@@ -36,7 +36,10 @@ export function usePeek() {
 
   const handlers = {
     onPointerEnter(e: PointerEvent<HTMLDivElement>) {
-      if (e.pointerType === 'touch' || dismissed.current) return
+      if (e.pointerType === 'touch') return
+      // Entering again ends a dismissal. Leave alone is not enough: when a chip click removes
+      // the panel under the pointer, the browser may never send this box its pointerleave.
+      dismissed.current = false
       clearTimeout(timer.current)
       timer.current = setTimeout(() => setOpen(true), HOVER_DELAY)
     },
