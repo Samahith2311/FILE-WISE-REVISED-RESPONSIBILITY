@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { DEMO_ACCOUNTS } from '../auth/mockAuth'
 import { BACKEND } from '../lib/supabase'
 import { useStore } from '../store'
-import { Footer, TopStrip } from './Header'
-import { Button, inputClass } from './ui'
+
+const fieldClass =
+  'block min-h-11 w-full rounded-xl border border-sand bg-white px-3.5 text-base text-midnight focus-ring-light'
 
 export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const { signIn } = useStore()
@@ -26,45 +27,36 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <TopStrip />
-      <main className="relative flex flex-1 items-center justify-center px-4 py-10">
-        {/* Navy band behind the upper half of the card. */}
-        <div className="absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-navy-deep to-navy" aria-hidden="true" />
-        <div className="relative w-full max-w-sm">
+    <div className="bg-night-glow flex min-h-screen flex-col font-tight text-cream">
+      <main className="flex flex-1 items-center justify-center px-5 py-10">
+        <div className="w-full max-w-[400px]">
           {onBack && (
-            <button type="button" onClick={onBack} className="mb-3 min-h-11 text-sm font-semibold text-white underline-offset-4 hover:underline">
-              &larr; Back to home
+            <button
+              type="button"
+              onClick={onBack}
+              className="-ml-3 mb-4 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-opacity hover:opacity-85 focus-ring-dark"
+            >
+              <span aria-hidden="true">&larr;</span> Back to home
             </button>
           )}
-          <div className="rounded-lg border-t-4 border-orange bg-white p-6 shadow-xl">
+          <div className="rounded-[20px] bg-cream p-8 text-midnight shadow-2xl">
             <div className="text-center">
               <img
-                src="/brand/mit-logo.jpg"
-                width={331}
-                height={331}
-                alt="Maharaja Institute of Technology Mysore emblem"
-                className="mx-auto h-20 w-20"
-              />
-              <p className="mt-3 font-serif text-sm font-bold leading-snug text-navy">Maharaja Institute of Technology Mysore</p>
-              <p className="mt-0.5 text-xs text-stone-600">Department of Computer Science &amp; Engineering</p>
-              <img
-                src="/brand/dept-files-logo-512.png"
-                srcSet="/brand/dept-files-logo-512.png 1x, /brand/dept-files-logo-1024.png 2x"
-                width={120}
-                height={120}
+                src="/brand/dept-files-logo.svg"
+                width={96}
+                height={96}
                 alt="Department Files: SAR and NBA file tracking, Department of CSE, MIT Mysore"
-                className="mx-auto mt-5 h-[120px] w-[120px]"
+                className="mx-auto size-24"
               />
-              <h1 className="mt-3 text-2xl font-bold text-navy-deep">Department Files</h1>
-              <p className="mt-1 text-sm text-stone-600">QAR / NBA file tracking. Sign in to continue.</p>
+              <h1 className="mt-4 font-tight text-[28px] font-semibold leading-tight tracking-[-0.01em]">Department Files</h1>
+              <p className="mt-1 text-sm text-slate-ink">QAR / NBA file tracking. Sign in to continue.</p>
             </div>
 
-            <form onSubmit={submit} className="mt-6 space-y-3">
+            <form onSubmit={submit} className="mt-7 space-y-4">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700">{BACKEND === 'supabase' ? 'Email' : 'Username'}</span>
+                <span className="mb-1.5 block text-sm font-semibold">{BACKEND === 'supabase' ? 'Email' : 'Username'}</span>
                 <input
-                  className={inputClass}
+                  className={fieldClass}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
@@ -73,9 +65,9 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-stone-700">Password</span>
+                <span className="mb-1.5 block text-sm font-semibold">Password</span>
                 <input
-                  className={inputClass}
+                  className={fieldClass}
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -84,19 +76,23 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
                 />
               </label>
               {error && (
-                <p className="text-sm text-band-red" role="alert">
+                <p className="rounded-lg border border-band-red/30 bg-white px-3 py-2 text-sm font-medium text-band-red" role="alert">
                   {error}
                 </p>
               )}
-              <Button type="submit" variant="primary" className="w-full py-2" disabled={busy}>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-coral font-semibold text-midnight transition-opacity hover:opacity-85 focus-ring-light disabled:cursor-not-allowed disabled:opacity-60"
+              >
                 {busy ? 'Signing in' : 'Sign in'}
-              </Button>
+              </button>
             </form>
           </div>
 
           {import.meta.env.DEV && BACKEND === 'local' && (
-            <div className="mt-4 rounded-md border border-dashed border-stone-300 bg-white p-3 text-xs text-stone-600">
-              <p className="font-semibold text-stone-700">Development accounts (mock auth)</p>
+            <div className="mt-4 rounded-xl border border-dashed border-cream/30 bg-cream/5 p-3 text-xs text-mist-light">
+              <p className="font-semibold text-cream">Development accounts (mock auth)</p>
               <ul className="mt-1 space-y-0.5 font-mono">
                 {DEMO_ACCOUNTS.map((a) => (
                   <li key={a.username}>
@@ -108,7 +104,9 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
           )}
         </div>
       </main>
-      <Footer />
+      <footer className="px-5 py-5 text-center text-[13px] text-mist">
+        Maharaja Institute of Technology Mysore · Department of Computer Science and Engineering
+      </footer>
     </div>
   )
 }
