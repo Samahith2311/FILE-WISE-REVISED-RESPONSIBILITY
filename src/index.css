@@ -14,7 +14,6 @@
 @theme {
   --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-orange: #f35728;
   /* Orange for small text, where the brand orange fails AA. */
   --color-orange-ink: #bf3b14;
   --color-amber: #ffa100;
