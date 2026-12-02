@@ -1,10 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-<<<<<<< HEAD
-import { useState, type ReactNode } from 'react'
-=======
 import { useEffect, useState, type ReactNode } from 'react'
-import { ActivityLog } from './components/ActivityLog'
->>>>>>> 1c7fb25fea03343df04a7dc0574d2d4bd9079d31
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'

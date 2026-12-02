@@ -3,11 +3,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-<<<<<<< HEAD
-import { SarProvider } from './sarStore.tsx'
-=======
 import { clearLegacySupabaseSessions } from './lib/supabase.ts'
->>>>>>> 1c7fb25fea03343df04a7dc0574d2d4bd9079d31
+import { SarProvider } from './sarStore.tsx'
 import { StoreProvider } from './store.tsx'
 
 clearLegacySupabaseSessions()
