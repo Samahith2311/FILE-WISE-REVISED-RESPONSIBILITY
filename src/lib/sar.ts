@@ -126,6 +126,8 @@ export function safeFileName(name: string): string {
   const base = name
     .slice(0, name.length - ext.length - 1)
     .normalize('NFKD')
+    // Drop the accents NFKD split off, so "é" becomes "e" and not "e-".
+    .replace(/\p{M}/gu, '')
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
