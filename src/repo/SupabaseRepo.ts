@@ -24,6 +24,7 @@ import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
 import { checkItemRemark, newFile, parseAcademicYear } from './shared'
 import {
+  COLUMNS,
   fileToRow,
   filePatchToRow,
   itemPatchToRow,
@@ -358,15 +359,15 @@ export class SupabaseRepo implements Repo {
 
   private async fetchAll(): Promise<AppState> {
     const [years, faculty, criteria, files, items, statuses, remarks, fileYearRows, activity] = await Promise.all([
-      this.all<{ ay: string }>('academic_years', ['ay'], 'ay'),
+      this.all<{ ay: string }>('academic_years', ['ay']),
       this.all<FacultyRow>('faculty', ['name']),
       this.all<CriterionRow>('criteria', ['id']),
       this.all<FileRow>('files', ['sort_order', 'id']),
       this.all<ItemRow>('checklist_items', ['file_id', 'sort_order', 'id']),
-      this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status, remark'),
-      this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem'], 'file_id, ay, sem, remark'),
-      this.all<FileYearRow>('file_years', ['file_id', 'ay'], 'file_id, ay'),
-      timed('activity_log', this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT)),
+      this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem']),
+      this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem']),
+      this.all<FileYearRow>('file_years', ['file_id', 'ay']),
+      timed('activity_log', this.sb.from('activity_log').select(COLUMNS.activity_log).order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT)),
     ])
     if (activity.error) fail(activity.error)
     const statusMap: Record<string, ItemStatus> = {}
@@ -396,16 +397,22 @@ export class SupabaseRepo implements Repo {
     }
   }
 
-  /** Pages until an empty page, so a project max_rows below PAGE cannot cut the data short. */
-  private async all<T>(table: Table, order: string[], columns = '*'): Promise<T[]> {
+  /**
+   * Pages until the exact total (counted with the first page) is reached, so a table that
+   * fits one page costs one request, and a project max_rows below PAGE cannot cut the
+   * data short. An empty page also ends it, in case rows were deleted meanwhile.
+   */
+  private async all<T>(table: Table, order: string[]): Promise<T[]> {
     const rows: T[] = []
+    let total: number | null = null
     for (;;) {
-      let query = this.sb.from(table).select(columns)
+      let query = this.sb.from(table).select(COLUMNS[table], rows.length === 0 ? { count: 'exact' } : undefined)
       for (const column of order) query = query.order(column)
-      const { data, error } = await timed(table, query.range(rows.length, rows.length + PAGE - 1))
+      const { data, error, count } = await timed(table, query.range(rows.length, rows.length + PAGE - 1))
       if (error) fail(error)
-      if (data.length === 0) return rows
-      rows.push(...(data as T[]))
+      total ??= count
+      rows.push(...(data as unknown as T[]))
+      if (data.length === 0 || (total !== null && rows.length >= total)) return rows
     }
   }
 

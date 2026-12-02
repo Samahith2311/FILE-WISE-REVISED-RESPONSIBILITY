@@ -82,6 +82,8 @@ for (const t of full.log) perTable.set(t, (perTable.get(t) ?? 0) + 1)
 console.log('requests per table:', Object.fromEntries(perTable))
 console.log('rows per table:', Object.fromEntries(Object.entries(tables(920)).map(([t, r]) => [t, r.length])))
 assert.equal(Object.keys(full.state.statuses).length, 920)
+assert.equal(full.atReady, 9, 'one request per table before the first screen')
+assert.ok(full.ms < RTT * 1.8, 'tables are fetched in parallel, in one round trip')
 
 for (const maxRows of [1000, 400]) {
   const big = await load(2500, maxRows)

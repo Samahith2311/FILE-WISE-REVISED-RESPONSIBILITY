@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { COLUMNS } from '../src/repo/supabaseMap.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = process.argv[2] ?? join(root, 'supabase/migrations')
@@ -437,4 +438,8 @@ await as(ADMIN, async () => {
   ) // app.bulk did not leak out of the backfill
 })
 ok(`file_years backfill: ${nonContainers} files x 5 years, none for D13, safe to re-run, and logs at most one row as admin (without app.bulk it floods)`)
+
+// Every column list SupabaseRepo reads with must exist in the schema.
+for (const [table, columns] of Object.entries(COLUMNS)) await db.query(`select ${columns} from public.${table} limit 0`)
+ok(`the columns the app selects exist in all ${Object.keys(COLUMNS).length} tables`)
 console.log('All SQL checks passed.')

@@ -75,6 +75,20 @@ export interface ActivityRow {
 export type FacultyRow = Faculty
 export type CriterionRow = Criterion
 
+/** The columns each table is read with: exactly what the row types and mappers here use. npm run check:sql runs them. */
+export const COLUMNS = {
+  academic_years: 'ay',
+  faculty: 'id, name, designation, active',
+  criteria: 'id, title, coordinator',
+  files:
+    'id, code, domain, sort_order, title, description, proposed_title, group_code, container, maintainer, previous_maintainer, presented_criteria, presented_person, presented_proposed, previous_presentation, related_criteria, physical_location, notes',
+  checklist_items: 'id, file_id, sort_order, label, repeating, note, template',
+  item_status: 'item_id, ay, sem, status, remark',
+  file_remarks: 'file_id, ay, sem, remark',
+  file_years: 'file_id, ay',
+  activity_log: 'id, at, who, what, file_id, file_codes',
+} as const
+
 /** P08.2 -> 8002. Gives every file a fixed place without renumbering others. */
 export function codeSortKey(code: string): number {
   const m = /^[ADP](\d+)(?:\.(\d+))?$/.exec(code)
