@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { roundScore, type Scores } from '../lib/scoring'
 import type { DeptFile } from '../types'
-import { bandChip } from './ui'
+import { BandLabel, bandChip, Pct, ProgressBar } from './ui'
 
 /** Pointer hover waits this long before the panel opens, so passing over a box does not flash it. */
 const HOVER_DELAY = 150
@@ -90,9 +90,23 @@ function percentWords(score: number | null): string {
   return r === null ? 'no data' : `${r} percent`
 }
 
+/** Where the preview card sits inside the panel: under the chip, or over it near the viewport's foot. */
+interface Preview {
+  file: DeptFile
+  left: number
+  width: number
+  top?: number
+  bottom?: number
+}
+
+/** Room the preview needs below a chip; with less, it opens above. */
+const PREVIEW_ROOM = 170
+
 /**
  * The panel attached under a domain box: one chip per file (sub-parts included), coloured by
- * band, always labelled with the code. It overlays what is below, so nothing moves.
+ * band, always labelled with the code. It overlays what is below, so nothing moves. Hovering
+ * or focusing a chip shows a preview card; the card sits outside the scrolling list, so the
+ * list's overflow never clips it.
  */
 export function FileChipsPanel({
   id,
@@ -109,8 +123,28 @@ export function FileChipsPanel({
   active: boolean
   onPick: (fileId: string) => void
 }) {
+  const outer = useRef<HTMLDivElement>(null)
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const previewId = `${id}-preview`
+
+  function show(file: DeptFile, chip: HTMLElement) {
+    const box = outer.current?.getBoundingClientRect()
+    if (!box) return
+    const r = chip.getBoundingClientRect()
+    const width = Math.min(256, box.width - 16)
+    const left = Math.max(8, Math.min(r.left - box.left, box.width - width - 8))
+    setPreview(
+      window.innerHeight - r.bottom >= PREVIEW_ROOM
+        ? { file, left, width, top: r.bottom - box.top + 6 }
+        : { file, left, width, bottom: box.bottom - r.top + 6 },
+    )
+  }
+  const hide = () => setPreview(null)
+  const previewScore = preview ? (scores.file.get(preview.file.id) ?? null) : null
+
   return (
     <div
+      ref={outer}
       id={id}
       data-peek-panel
       role="group"
@@ -119,7 +153,7 @@ export function FileChipsPanel({
         active ? 'border-coral-ink' : 'border-sand-strong'
       }`}
     >
-      <ul className="flex max-h-[40vh] flex-wrap content-start gap-1.5 overflow-y-auto p-3">
+      <ul onScroll={hide} className="flex max-h-[40vh] flex-wrap content-start gap-1.5 overflow-y-auto p-3">
         {files.map((f) => {
           const score = scores.file.get(f.id) ?? null
           return (
@@ -127,7 +161,12 @@ export function FileChipsPanel({
               <button
                 type="button"
                 onClick={() => onPick(f.id)}
+                onPointerEnter={(e) => show(f, e.currentTarget)}
+                onPointerLeave={hide}
+                onFocus={(e) => show(f, e.currentTarget)}
+                onBlur={hide}
                 aria-label={`${f.code} ${f.title}, ${percentWords(score)}`}
+                aria-describedby={preview?.file.id === f.id ? previewId : undefined}
                 className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums hover:ring-2 hover:ring-midnight focus-ring-light ${bandChip(score)}`}
               >
                 {f.code}
@@ -136,6 +175,25 @@ export function FileChipsPanel({
           )
         })}
       </ul>
+      {preview && (
+        <div
+          id={previewId}
+          role="tooltip"
+          style={{ left: preview.left, width: preview.width, top: preview.top, bottom: preview.bottom }}
+          className="pointer-events-none absolute z-10 rounded-xl border border-sand-strong bg-white p-3 text-left shadow-lg"
+        >
+          <p className="text-sm font-semibold leading-snug text-midnight">
+            {preview.file.code} <span className="font-normal">{preview.file.title}</span>
+          </p>
+          {preview.file.description && <p className="mt-0.5 line-clamp-2 text-xs text-slate-ink">{preview.file.description}</p>}
+          <div className="mt-2 flex items-baseline justify-between gap-2">
+            <span className="text-[11px] text-slate-ink">All years</span>
+            <Pct score={previewScore} className="text-sm" />
+          </div>
+          <ProgressBar score={previewScore} />
+          <BandLabel score={previewScore} />
+        </div>
+      )}
     </div>
   )
 }
