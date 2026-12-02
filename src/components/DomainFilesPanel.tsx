@@ -126,10 +126,17 @@ interface Rect {
 
 const px = (r: Rect) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
 
-/** Where the enlarged card sits, relative to the box's place in the grid: wider, raised a little, centred. */
+/**
+ * Where the enlarged card sits, relative to the box's place in the grid: wider, raised a little,
+ * centred, but never past the grid's edges. The first box grows to the right, the last to the left.
+ */
 function targetOf(wrap: HTMLElement): Pick<Rect, 'left' | 'top' | 'width'> {
-  const width = Math.round(wrap.offsetWidth * GROW)
-  return { left: Math.round((wrap.offsetWidth - width) / 2), top: -LIFT, width }
+  const own = wrap.getBoundingClientRect()
+  const grid = (wrap.parentElement ?? wrap).getBoundingClientRect()
+  const width = Math.min(Math.round(own.width * GROW), Math.floor(grid.width))
+  const centred = Math.round((own.width - width) / 2)
+  const left = Math.max(grid.left - own.left, Math.min(centred, grid.right - own.left - width))
+  return { left: Math.round(left), top: -LIFT, width }
 }
 
 /**
