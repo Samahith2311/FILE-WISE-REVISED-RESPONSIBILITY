@@ -1,6 +1,4 @@
 import { nodes } from '../data/sar_seed.json'
-// Named import: only the faculty list, for the demo account links.
-import { faculty } from '../data/seed.json'
 import { fileProblem, mimeOf, safeFileName, type SarNode, type SarNotification, type SarSubmission } from '../lib/sar'
 import type { User } from '../types'
 import { PermissionError } from './Repo'
@@ -18,11 +16,24 @@ interface Stored {
   links: Record<string, string | null>
 }
 
-/** The demo viewers' faculty links, until the admin changes them. */
-function demoLinks(): Record<string, string | null> {
-  const idOf = (name: string) => faculty.find((f) => f.name === name)?.id ?? null
-  return { 'u-viewer1': idOf('Akshatha M'), 'u-viewer2': idOf('Bhavya H S') }
-}
+/**
+ * The mock accounts of src/auth/mockAuth.ts, without passwords. Importing them from there
+ * kept the passwords in the Supabase build.
+ */
+const demoUsers = (): User[] => [
+  { id: 'u-admin', name: 'Department admin', role: 'admin' },
+  { id: 'u-viewer1', name: 'Viewer one', role: 'viewer' },
+  { id: 'u-viewer2', name: 'Viewer two', role: 'viewer' },
+]
+
+/**
+ * The demo viewers' faculty links, until the admin changes them: Akshatha M and Bhavya H S
+ * in src/data/seed.json. By id, so the faculty list stays out of the Supabase build.
+ */
+const demoLinks = (): Record<string, string | null> => ({
+  'u-viewer1': '9882d110-bbbe-5d29-b9bb-01a2614688a3',
+  'u-viewer2': '45579407-eccf-5ed7-b36a-5a171d05259d',
+})
 
 /**
  * Demo only. Rows live in localStorage; file contents stay in memory (other open tabs get a
@@ -34,10 +45,7 @@ export class LocalSarRepo implements SarRepo {
   private readonly listeners = new Set<(data: SarData) => void>()
   private readonly channel: BroadcastChannel | null
 
-  constructor(
-    private readonly currentUser: () => User | null,
-    private readonly users: User[],
-  ) {
+  constructor(private readonly currentUser: () => User | null) {
     this.channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME)
     this.channel?.addEventListener('message', (e: MessageEvent<{ id: string; blob: Blob } | null>) => {
       if (e.data) this.blobs.set(e.data.id, e.data.blob)
@@ -91,7 +99,7 @@ export class LocalSarRepo implements SarRepo {
           createdAt: now,
         })
         if (!admin) {
-          for (const u of this.users.filter((u) => u.role === 'admin')) {
+          for (const u of demoUsers().filter((u) => u.role === 'admin')) {
             s.notifications.unshift(note(u.id, id, 'submitted', `${actor.name} uploaded ${itemCode} - please review`))
           }
         }
@@ -155,7 +163,7 @@ export class LocalSarRepo implements SarRepo {
   async listAccounts(actor: User): Promise<Account[]> {
     this.guard(actor)
     const { links } = this.read()
-    return this.users.map((u) => ({ userId: u.id, name: u.name, facultyId: links[u.id] ?? null }))
+    return demoUsers().map((u) => ({ userId: u.id, name: u.name, facultyId: links[u.id] ?? null }))
   }
 
   async setAccountFaculty(userId: string, facultyId: string | null, actor: User): Promise<void> {
