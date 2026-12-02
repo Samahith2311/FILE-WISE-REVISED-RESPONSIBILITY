@@ -17,7 +17,7 @@ export function FacultyView() {
     <Panel title="Faculty" subtitle="Files each person maintains or presents. Names match ignoring titles such as Prof. or Mr." aside={picker}>
       <StaffDatalist />
       {isAdmin && <AddFacultyForm />}
-      <ul className="divide-y divide-stone-200">
+      <ul className="divide-y divide-sand">
         {state.faculty.map((person) => {
           const maintains = scored.filter((x) => hasPerson(x.file.maintainer, person.name))
           const presents = scored.filter((x) => hasPerson(x.file.presentedIn.person, person.name))
@@ -41,29 +41,29 @@ function FacultyRow({ person, maintains, presents }: { person: Faculty; maintain
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-surface sm:grid-cols-[auto_minmax(0,1fr)_14rem_3.5rem]"
+        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-cream focus-ring-inset sm:grid-cols-[auto_minmax(0,1fr)_14rem_3.5rem]"
       >
         <Chevron open={open} />
         <span className="min-w-0">
           <span className="flex items-center gap-2 font-semibold">
             {person.name} {!person.active && <Badge tone="outline">Inactive</Badge>}
           </span>
-          <span className="block text-xs text-stone-600">{person.designation || 'No designation'}</span>
+          <span className="block text-xs text-slate-ink">{person.designation || 'No designation'}</span>
         </span>
-        <span className="hidden text-sm text-stone-600 sm:block">
+        <span className="hidden text-sm text-slate-ink sm:block">
           Maintains {maintains.length}, presents {presents}
         </span>
         <Pct score={score} className="text-right" />
       </button>
       <Collapse open={open}>
-        <div className="space-y-3 border-t border-stone-100 bg-surface px-4 py-3 sm:pl-11">
+        <div className="space-y-3 border-t border-sand bg-cream-light px-4 py-3 sm:pl-11">
           {isAdmin && <EditFacultyForm key={`${person.name}|${person.designation}|${person.active}`} person={person} />}
           {maintains.length === 0 ? (
-            <p className="text-sm text-stone-600">Maintains no files.</p>
+            <p className="text-sm text-slate-ink">Maintains no files.</p>
           ) : isAdmin ? (
             <ReassignForm person={person} files={maintains} />
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
+            <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
               {maintains.map(({ file, score: s }) => (
                 <FileLine key={file.id} file={file} score={s} />
               ))}
@@ -89,7 +89,7 @@ function AddFacultyForm() {
   }
 
   return (
-    <form onSubmit={add} className="grid gap-2 border-b border-stone-200 bg-surface px-4 py-3 sm:grid-cols-[1fr_1fr_auto]">
+    <form onSubmit={add} className="grid gap-2 border-b border-sand bg-cream-light px-4 py-3 sm:grid-cols-[1fr_1fr_auto]">
       <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="New faculty name" required />
       <input
         className={inputClass}
@@ -122,10 +122,10 @@ function EditFacultyForm({ person }: { person: Faculty }) {
   }
 
   return (
-    <form onSubmit={save} className="grid gap-2 rounded-md border border-stone-200 bg-white p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center">
+    <form onSubmit={save} className="grid gap-2 rounded-xl border border-sand bg-white p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center">
       <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" required />
       <input className={inputClass} value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Designation" aria-label="Designation" />
-      <label className="flex items-center gap-2 text-sm text-stone-700">
+      <label className="flex items-center gap-2 text-sm text-midnight">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         Active
       </label>
@@ -167,12 +167,12 @@ function ReassignForm({ person, files }: { person: Faculty; files: Scored }) {
   return (
     <form onSubmit={apply} className="space-y-2">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-stone-700">Files maintained ({files.length})</p>
+        <p className="text-sm font-semibold text-midnight">Files maintained ({files.length})</p>
         <Button variant="ghost" className="text-xs" onClick={() => setTicked(allTicked ? new Set() : new Set(files.map((x) => x.file.id)))}>
           {allTicked ? 'Untick all' : 'Tick all'}
         </Button>
       </div>
-      <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
+      <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
         {files.map(({ file, score }) => (
           <li key={file.id} className="flex items-center">
             <input
@@ -198,7 +198,7 @@ function ReassignForm({ person, files }: { person: Faculty; files: Scored }) {
           aria-label="New maintainer"
           required
         />
-        <label className="flex items-center gap-2 text-sm text-stone-700">
+        <label className="flex items-center gap-2 text-sm text-midnight">
           <input type="checkbox" checked={recordPrevious} onChange={(e) => setRecordPrevious(e.target.checked)} />
           Record {person.name} as previous maintainer
         </label>
