@@ -110,7 +110,7 @@ export function BulkCriteriaEditor() {
                     setTicked(next)
                   }}
                 />
-                <span className="w-14 font-serif font-bold text-navy-deep">{f.code}</span>
+                <span className="w-14 font-bold text-navy-deep">{f.code}</span>
                 <span className="min-w-0 flex-1 truncate text-stone-600">{f.title}</span>
                 <span className="hidden text-xs text-stone-600 sm:inline">
                   {f.presentedIn.criteria || 'No criterion'}

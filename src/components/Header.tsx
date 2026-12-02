@@ -32,7 +32,7 @@ function Brand() {
       />
       <span className="flex items-center gap-2 md:hidden">
         <img src="/brand/mit-logo.jpg" width={331} height={331} alt="" className="h-10 w-10" />
-        <span className="font-serif text-base font-bold leading-tight text-navy">MIT Mysore</span>
+        <span className="text-base font-bold leading-tight text-navy">MIT Mysore</span>
       </span>
     </div>
   )
@@ -90,7 +90,7 @@ export function Header({ children }: { children?: ReactNode }) {
                 <span className="text-xs text-stone-600">
                   Overall<span className="ml-1 text-[11px]">All years</span>
                 </span>
-                <Pct score={overall} className="font-serif text-lg" />
+                <Pct score={overall} className="text-lg" />
               </div>
               <ProgressBar score={overall} />
               <BandLabel score={overall} />

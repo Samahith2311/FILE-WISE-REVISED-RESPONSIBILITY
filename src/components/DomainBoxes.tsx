@@ -124,9 +124,9 @@ function DomainCard({
       >
         <span className="flex items-start justify-between gap-3">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="font-serif text-4xl font-bold leading-none text-navy">{domain.id}</span>
+            <span className="text-4xl font-bold leading-none text-navy">{domain.id}</span>
             <span className="min-w-0">
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-serif font-bold leading-tight text-navy-deep" title={`${domain.name} files`}>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-bold leading-tight text-navy-deep" title={`${domain.name} files`}>
                 {domain.name} files
               </span>
               <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-stone-600">
@@ -134,7 +134,7 @@ function DomainCard({
               </span>
             </span>
           </span>
-          <Pct score={score} className="font-serif text-3xl leading-none" />
+          <Pct score={score} className="text-3xl leading-none" />
         </span>
         <ProgressBar score={score} className="mt-3" />
         <span className="mt-1 flex items-baseline justify-between gap-2">

@@ -31,7 +31,7 @@ export function QarSheet() {
             className="h-14 w-14 shrink-0"
           />
           <div className="min-w-0">
-            <p className="font-serif text-sm font-bold leading-snug text-navy print:text-black">Maharaja Institute of Technology Mysore</p>
+            <p className="text-sm font-bold leading-snug text-navy print:text-black">Maharaja Institute of Technology Mysore</p>
             <p className="text-xs text-stone-600 print:text-black">Department of Computer Science &amp; Engineering</p>
             <h2 className="mt-2 text-lg font-bold text-navy-deep print:text-black">QAR compliance sheet</h2>
             <p className="text-sm text-stone-600 print:text-black">
@@ -81,7 +81,7 @@ export function QarSheet() {
                 <tr key={file.id} className="break-inside-avoid border-b border-stone-100 align-top">
                   <td className="px-4 py-1.5 tabular-nums text-stone-600 print:px-1">{n}</td>
                   <td className="px-2 py-1.5">
-                    <span className="font-serif font-bold">{file.code}</span> {file.title}
+                    <span className="font-bold">{file.code}</span> {file.title}
                     {file.container && <span className="text-stone-600"> (average of {file.container} files)</span>}
                   </td>
                   <td className="hidden px-2 py-1.5 text-stone-600 md:table-cell print:table-cell">

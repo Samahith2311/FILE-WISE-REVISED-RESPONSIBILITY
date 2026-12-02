@@ -26,7 +26,7 @@ export function Panel({ title, subtitle, aside, children }: { title: string; sub
 export function FileLine({ file, score }: { file: DeptFile; score: number | null }) {
   return (
     <li className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_12rem_9rem_3.5rem]">
-      <span className="font-serif font-bold text-navy-deep">{file.code}</span>
+      <span className="font-bold text-navy-deep">{file.code}</span>
       <span className="truncate text-sm text-stone-600" title={file.title}>
         {file.title}
       </span>

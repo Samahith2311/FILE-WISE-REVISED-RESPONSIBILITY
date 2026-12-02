@@ -153,7 +153,7 @@ function FileRow({
               <Chevron open />
             </span>
             <div className="min-w-0 space-y-1">
-              <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+              <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
               <input
                 form={formId}
                 required
@@ -202,7 +202,7 @@ function FileRow({
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+                    <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
                     {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
                     {file.container && <Badge>{childFiles ? `${childFiles.length} files` : 'Container'}</Badge>}
                   </div>
@@ -340,7 +340,7 @@ function TileBody({ file, childCount }: { file: DeptFile; childCount: number | n
   return (
     <>
       <span className="flex items-center gap-2">
-        <span className="font-serif text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
+        <span className="text-xl font-bold leading-tight text-navy-deep">{file.code}</span>
         {file.group && <Badge tone="outline">Part of {file.group}</Badge>}
         {file.container && <Badge>{childCount === null ? 'Container' : `${childCount} files`}</Badge>}
         {hasRemark && <span className="ml-auto"><RemarkMarker /></span>}

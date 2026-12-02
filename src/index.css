@@ -17,8 +17,7 @@
  * White on orange is only 3.4:1, so orange is for accents, borders and focus rings, never behind white text.
  */
 @theme {
-  --font-sans: "Merriweather Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Merriweather", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-navy: #29398a;
   --color-navy-deep: #00062b;
@@ -91,12 +90,6 @@
   }
   body {
     @apply bg-surface font-sans text-navy-deep;
-  }
-  h1,
-  h2,
-  h3,
-  h4 {
-    @apply font-serif;
   }
   input[type="checkbox"],
   input[type="radio"] {
