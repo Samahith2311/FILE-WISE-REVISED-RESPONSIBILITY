@@ -49,7 +49,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
                 className="mx-auto size-24"
               />
               <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.01em]">Department Files</h1>
-              <p className="mt-1 text-sm text-slate-ink">QAR / NBA file tracking. Sign in to continue.</p>
+              <p className="mt-1 text-sm text-slate-ink">SAR / NBA file tracking. Sign in to continue.</p>
             </div>
 
             <form onSubmit={submit} className="mt-7 space-y-4">

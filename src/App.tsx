@@ -22,7 +22,7 @@ const VIEWS: Array<{ id: View; label: string; render: (nav: Nav) => ReactNode }>
   { id: 'criteria', label: 'Criteria', render: () => <CriteriaView /> },
   { id: 'faculty', label: 'Faculty', render: () => <FacultyView /> },
   { id: 'people', label: 'People', render: () => <PeopleView /> },
-  { id: 'qar', label: 'QAR sheet', render: () => <QarSheet /> },
+  { id: 'qar', label: 'SAR sheet', render: () => <QarSheet /> },
   { id: 'activity', label: 'Activity log', render: () => <ActivityLog /> },
   { id: 'sar', label: 'SAR Report', render: () => <SarReport /> },
   { id: 'notifications', label: 'Notifications', render: ({ openFile }) => <Notifications onOpenFile={openFile} /> },

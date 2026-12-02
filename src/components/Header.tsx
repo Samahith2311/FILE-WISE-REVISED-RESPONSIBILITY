@@ -186,7 +186,7 @@ export function Header({ children, onNotifications }: { children?: ReactNode; on
               />
               <div>
                 <h1 className="text-lg font-semibold leading-tight text-cream">Department Files</h1>
-                <p className="text-xs text-mist">QAR / NBA file tracking</p>
+                <p className="text-xs text-mist">SAR / NBA file tracking</p>
               </div>
             </div>
 

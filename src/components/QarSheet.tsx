@@ -5,7 +5,7 @@ import { useViewPeriod } from './Insights'
 import { Button } from './ui'
 
 /**
- * Printable QAR sheet rebuilt from the data: S/L, query (the file), compliance status.
+ * Printable SAR sheet rebuilt from the data: S/L, query (the file), compliance status.
  * Domains print in display order (D, A, P). D13 shows the A average; the A files follow in their own section.
  */
 export function QarSheet() {
@@ -33,7 +33,7 @@ export function QarSheet() {
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-snug text-midnight print:text-black">Maharaja Institute of Technology Mysore</p>
             <p className="text-xs text-slate-ink print:text-black">Department of Computer Science &amp; Engineering</p>
-            <h2 className="mt-2 text-lg font-semibold text-midnight print:text-black">QAR compliance sheet</h2>
+            <h2 className="mt-2 text-lg font-semibold text-midnight print:text-black">SAR compliance sheet</h2>
             <p className="text-sm text-slate-ink print:text-black">
               {period === 'all' ? `All years up to ${periodLabel(currentPeriod)}` : `Academic year ${period.ay}, ${period.sem} semester`}. Overall {roundScore(scores.overall) ?? '--'}%{' '}
               {bandFor(scores.overall) ? `(${bandFor(scores.overall)!.label})` : ''}

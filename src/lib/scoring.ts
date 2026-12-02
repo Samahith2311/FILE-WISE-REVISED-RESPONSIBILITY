@@ -60,7 +60,7 @@ export function remarkKey(fileId: string, period: Period): string {
  * Score bands, highest first. A score falls in the first band whose `min` it reaches.
  *
  * TODO(confirm): the top two bands (Excellence at 95+, Compliant at 80 to 94) are assumed.
- * Confirm them against the QAR sheet. The lower two (70 to 79, below 70) come from the brief.
+ * Confirm them against the SAR sheet. The lower two (70 to 79, below 70) come from the brief.
  */
 export const SCORE_BANDS = [
   { id: 'excellence', min: 95, label: 'Excellence', color: 'green' },

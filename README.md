@@ -1,6 +1,6 @@
-# Department Files – QAR / NBA File Tracking Dashboard
+# Department Files – SAR / NBA File Tracking Dashboard
 
-A web dashboard for the Department of Computer Science and Engineering, Maharaja Institute of Technology Mysore, to track the completion of its accreditation files (QAR / NBA) across academic years.
+A web dashboard for the Department of Computer Science and Engineering, Maharaja Institute of Technology Mysore, to track the completion of its accreditation files (SAR / NBA) across academic years.
 
 **Live system:** [file-tracking-dashboard.vercel.app](https://file-tracking-dashboard.vercel.app/)
 
@@ -21,7 +21,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 2. Track completion with a checklist per file, per academic year and semester, without uploading documents.
 3. Calculate completion for each file, each domain and the whole department, and classify it into score bands.
 4. Give one admin full editing rights and let two viewers see every change live.
-5. Provide reports for audits: files needing attention, criteria-wise and faculty-wise readiness, a printable QAR sheet and an activity log.
+5. Provide reports for audits: files needing attention, criteria-wise and faculty-wise readiness, a printable SAR sheet and an activity log.
 
 ## Features
 
@@ -31,7 +31,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Remarks:** the admin records why a file is incomplete, per year and semester, and can add a short remark (up to 500 characters) to any checklist item.
 - **Per-file years:** each file keeps its own list of academic years (2022-23 onwards). The admin adds a year to every file at once (*Settings, Add year*) and removes a year from one file in Edit mode.
 - **Settings (admin only):** *Edit* turns on inline editing for every open file, *Add year* and *Add file*.
-- **Reports:** Needs attention, Criteria, Faculty, People, printable QAR sheet, Activity log.
+- **Reports:** Needs attention, Criteria, Faculty, People, printable SAR sheet, Activity log.
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
 - **Change password** (Supabase mode): open the menu under your name in the header. It asks for the current password, needs at least 8 characters for the new one and keeps you signed in. The demo has no such menu.
