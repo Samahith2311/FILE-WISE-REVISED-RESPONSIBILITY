@@ -9,5 +9,5 @@ import { SupabaseRepo } from './SupabaseRepo'
  */
 export const repo: Repo = BACKEND === 'supabase' ? new SupabaseRepo(getSupabase()) : new LocalRepo()
 
-export type { Repo } from './Repo'
+export type { Repo, YearToAllResult } from './Repo'
 export { PermissionError, ACTIVITY_LIMIT } from './Repo'

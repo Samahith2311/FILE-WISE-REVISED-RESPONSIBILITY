@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
 import { bandColor, bandFor, computeScores, computeTotals, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { checkFileYear } from '../src/repo/shared'
+import { applyYearToAll, checkFileYear } from '../src/repo/shared'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
 const ODD: Period = { ay: '2026-27', sem: 'Odd' }
@@ -386,6 +386,27 @@ check('file years: trimmed, second part is the next year, no duplicates', () => 
   const wrong = { message: 'Year must look like 2021-22, with the second part the year after.' }
   for (const bad of ['2021-23', '2021-2', '21-22', '2021/22', '', '2021-22x']) assert.throws(() => checkFileYear(bad, [], 'A08'), wrong, bad)
   assert.throws(() => checkFileYear('2022-23', ['2022-23'], 'A08'), { message: 'A08 already has 2022-23.' })
+})
+
+check('add a year to all files: skips containers and files that have it; repeat adds nothing', () => {
+  const st = initialState()
+  const plain = st.files.filter((f) => !f.container).length
+  st.fileYears['A08'] = [...st.fileYears['A08']!, '2027-28']
+  const first = applyYearToAll(st, ' 2027-28 ')
+  assert.equal(first.year, '2027-28')
+  assert.equal(first.codes.length, plain - 1)
+  assert.equal(first.skipped, 1)
+  assert.ok(!first.codes.includes('A08') && !first.codes.includes('D13'))
+  assert.deepEqual([first.codes[0], first.codes.at(-1)], ['D01', 'P28'])
+  assert.equal(first.codes.indexOf('D33') + 1, first.codes.indexOf('A01'))
+  assert.equal(st.fileYears['D13'], undefined)
+  assert.ok(st.academicYears.includes('2027-28'))
+  for (const f of st.files) if (!f.container) assert.ok(st.fileYears[f.id]!.includes('2027-28'), f.code)
+  assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS, '2027-28'])
+  const again = applyYearToAll(st, '2027-28')
+  assert.deepEqual([again.codes.length, again.skipped], [0, plain])
+  const wrong = { message: 'Year must look like 2021-22, with the second part the year after.' }
+  for (const bad of ['2027-29', '27-28', '']) assert.throws(() => applyYearToAll(initialState(), bad), wrong, bad)
 })
 
 console.log('Faculty and criteria')

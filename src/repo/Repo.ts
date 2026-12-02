@@ -15,6 +15,12 @@ import type {
   User,
 } from '../types'
 
+/** What Add year (to every file) did: how many files gained the year, and how many already had it. */
+export interface YearToAllResult {
+  added: number
+  skipped: number
+}
+
 /** The activity log keeps at most this many entries, newest first. */
 export const ACTIVITY_LIMIT = 500
 
@@ -54,6 +60,11 @@ export interface Repo {
   deleteFile(fileId: string, actor: User): Promise<void>
   /** Adds a year to one file's list (and to the catalogue if it is new). */
   addFileYear(fileId: string, ay: string, actor: User): Promise<void>
+  /**
+   * Adds one year to every file that has years (all but containers), in one atomic step with one
+   * log entry. Files that already have it are skipped. Returns how many gained it and were skipped.
+   */
+  addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult>
   /** Removes a year from one file's list. Its statuses and remarks are kept but no longer count. */
   removeFileYear(fileId: string, ay: string, actor: User): Promise<void>
 

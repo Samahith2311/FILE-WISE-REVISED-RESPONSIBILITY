@@ -18,8 +18,8 @@ import type {
   User,
 } from '../types'
 import { initialState, migrate } from './initialState'
-import { ACTIVITY_LIMIT, PermissionError, type Repo } from './Repo'
-import { FIELD_LABELS, checkFileYear, facultyChangeText, itemChangeText, newFile } from './shared'
+import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
+import { FIELD_LABELS, applyYearToAll, checkFileYear, facultyChangeText, itemChangeText, newFile, yearToAllText } from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
 const CHANNEL_NAME = 'dept-files'
@@ -180,6 +180,17 @@ export class LocalRepo implements Repo {
       s.fileYears[fileId] = [...(s.fileYears[fileId] ?? []), year].sort()
       return { what: `Added year ${year} to ${file.code}`, fileId }
     })
+  }
+
+  async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {
+    let result: YearToAllResult = { added: 0, skipped: 0 }
+    await this.commit(actor, (s) => {
+      const { year, codes, skipped } = applyYearToAll(s, ay)
+      result = { added: codes.length, skipped }
+      // Nothing gained the year: save nothing and log nothing, as the database function does.
+      return codes.length ? { what: yearToAllText(year, codes.length, skipped), fileCodes: codes } : null
+    })
+    return result
   }
 
   async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {

@@ -120,6 +120,7 @@ await as(VIEWER, async () => {
   await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true)`, '42501')
   await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}')`, '42501')
   await rejects(`select public.add_academic_year('2027-28')`, '42501')
+  await rejects(`select public.add_year_to_all_files('2027-28')`, '42501')
   const del = await db.query(`delete from public.files returning id`)
   assert.equal(del.rows.length, 0)
   const prof = await db.query(`select * from public.profiles`)
@@ -302,6 +303,24 @@ await as(ADMIN, async () => {
     ['Added academic year 2028-29 (checklists kept, statuses reset)', 'Edited notes of A14'],
   )
 
+  // add a year to every file: containers skipped, files that have it skipped, one log row
+  await rejects(`select public.add_year_to_all_files('2026-28')`, '22023')
+  await rejects(`select public.add_year_to_all_files('26-27')`, '22023')
+  assert.deepEqual(
+    await logged(`select public.add_year_to_all_files(' 2026-27 ')`),
+    [entry('Added year 2026-27 to 3 files (1 already had it)', null, ['D03', 'D32', 'A14'])],
+  )
+  assert.equal((await one(`select count(*)::int c from public.file_years where ay = '2026-27'`)).c, 4)
+  assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'D13'`)).c, 0)
+  assert.deepEqual(await logged(`select public.add_year_to_all_files('2026-27')`), [])
+  assert.deepEqual((await one(`select public.add_year_to_all_files('2026-27') r`)).r, { added: 0, skipped: 4 })
+  assert.deepEqual((await one(`select public.add_year_to_all_files('2029-30') r`)).r, { added: 4, skipped: 0 })
+  assert.equal((await one(`select count(*)::int c from public.academic_years where ay = '2029-30'`)).c, 1)
+  assert.deepEqual(
+    (await logged(`begin; select public.add_year_to_all_files('2030-31'); update public.files set notes = 'after all files' where id = 'A14'; commit;`)).map((r) => r.what),
+    ['Added year 2030-31 to 4 files (0 already had it)', 'Edited notes of A14'],
+  )
+
   // cascade: deleting a file removes its items, statuses, remarks and years, and logs one row
   assert.deepEqual(await logged(`delete from public.files where id='A13'`), [entry('Deleted file A13 "Internal assessment records"')])
   assert.equal((await one(`select count(*)::int c from public.item_status`)).c, 0)
@@ -311,7 +330,7 @@ await as(ADMIN, async () => {
   const a13log = await one(`select count(*) filter (where file_id = 'A13')::int linked, count(*) filter (where what like '% in A13 as %')::int kept from public.activity_log`)
   assert.deepEqual(a13log, { linked: 0, kept: 2 })
 })
-ok('admin upsert, rename, reassign, bulk criteria (atomic), add year, cascades; one log row each')
+ok('admin upsert, rename, reassign, bulk criteria (atomic), add year, add year to all files, cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
 assert.equal(pub.rows.length, 9)

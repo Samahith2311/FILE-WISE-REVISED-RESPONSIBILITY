@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from './auth'
 import { currentPeriod, scoreCache, type Scores } from './lib/scoring'
-import { repo } from './repo'
+import { repo, type YearToAllResult } from './repo'
 import type {
   AppState,
   ChecklistItem,
@@ -36,6 +36,8 @@ export interface Actions {
   addFileYear(fileId: string, ay: string): Promise<boolean>
   /** Resolves true when removed. */
   removeFileYear(fileId: string, ay: string): Promise<boolean>
+  /** Adds the year to every file that has years; undefined if it failed (the error is shown). */
+  addYearToAllFiles(ay: string): Promise<YearToAllResult | undefined>
   addFaculty(name: string, designation: string): Promise<Faculty | undefined>
   updateFaculty(facultyId: string, patch: FacultyPatch): Promise<boolean>
   renameFaculty(facultyId: string, newName: string): Promise<boolean>
@@ -125,6 +127,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
       addFileYear: async (fileId, ay) => (await run((u) => repo.addFileYear(fileId, ay, u).then(() => true))) ?? false,
       removeFileYear: async (fileId, ay) => (await run((u) => repo.removeFileYear(fileId, ay, u).then(() => true))) ?? false,
+      addYearToAllFiles: (ay) => run((u) => repo.addYearToAllFiles(ay, u)),
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),
       updateFaculty: async (id, patch) => (await run((u) => repo.updateFaculty(id, patch, u).then(() => true))) ?? false,
       renameFaculty: async (id, name) => (await run((u) => repo.renameFaculty(id, name, u).then(() => true))) ?? false,

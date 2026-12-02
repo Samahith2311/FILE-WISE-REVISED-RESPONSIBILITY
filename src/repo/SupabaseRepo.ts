@@ -21,8 +21,8 @@ import type {
   User,
 } from '../types'
 import { STATE_VERSION } from './initialState'
-import { ACTIVITY_LIMIT, PermissionError, type Repo } from './Repo'
-import { checkFileYear, newFile } from './shared'
+import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
+import { checkFileYear, newFile, parseAcademicYear } from './shared'
 import {
   fileToRow,
   filePatchToRow,
@@ -224,6 +224,15 @@ export class SupabaseRepo implements Repo {
     await this.ensureYears([year])
     const row = await this.one<FileYearRow>(this.sb.from('file_years').insert({ file_id: fileId, ay: year }).select())
     this.apply('file_years', row)
+  }
+
+  async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {
+    this.guard(actor)
+    const year = parseAcademicYear(ay)
+    const { data, error } = await this.sb.rpc('add_year_to_all_files', { p_ay: year })
+    if (error) fail(error)
+    await this.reload()
+    return data as YearToAllResult
   }
 
   async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {

@@ -1,5 +1,5 @@
 /** Validation and activity-log wording shared by LocalRepo and SupabaseRepo. */
-import type { ChecklistItem, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
+import type { AppState, ChecklistItem, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
   title: 'title',
@@ -40,13 +40,46 @@ export function newFile(input: NewFileInput, existing: DeptFile[]): DeptFile {
   }
 }
 
-/** Trims and validates a year typed for a file, e.g. 2021-22. Returns the clean year. */
-export function checkFileYear(ay: string, existing: string[], code: string): string {
+/** Trims and validates a typed academic year, e.g. 2021-22. Returns the clean year. */
+export function parseAcademicYear(ay: string): string {
   const year = ay.trim()
   const m = /^(\d{4})-(\d{2})$/.exec(year)
   if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) throw new Error('Year must look like 2021-22, with the second part the year after.')
+  return year
+}
+
+/** Trims and validates a year typed for a file, e.g. 2021-22. Returns the clean year. */
+export function checkFileYear(ay: string, existing: string[], code: string): string {
+  const year = parseAcademicYear(ay)
   if (existing.includes(year)) throw new Error(`${code} already has ${year}.`)
   return year
+}
+
+const DOMAIN_ORDER = ['D', 'A', 'P']
+
+/**
+ * Adds one year to every file that has years (all but containers such as D13), skipping the
+ * files that already have it, and to the catalogue. Mutates `s`. Returns the year, the codes
+ * that gained it (D, A, P order, as the database function lists them) and how many were skipped.
+ */
+export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fileYears'>, ay: string) {
+  const year = parseAcademicYear(ay)
+  const files = s.files
+    .filter((f) => !f.container)
+    .sort((a, b) => DOMAIN_ORDER.indexOf(a.domain) - DOMAIN_ORDER.indexOf(b.domain) || a.order - b.order)
+  const codes: string[] = []
+  for (const f of files) {
+    const years = s.fileYears[f.id] ?? []
+    if (years.includes(year)) continue
+    s.fileYears[f.id] = [...years, year].sort()
+    codes.push(f.code)
+  }
+  if (!s.academicYears.includes(year)) s.academicYears = [...s.academicYears, year].sort()
+  return { year, codes, skipped: files.length - codes.length }
+}
+
+export function yearToAllText(year: string, added: number, skipped: number): string {
+  return `Added year ${year} to ${added} files (${skipped} already had it)`
 }
 
 export function itemChangeText(before: ChecklistItem, patch: ItemPatch, fileCode: string): string {
