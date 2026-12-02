@@ -86,6 +86,13 @@
     outline-offset: 2px;
   }
 }
+/* Drawn inside the element: for full-width rows in cards that clip overflow. */
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 3px solid var(--color-coral-ink);
+    outline-offset: -3px;
+  }
+}
 
 @layer base {
   html {
