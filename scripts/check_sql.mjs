@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { COLUMNS } from '../src/repo/supabaseMap.ts'
 import { SAR_COLUMNS } from '../src/repo/SupabaseSarRepo.ts'
+import { linkSql, matchAccounts, personKey } from './link_profiles_faculty.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dir = process.argv[2] ?? join(root, 'supabase/migrations')
@@ -591,4 +592,60 @@ await as(VIEWER, async () => {
 })
 await as(ADMIN, async () => assert.equal(await count(`delete from storage.objects returning name`), 2))
 ok('storage: private bucket, 25 MB, listed types only; anon and accounts without a profile cannot upload; rejected files are private; only pending or unsaved own objects can be deleted')
+// ---------------------------------------------------------------------------
+// Accounts and faculty links.
+const facultyId = async (name) => (await one(`select id from public.faculty where name = '${name}'`)).id
+await db.exec(`delete from public.faculty where name in ('Test Link', 'Other Link', 'Shalini M K');
+  insert into public.faculty (name) values ('Test Link'), ('Other Link')`)
+const linkA = await facultyId('Test Link')
+const linkB = await facultyId('Other Link')
+const profiles = async () => (await db.query(`select user_id, role, faculty_id from public.profiles order by user_id`)).rows
+const unchanged = await profiles()
+await as(VIEWER, async () => {
+  assert.equal(await count(`update public.profiles set faculty_id = '${linkA}' returning user_id`), 0)
+  assert.equal(await count(`update public.profiles set role = 'admin' returning user_id`), 0)
+  await rejects(`insert into public.profiles (user_id, display_name, role) values ('${NO_PROFILE}', 'x', 'admin')`, '42501')
+  assert.equal(await count(`delete from public.profiles returning user_id`), 0)
+  assert.equal(await count(`select * from public.profiles`), 1)
+  await rejects(`select public.set_profile_faculty('${VIEWER}', '${linkA}')`, '42501')
+  await rejects(`select * from public.list_accounts()`, '42501')
+})
+await db.exec(`set role anon;`)
+await rejects(`select public.set_profile_faculty('${VIEWER}', '${linkA}')`, '42501')
+await rejects(`select * from public.list_accounts()`, '42501')
+await db.exec(`reset role;`)
+assert.deepEqual(await profiles(), unchanged)
+const linkOf = async (user) => (await one(`select faculty_id from public.profiles where user_id = '${user}'`)).faculty_id
+await as(ADMIN, async () => {
+  assert.equal(await count(`update public.profiles set role = 'viewer' returning user_id`), 0)
+  assert.equal(await count(`select * from public.list_accounts()`), 4)
+  await db.exec(`select public.set_profile_faculty('${VIEWER}', '${linkA}')`)
+  await db.exec(`select public.set_profile_faculty('${TEACHER2}', '${linkA}')`) // moves the link
+  await rejects(`select public.set_profile_faculty('${NO_PROFILE}', '${linkB}')`, 'P0002')
+  await rejects(`select public.set_profile_faculty('${VIEWER}', '${NO_PROFILE}')`, '23503')
+})
+assert.deepEqual([await linkOf(VIEWER), await linkOf(TEACHER2)], [null, linkA])
+await as(ADMIN, async () => db.exec(`select public.set_profile_faculty('${TEACHER2}', null)`))
+await as(ADMIN, async () => db.exec(`select public.set_profile_faculty('${VIEWER}', '${linkB}')`))
+await db.exec(`delete from public.faculty where id = '${linkB}'`)
+assert.equal(await linkOf(VIEWER), null)
+ok('no client changes a role or faculty_id; set_profile_faculty and list_accounts are admin only; one account per faculty member')
+
+assert.equal(personKey('Dr.  R. C. (proposed)'), 'r c')
+assert.equal(personKey('Miss. Varshini M Acharya'), personKey('varshini m acharya'))
+const accountNames = ['Mrs. Test Link', 'Mr. Twin', 'Ms. Nobody Here', 'Mrs. Shalini MK', 'Dr. Same', 'Same']
+const facultyNames = ['Test Link', 'Twin', 'Mr. Twin', 'Shalini M K', 'Same']
+const matches = matchAccounts(accountNames, facultyNames)
+assert.deepEqual(matches.matched, [{ account: 'Mrs. Test Link', faculty: 'Test Link' }])
+assert.deepEqual(matches.unmatched, [{ account: 'Ms. Nobody Here', close: [] }, { account: 'Mrs. Shalini MK', close: ['Shalini M K'] }])
+assert.deepEqual(matches.ambiguous.map((a) => a.account), ['Mr. Twin', 'Dr. Same', 'Same'])
+const sql = linkSql(matches)
+assert.ok(sql.includes(`('test link')`))
+for (const name of ['twin', 'nobody', 'shalini', 'same']) assert.ok(!sql.toLowerCase().includes(`('${name}`) && !sql.includes(`${name} here`), name)
+await db.exec(`update public.profiles set display_name = 'Mrs.  Test. Link' where user_id = '${VIEWER}'`)
+await db.exec(sql)
+await db.exec(sql)
+assert.deepEqual([await linkOf(VIEWER), await linkOf(TEACHER2)], [linkA, null])
+await db.exec(readFileSync(join(root, 'supabase/link_profiles_faculty.sql'), 'utf8'))
+ok('the matching script reports unmatched and ambiguous names, writes no SQL for them, and its SQL links matched accounts and is re-runnable')
 console.log('All SQL checks passed.')
