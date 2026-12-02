@@ -122,7 +122,7 @@ export function PeriodPicker({
       </label>
       <select
         id={id}
-        className="rounded-md border border-stone-300 bg-white px-1.5 py-1 text-xs text-navy-deep focus:border-navy focus:outline-none focus:ring-2 focus:ring-orange/50"
+        className="rounded-lg border border-sand-strong bg-cream-light px-1.5 py-1 text-xs text-midnight focus-ring-light"
         value={value === 'all' ? 'all' : value.ay}
         onChange={(e) => {
           const ay = e.target.value
@@ -137,15 +137,15 @@ export function PeriodPicker({
         ))}
       </select>
       {value !== 'all' && (
-        <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="group" aria-label="Semester">
+        <div className="inline-flex rounded-full border border-sand-strong bg-cream-light p-0.5" role="group" aria-label="Semester">
           {SEMESTERS.map((sem) => (
             <button
               key={sem}
               type="button"
               aria-pressed={value.sem === sem}
               onClick={() => onChange({ ...value, sem })}
-              className={`rounded px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange ${
-                value.sem === sem ? 'bg-navy font-semibold text-white' : 'text-stone-700 hover:bg-surface hover:text-navy'
+              className={`rounded-full px-2.5 py-0.5 text-xs transition-colors focus-ring-light ${
+                value.sem === sem ? 'bg-midnight font-semibold text-cream' : 'text-midnight hover:bg-cream-deep/60'
               }`}
             >
               {sem}
@@ -158,7 +158,7 @@ export function PeriodPicker({
 }
 
 export const inputClass =
-  'w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-navy-deep placeholder:text-stone-500 focus:border-navy focus:outline-none focus:ring-2 focus:ring-orange/50'
+  'w-full rounded-lg border border-sand-strong bg-cream-light px-2.5 py-1.5 text-sm text-midnight placeholder:text-slate-ink focus-ring-light'
 
 export function Button({
   children,
