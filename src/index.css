@@ -84,11 +84,11 @@
     -webkit-font-smoothing: antialiased;
   }
   body {
-    @apply bg-surface font-sans text-navy-deep;
+    @apply bg-cream font-sans text-midnight;
   }
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--color-navy);
+    accent-color: var(--color-midnight);
   }
 }
 
