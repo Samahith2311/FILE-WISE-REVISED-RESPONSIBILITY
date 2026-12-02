@@ -27,7 +27,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
   }
 
   return (
-    <div className="bg-night-glow flex min-h-screen flex-col font-tight text-cream">
+    <div className="bg-night-glow flex min-h-screen flex-col text-cream">
       <main className="flex flex-1 items-center justify-center px-5 py-10">
         <div className="w-full max-w-[400px]">
           {onBack && (
@@ -48,7 +48,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
                 alt="Department Files: SAR and NBA file tracking, Department of CSE, MIT Mysore"
                 className="mx-auto size-24"
               />
-              <h1 className="mt-4 font-tight text-[28px] font-semibold leading-tight tracking-[-0.01em]">Department Files</h1>
+              <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.01em]">Department Files</h1>
               <p className="mt-1 text-sm text-slate-ink">QAR / NBA file tracking. Sign in to continue.</p>
             </div>
 

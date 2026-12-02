@@ -15,7 +15,7 @@ export function LandingPage({ onSignIn }: { onSignIn: () => void }) {
   return (
     <div
       id="top"
-      className="landing-page grid grid-cols-1 bg-cream font-tight text-midnight [&_:is(h1,h2,h3)]:font-tight"
+      className="landing-page grid grid-cols-1 bg-cream text-midnight"
     >
       <div aria-hidden="true" className="bg-night-glow col-start-1 row-span-2 row-start-1" />
       <LandingHeader onSignIn={onSignIn} className="col-start-1 row-start-1 text-cream" />

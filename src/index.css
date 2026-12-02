@@ -24,7 +24,6 @@
    * New brand (landing page and login). The dashboard keeps the tokens above until it is restyled.
    * Coral buttons carry midnight text, never white. Small coral text on cream uses coral-ink.
    */
-  --font-tight: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-midnight: #14213d;
   --color-cream: #f4ede0;
   --color-cream-light: #fbf7f0;
