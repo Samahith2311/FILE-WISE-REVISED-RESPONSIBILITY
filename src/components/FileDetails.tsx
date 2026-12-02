@@ -95,13 +95,13 @@ export function filePatchOf(initial: DeptFile, draft: Draft): FilePatch {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-stone-600">{label}</dt>
-      <dd className="mt-0.5 text-sm text-stone-800">{children}</dd>
+      <dt className="text-xs text-slate-ink">{label}</dt>
+      <dd className="mt-0.5 text-sm text-midnight">{children}</dd>
     </div>
   )
 }
 
-const empty = <span className="text-stone-600">Not set</span>
+const empty = <span className="text-slate-ink">Not set</span>
 
 /** The file's secondary fields. In edit mode they become inputs in place. */
 export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Draft | null; update: UpdateDraft }) {
@@ -129,7 +129,7 @@ export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Dr
         <Field label="Related criteria">
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             {CRITERIA.map((c) => (
-              <label key={c} className="flex items-center gap-1 text-sm text-stone-700">
+              <label key={c} className="flex items-center gap-1 text-sm text-midnight">
                 <input
                   type="checkbox"
                   checked={draft.relatedCriteria.includes(c)}
@@ -199,7 +199,7 @@ export function PresentedInInputs({ draft, update }: { draft: Draft; update: Upd
         value={draft.person}
         onChange={(e) => update({ person: e.target.value })}
       />
-      <label className="flex items-center gap-1.5 text-xs text-stone-700">
+      <label className="flex items-center gap-1.5 text-xs text-midnight">
         <input type="checkbox" checked={draft.proposed} onChange={(e) => update({ proposed: e.target.checked })} />
         Proposed
       </label>
