@@ -136,7 +136,7 @@ function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: 
                         value={item.label}
                         onChange={(e) => setItem(item.key, { label: e.target.value })}
                       />
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {item.id ? (
                           <StatusChips
                             value={getStatus(state, item.id, period)}
