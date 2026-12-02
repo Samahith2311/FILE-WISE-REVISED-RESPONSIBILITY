@@ -65,6 +65,14 @@
     var(--color-midnight);
 }
 
+/* The same glow, kept subtle, for the dashboard header bar. */
+@utility bg-night-glow-soft {
+  background:
+    radial-gradient(ellipse 40% 120% at 75% 50%, rgb(255 107 91 / 0.22), rgb(255 107 91 / 0) 70%),
+    radial-gradient(ellipse 50% 140% at 15% 30%, rgb(60 86 150 / 0.35), rgb(20 33 61 / 0) 70%),
+    var(--color-midnight);
+}
+
 /* Focus outlines: cream on midnight, coral-ink on cream (plain coral is under 3:1 on cream). */
 @utility focus-ring-dark {
   &:focus-visible {
