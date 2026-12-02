@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { parseAcademicYear } from '../repo/shared'
 import { useStore } from '../store'
 import type { DomainId } from '../types'
 import { StaffDatalist } from './FileDetails'
@@ -198,6 +199,124 @@ export function AddFileForm({ domain, onDone }: { domain: DomainId; onDone: () =
         </Button>
       </div>
     </form>
+  )
+}
+
+type YearStep = { kind: 'input' } | { kind: 'confirm'; year: string } | { kind: 'done'; year: string; added: number; skipped: number }
+
+/**
+ * Settings > Add year: adds one academic year to every file at once (containers such as D13
+ * have no years; their files are counted). Three steps in one modal dialog: type the year,
+ * confirm, see what changed. The native dialog traps focus, closes on Escape and hands focus
+ * back to the Settings button.
+ */
+export function AddYearDialog({ onDone }: { onDone: () => void }) {
+  const { state, actions, error } = useStore()
+  const ref = useRef<HTMLDialogElement>(null)
+  const [value, setValue] = useState('')
+  const [invalid, setInvalid] = useState('')
+  const [step, setStep] = useState<YearStep>({ kind: 'input' })
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const total = state?.files.filter((f) => !f.container).length ?? 0
+  const titleId = useId()
+
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+
+  function check(e: FormEvent) {
+    e.preventDefault()
+    try {
+      setStep({ kind: 'confirm', year: parseAcademicYear(value) })
+      setInvalid('')
+    } catch (err) {
+      setInvalid((err as Error).message)
+    }
+  }
+
+  async function add(year: string) {
+    setBusy(true)
+    setFailed(false)
+    const result = await actions.addYearToAllFiles(year)
+    setBusy(false)
+    if (result) setStep({ kind: 'done', year, ...result })
+    else setFailed(true)
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onDone}
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-sand-strong bg-white p-5 text-midnight shadow-lg backdrop:bg-midnight/40"
+    >
+      <h2 id={titleId} className="font-semibold">
+        Add year to all files
+      </h2>
+      {step.kind === 'input' && (
+        <form onSubmit={check} noValidate className="mt-3 space-y-3">
+          <label className="block text-sm">
+            Academic year
+            <input
+              autoFocus
+              className={`${inputClass} mt-1`}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="2027-28"
+              aria-invalid={invalid ? true : undefined}
+              aria-describedby={invalid ? `${titleId}-error` : undefined}
+            />
+          </label>
+          {invalid && (
+            <p id={`${titleId}-error`} className="text-sm text-band-red">
+              {invalid}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => ref.current?.close()}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Next
+            </Button>
+          </div>
+        </form>
+      )}
+      {step.kind === 'confirm' && (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm">
+            Add {step.year} to all {total} files?
+          </p>
+          <p className="text-xs text-slate-ink">Files that already have {step.year} are skipped. Every item starts as Not completed in {step.year}.</p>
+          {failed && error && (
+            <p role="alert" className="text-sm text-band-red">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setStep({ kind: 'input' })} disabled={busy}>
+              Back
+            </Button>
+            <Button autoFocus variant="primary" onClick={() => void add(step.year)} disabled={busy}>
+              {busy ? 'Adding' : `Add ${step.year}`}
+            </Button>
+          </div>
+        </div>
+      )}
+      {step.kind === 'done' && (
+        <div className="mt-3 space-y-3">
+          <p role="status" className="text-sm">
+            Added to {step.added} files, {step.skipped} already had it.
+          </p>
+          <div className="flex justify-end">
+            <Button autoFocus variant="primary" onClick={() => ref.current?.close()}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+    </dialog>
   )
 }
 

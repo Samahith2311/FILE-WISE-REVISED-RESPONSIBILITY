@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
-import { AddFileForm, SettingsMenu } from './AdminForms'
+import { AddFileForm, AddYearDialog, SettingsMenu } from './AdminForms'
 import { FileChipsPanel, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
@@ -17,6 +17,7 @@ export function DomainBoxes() {
   // Global Edit mode: open files become editable in place. Admin only; viewers never see Settings.
   const [editMode, setEditMode] = useState(false)
   const canEdit = isAdmin && editMode
+  const [addingYear, setAddingYear] = useState(false)
   // Keep the last domain rendered while the panel animates closed.
   const lastDomain = useRef<DomainId | null>(null)
   if (openDomain) lastDomain.current = openDomain
@@ -84,9 +85,11 @@ export function DomainBoxes() {
                     <SettingsMenu
                       items={[
                         { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
+                        { label: 'Add year', onSelect: () => setAddingYear(true) },
                         { label: 'Add file', onSelect: () => setAdding(true) },
                       ]}
                     />
+                    {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
                   </div>
                 )}
               </div>
