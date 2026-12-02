@@ -7,13 +7,14 @@ import { FileList, matchesQuery, type FileFocus } from './FileList'
 import { AddFileForm, AddYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
-export function DomainBoxes() {
+/** `initialFile` opens its domain and tile when the view is entered from a link elsewhere. */
+export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) {
   const { state, scoresFor, filesIn, isAdmin } = useStore()
   const scores = scoresFor('all')
   const [adding, setAdding] = useState(false)
-  const [openDomain, setOpenDomain] = useState<DomainId | null>(null)
+  const [openDomain, setOpenDomain] = useState<DomainId | null>(initialFile?.domain ?? null)
   const [query, setQuery] = useState('')
-  const [focus, setFocus] = useState<FileFocus | null>(null)
+  const [focus, setFocus] = useState<FileFocus | null>(initialFile ? { id: initialFile.id, n: 1 } : null)
   // Global Edit mode: open files become editable in place. Admin only; viewers never see Settings.
   const [editMode, setEditMode] = useState(false)
   const canEdit = isAdmin && editMode
