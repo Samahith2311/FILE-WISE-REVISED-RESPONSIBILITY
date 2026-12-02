@@ -69,9 +69,9 @@ export function Checklist({ items, period, edit }: { items: ChecklistItem[]; per
   if (edit) return <ChecklistEditor period={period} edit={edit} />
 
   return items.length === 0 ? (
-    <p className="text-sm text-stone-600">No checklist items yet.</p>
+    <p className="text-sm text-slate-ink">No checklist items yet.</p>
   ) : (
-    <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
+    <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
       {items.map((item) => {
         const status = getStatus(state, item.id, period)
         return (
@@ -105,9 +105,9 @@ function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: 
   return (
     <div className="space-y-2">
       {draft.items.length === 0 ? (
-        <p className="text-sm text-stone-600">No checklist items yet.</p>
+        <p className="text-sm text-slate-ink">No checklist items yet.</p>
       ) : (
-        <ul className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
+        <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
           {draft.items.map((item) => (
             <li key={item.key} className="space-y-2 px-3 py-2.5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -146,7 +146,7 @@ function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: 
                   value={item.note}
                   onChange={(e) => setItem(item.key, { note: e.target.value })}
                 />
-                <label className="flex shrink-0 items-center gap-1.5 text-xs text-stone-700">
+                <label className="flex shrink-0 items-center gap-1.5 text-xs text-midnight">
                   <input type="checkbox" checked={item.repeating} onChange={(e) => setItem(item.key, { repeating: e.target.checked })} />
                   Repeating (one row per batch)
                 </label>
@@ -207,8 +207,8 @@ export function RemarkBox({ fileId, period, remark, score }: { fileId: string; p
   }
 
   return (
-    <div className={`rounded-md border p-3 ${incomplete ? 'border-orange/60 border-l-4 border-l-orange bg-orange/5' : 'border-stone-200 bg-white'}`}>
-      <label htmlFor={id} className={`mb-1 block text-xs font-semibold ${incomplete ? 'text-navy-deep' : 'text-stone-600'}`}>
+    <div className={`rounded-xl border p-3 ${incomplete ? 'border-coral/60 border-l-4 border-l-coral bg-coral/5' : 'border-sand bg-white'}`}>
+      <label htmlFor={id} className={`mb-1 block text-xs font-semibold ${incomplete ? 'text-midnight' : 'text-slate-ink'}`}>
         {incomplete ? 'Remark: why is this file not complete?' : 'Remark'}
       </label>
       {isAdmin ? (
@@ -228,7 +228,7 @@ export function RemarkBox({ fileId, period, remark, score }: { fileId: string; p
           )}
         </>
       ) : (
-        <p id={id} className="whitespace-pre-wrap text-sm text-stone-800">
+        <p id={id} className="whitespace-pre-wrap text-sm text-midnight">
           {remark}
         </p>
       )}
@@ -239,10 +239,10 @@ export function RemarkBox({ fileId, period, remark, score }: { fileId: string; p
 function ItemText({ item }: { item: ChecklistItem }) {
   return (
     <div className="min-w-0">
-      <p className="text-sm text-stone-800">
+      <p className="text-sm text-midnight">
         {item.label} {item.repeating && <Badge tone="outline">Repeating</Badge>}
       </p>
-      {item.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-stone-600">{item.note}</p>}
+      {item.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-slate-ink">{item.note}</p>}
     </div>
   )
 }
