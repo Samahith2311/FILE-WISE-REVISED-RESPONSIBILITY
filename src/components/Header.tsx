@@ -33,23 +33,32 @@ function Brand() {
 }
 
 /** Unread count of the signed-in user's notifications; opens the Notifications tab. */
-function Bell({ onClick }: { onClick: () => void }) {
+function Bell({ onClick, onDark = false }: { onClick: () => void; onDark?: boolean }) {
   const { unread } = useSar()
   // Only the newest notifications are loaded, so a full count means "at least".
   const label = unread >= NOTIFICATION_LIMIT ? '99+' : String(unread)
+  // Rendered twice: beside the name from 640px up, and in the midnight bar on narrow screens,
+  // where the top row has no room to spare.
+  const look = onDark
+    ? 'grid border-cream/60 text-cream hover:bg-cream/10 focus-ring-dark sm:hidden'
+    : 'hidden border-sand-strong text-midnight hover:bg-cream-deep/60 focus-ring-light sm:grid'
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={`Notifications, ${unread} unread`}
-      className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full border border-sand-strong text-midnight hover:bg-cream-deep/60 focus-ring-light"
+      className={`relative h-10 w-10 shrink-0 place-items-center rounded-full border ${look}`}
     >
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M18 9a6 6 0 1 0-12 0c0 6-2 7.5-2 7.5h16S18 15 18 9Z" />
         <path d="M10 20a2.2 2.2 0 0 0 4 0" />
       </svg>
       {unread > 0 && (
-        <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-midnight px-1 text-[11px] font-semibold tabular-nums text-cream">
+        <span
+          className={`absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${
+            onDark ? 'bg-cream text-midnight' : 'bg-midnight text-cream'
+          }`}
+        >
           {label}
         </span>
       )}
@@ -99,6 +108,8 @@ export function Header({ children, onNotifications }: { children?: ReactNode; on
                 <p className="text-xs text-mist">QAR / NBA file tracking</p>
               </div>
             </div>
+
+            <Bell onClick={onNotifications} onDark />
 
             {/* Cream card, like the landing readiness card, so the band colours keep their contrast. */}
             <div className="w-48 rounded-xl bg-cream px-3 py-2 text-midnight">
