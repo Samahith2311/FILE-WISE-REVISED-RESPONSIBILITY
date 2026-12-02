@@ -24,10 +24,10 @@
   --color-surface: #f7f7f7;
 
   /* Score bands. Text variants are darker where the bar colour fails AA as text. */
-  --color-band-green: #059669;
+  --color-band-green: #1e6b45;
   --color-band-green-ink: #047857;
-  --color-band-amber-ink: #8f5500;
-  --color-band-red: #b91c1c;
+  --color-band-amber-ink: #855000;
+  --color-band-red: #a8173a;
 
   /*
    * New brand (landing page and login). The dashboard keeps the tokens above until it is restyled.

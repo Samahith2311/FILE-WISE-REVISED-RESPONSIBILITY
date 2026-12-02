@@ -3,22 +3,23 @@ import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { bandColor, bandFor, roundScore, type BandColor } from '../lib/scoring'
 import type { Period, Semester } from '../types'
 
-// Band colours: Excellence green, Compliant navy, Moderate gaps amber, Intensive intervention red, no data grey.
-// The red is deliberately not the brand orange, so it never reads as decoration.
+// Band colours: Excellence green, Compliant blue, Moderate gaps amber, Intensive intervention crimson, no data grey.
+// The crimson is deliberately not the brand coral, so it never reads as a button or decoration.
+// Every bar sits next to its % and band label, so colour is never the only signal.
 const BAR: Record<BandColor, string> = {
   green: 'bg-band-green',
-  blue: 'bg-navy',
-  amber: 'bg-amber',
+  blue: 'bg-band-blue',
+  amber: 'bg-band-amber',
   red: 'bg-band-red',
-  grey: 'bg-stone-300',
+  grey: 'bg-slate-ink/40',
 }
 
 const TEXT: Record<BandColor, string> = {
-  green: 'text-band-green-ink',
-  blue: 'text-navy',
+  green: 'text-band-green',
+  blue: 'text-band-blue',
   amber: 'text-band-amber-ink',
   red: 'text-band-red',
-  grey: 'text-stone-600',
+  grey: 'text-slate-ink',
 }
 
 /** Background class for a score's band, for dots and other small marks. */
@@ -35,7 +36,7 @@ export function ProgressBar({ score, className = '' }: { score: number | null; c
   const width = score === null ? 0 : Math.max(0, Math.min(100, score))
   return (
     <div
-      className={`h-1.5 w-full overflow-hidden rounded-full bg-stone-200 ${className}`}
+      className={`h-1.5 w-full overflow-hidden rounded-full bg-cream-deep ${className}`}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
