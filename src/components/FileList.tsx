@@ -250,7 +250,8 @@ function FileRow({
         <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:w-20 sm:flex-col">
           {editing ? (
             <>
-              <Button type="submit" form={formId} variant="primary" disabled={saving}>
+              {/* Keyed apart from Edit: if React reused Edit's node, the click that pressed Edit would submit this form. */}
+              <Button key="save" type="submit" form={formId} variant="primary" disabled={saving}>
                 {saving ? 'Saving' : 'Save'}
               </Button>
               <Button onClick={cancel} disabled={saving}>
@@ -273,7 +274,7 @@ function FileRow({
                 ))}
             </>
           ) : (
-            <Button onClick={startEdit} aria-label={`Edit ${file.code}`}>
+            <Button key="edit" onClick={startEdit} aria-label={`Edit ${file.code}`}>
               Edit
             </Button>
           )}
