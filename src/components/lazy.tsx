@@ -8,6 +8,7 @@ export const NeedsAttention = lazy(() => import('./Insights').then((m) => ({ def
 export const CriteriaView = lazy(() => import('./Insights').then((m) => ({ default: m.CriteriaView })))
 export const PeopleView = lazy(() => import('./Insights').then((m) => ({ default: m.PeopleView })))
 export const SarReport = lazy(() => import('./SarReport').then((m) => ({ default: m.SarReport })))
+export const Notifications = lazy(() => import('./Notifications').then((m) => ({ default: m.Notifications })))
 export const SettingsMenu = lazy(() => import('./AdminForms').then((m) => ({ default: m.SettingsMenu })))
 export const AddFileForm = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddFileForm })))
 export const AddYearDialog = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddYearDialog })))
