@@ -102,7 +102,10 @@ function FileRow({
   const [wide, setWide] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Brief highlight ring after a domain box chip brought this file into view.
+  const [flash, setFlash] = useState(false)
   const rowRef = useRef<HTMLLIElement>(null)
+  const tileRef = useRef<HTMLDivElement>(null)
   const items = useMemo(
     () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
     [state?.items, file.id],
@@ -117,10 +120,23 @@ function FileRow({
   useEffect(() => {
     if (!focus) return
     setOpen(true)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // Wait for the domain panel and this row to finish opening before scrolling.
-    const timer = setTimeout(() => rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)
+    // scroll-mt-20 on the row keeps it clear of the sticky view bar.
+    const timer = setTimeout(() => {
+      rowRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      const tile = tileRef.current
+      ;(tile?.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`) ?? tile)?.focus({ preventScroll: true })
+      if (!reduce) setFlash(true)
+    }, 350)
     return () => clearTimeout(timer)
   }, [focus])
+
+  useEffect(() => {
+    if (!flash) return
+    const timer = setTimeout(() => setFlash(false), 1500)
+    return () => clearTimeout(timer)
+  }, [flash])
 
   function startEdit() {
     setEditing({ initial: file, items, draft: draftOf(file, items) })
@@ -145,7 +161,13 @@ function FileRow({
   return (
     <li ref={rowRef} className={`flex scroll-mt-20 items-stretch ${full ? 'col-span-full flex-col gap-2 sm:flex-row' : ''}`}>
       <form id={formId} onSubmit={save} />
-      <div className={`min-w-0 flex-1 overflow-hidden rounded-2xl border border-l-[3px] border-sand bg-white transition-colors ${editing ? 'border-l-coral' : 'border-l-sand'}`}>
+      <div
+        ref={tileRef}
+        tabIndex={-1}
+        className={`min-w-0 flex-1 overflow-hidden rounded-2xl border border-l-[3px] border-sand bg-white outline-none transition-[color,background-color,border-color,box-shadow] duration-300 ${
+          editing ? 'border-l-coral' : 'border-l-sand'
+        } ${flash ? 'ring-2 ring-coral-ink ring-offset-2 ring-offset-cream-light' : ''}`}
+      >
         {editing ? (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 bg-coral/5 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_10rem]">
             <StaffDatalist />

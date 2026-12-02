@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm } from './AdminForms'
 import { FileChipsPanel, usePeek } from './DomainFilesPanel'
-import { FileList, type FileFocus } from './FileList'
+import { FileList, matchesQuery, type FileFocus } from './FileList'
 import { BandLabel, bandBg, Button, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
@@ -27,9 +27,20 @@ export function DomainBoxes() {
     setFocus(null)
   }
 
-  // A chip in a domain box's files panel: opens that domain (without closing it if it is open).
-  const openFromChip = (id: DomainId) => {
-    if (openDomain !== id) toggle(id)
+  /**
+   * A chip in a domain box's files panel: opens the domain (without closing it if it is open)
+   * and asks that file's tile to open, scroll into view and take focus. The search is cleared
+   * when it would hide the file.
+   */
+  const openFile = (domain: DomainId, file: DeptFile) => {
+    if (openDomain !== domain) {
+      setOpenDomain(domain)
+      setQuery('')
+      setAdding(false)
+    } else if (!matchesQuery(file, query)) {
+      setQuery('')
+    }
+    setFocus((f) => ({ id: file.id, n: (f?.n ?? 0) + 1 }))
   }
 
   return (
@@ -43,7 +54,7 @@ export function DomainBoxes() {
             scores={scores}
             active={openDomain === d.id}
             onToggle={() => toggle(d.id)}
-            onOpenFile={() => openFromChip(d.id)}
+            onOpenFile={(file) => openFile(d.id, file)}
           />
         ))}
       </div>
@@ -94,7 +105,7 @@ function DomainCard({
   scores: Scores
   active: boolean
   onToggle: () => void
-  onOpenFile: (fileId: string) => void
+  onOpenFile: (file: DeptFile) => void
 }) {
   const score = scores.domain[domain.id]
   const scoreOf = (f: DeptFile) => scores.file.get(f.id) ?? null
@@ -175,9 +186,9 @@ function DomainCard({
           files={files}
           scores={scores}
           active={active}
-          onPick={(fileId) => {
+          onPick={(file) => {
             peek.dismiss()
-            onOpenFile(fileId)
+            onOpenFile(file)
           }}
         />
       )}

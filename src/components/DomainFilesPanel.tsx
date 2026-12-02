@@ -126,7 +126,7 @@ export function FileChipsPanel({
   files: DeptFile[]
   scores: Scores
   active: boolean
-  onPick: (fileId: string) => void
+  onPick: (file: DeptFile) => void
 }) {
   const outer = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -165,7 +165,7 @@ export function FileChipsPanel({
             <li key={f.id}>
               <button
                 type="button"
-                onClick={() => onPick(f.id)}
+                onClick={() => onPick(f)}
                 onPointerEnter={(e) => show(f, e.currentTarget)}
                 onPointerLeave={hide}
                 onFocus={(e) => show(f, e.currentTarget)}
