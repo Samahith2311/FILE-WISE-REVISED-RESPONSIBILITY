@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react'
-import { getStatus, periodLabel, roundScore, STATUS_LABELS, STATUS_ORDER } from '../lib/scoring'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { getStatus, periodLabel, roundScore, STATUS_LABELS, STATUS_ORDER, statusKey } from '../lib/scoring'
+import { ITEM_REMARK_MAX } from '../repo/shared'
 import { useStore } from '../store'
 import type { ChecklistItem, ItemStatus, Period } from '../types'
 import type { Draft, DraftItem, UpdateDraft } from './FileDetails'
@@ -75,13 +76,22 @@ export function Checklist({ items, period, edit }: { items: ChecklistItem[]; per
       {items.map((item) => {
         const status = getStatus(state, item.id, period)
         return (
-          <li key={item.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
-            <ItemText item={item} />
-            {isAdmin ? (
-              <StatusChips value={status} label={item.label} onChange={(s) => void actions.setStatus(item.id, period, s)} />
-            ) : (
-              <StatusPill status={status} />
-            )}
+          <li key={item.id} className="px-3 py-2.5">
+            <ItemRemark itemId={item.id} label={item.label} period={period}>
+              {(remarkButton) => (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <ItemText item={item} />
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {isAdmin ? (
+                      <StatusChips value={status} label={item.label} onChange={(s) => void actions.setStatus(item.id, period, s)} />
+                    ) : (
+                      <StatusPill status={status} />
+                    )}
+                    {remarkButton}
+                  </div>
+                </div>
+              )}
+            </ItemRemark>
           </li>
         )
       })}
@@ -110,47 +120,54 @@ function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: 
         <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
           {draft.items.map((item) => (
             <li key={item.key} className="space-y-2 px-3 py-2.5">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  form={formId}
-                  required
-                  className={inputClass}
-                  aria-label="Checklist item"
-                  value={item.label}
-                  onChange={(e) => setItem(item.key, { label: e.target.value })}
-                />
-                <div className="flex shrink-0 items-center gap-2">
-                  {item.id ? (
-                    <StatusChips
-                      value={getStatus(state, item.id, period)}
-                      label={item.label}
-                      onChange={(s) => void actions.setStatus(item.id!, period, s)}
-                    />
-                  ) : (
-                    <Badge tone="outline">New, saved with Save</Badge>
-                  )}
-                  <Button
-                    variant="ghost"
-                    className="text-band-red!"
-                    onClick={() => update({ items: draft.items.filter((i) => i.key !== item.key) })}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  className={`${inputClass} text-xs`}
-                  aria-label={`Note on ${item.label}`}
-                  placeholder="Note (optional)"
-                  value={item.note}
-                  onChange={(e) => setItem(item.key, { note: e.target.value })}
-                />
-                <label className="flex shrink-0 items-center gap-1.5 text-xs text-midnight">
-                  <input type="checkbox" checked={item.repeating} onChange={(e) => setItem(item.key, { repeating: e.target.checked })} />
-                  Repeating (one row per batch)
-                </label>
-              </div>
+              <ItemRemark itemId={item.id} label={item.label} period={period}>
+                {(remarkButton) => (
+                  <>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        form={formId}
+                        required
+                        className={inputClass}
+                        aria-label="Checklist item"
+                        value={item.label}
+                        onChange={(e) => setItem(item.key, { label: e.target.value })}
+                      />
+                      <div className="flex shrink-0 items-center gap-2">
+                        {item.id ? (
+                          <StatusChips
+                            value={getStatus(state, item.id, period)}
+                            label={item.label}
+                            onChange={(s) => void actions.setStatus(item.id!, period, s)}
+                          />
+                        ) : (
+                          <Badge tone="outline">New, saved with Save</Badge>
+                        )}
+                        {remarkButton}
+                        <Button
+                          variant="ghost"
+                          className="text-band-red!"
+                          onClick={() => update({ items: draft.items.filter((i) => i.key !== item.key) })}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        className={`${inputClass} text-xs`}
+                        aria-label={`Note on ${item.label}`}
+                        placeholder="Note (optional)"
+                        value={item.note}
+                        onChange={(e) => setItem(item.key, { note: e.target.value })}
+                      />
+                      <label className="flex shrink-0 items-center gap-1.5 text-xs text-midnight">
+                        <input type="checkbox" checked={item.repeating} onChange={(e) => setItem(item.key, { repeating: e.target.checked })} />
+                        Repeating (one row per batch)
+                      </label>
+                    </div>
+                  </>
+                )}
+              </ItemRemark>
             </li>
           ))}
         </ul>
@@ -233,6 +250,115 @@ export function RemarkBox({ fileId, period, remark, score }: { fileId: string; p
         </p>
       )}
     </div>
+  )
+}
+
+function NoteIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M3 2.75h10v7.5L10.25 13H3zM5.5 6h5M5.5 8.5h3" />
+    </svg>
+  )
+}
+
+/**
+ * The remark on one checklist item for one period. `children` lays out the row and places the
+ * admin's Remark button (null for viewers and for items not saved yet). Under the row: the saved
+ * remark as quiet text for everyone, or, while the admin edits it, a text area with Save and Cancel.
+ */
+function ItemRemark({
+  itemId,
+  label,
+  period,
+  children,
+}: {
+  itemId: string | null
+  label: string
+  period: Period
+  children: (remarkButton: ReactNode) => ReactNode
+}) {
+  const { state, isAdmin, actions } = useStore()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  const remark = (itemId && state?.itemRemarks[statusKey(itemId, period)]) || ''
+  const open = draft !== null
+
+  function close() {
+    setDraft(null)
+    button.current?.focus()
+  }
+
+  async function save() {
+    if (!itemId || draft === null || saving) return
+    setSaving(true)
+    const saved = await actions.setItemRemark(itemId, period, draft)
+    setSaving(false)
+    if (saved) close()
+  }
+
+  const remarkButton =
+    isAdmin && itemId ? (
+      <button
+        ref={button}
+        type="button"
+        onClick={() => (open ? close() : setDraft(remark))}
+        aria-expanded={open}
+        aria-controls={open ? `${id}-editor` : undefined}
+        aria-label={`${remark ? 'Edit remark' : 'Remark'} on ${label}`}
+        className="inline-flex items-center gap-1 rounded-md border border-dashed border-sand-strong bg-white px-2 py-0.5 text-xs font-medium text-midnight transition-colors hover:border-midnight hover:bg-cream focus-ring-light"
+      >
+        <NoteIcon />
+        {remark ? 'Edit remark' : 'Remark'}
+        {remark && <span className="h-1.5 w-1.5 rounded-full bg-coral-ink" aria-hidden="true" />}
+      </button>
+    ) : null
+
+  return (
+    <>
+      {children(remarkButton)}
+      {open ? (
+        <div id={`${id}-editor`} className="mt-2 space-y-1.5">
+          <textarea
+            autoFocus
+            className={`${inputClass} min-h-16 text-sm`}
+            aria-label={`Remark on ${label}`}
+            aria-describedby={`${id}-count`}
+            maxLength={ITEM_REMARK_MAX}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                close()
+              }
+            }}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span id={`${id}-count`} className="text-xs tabular-nums text-slate-ink">
+              {draft.length}/{ITEM_REMARK_MAX}
+            </span>
+            <span className="flex gap-2">
+              <Button variant="ghost" onClick={close} disabled={saving}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => void save()} disabled={saving || draft.trim() === remark}>
+                {saving ? 'Saving' : 'Save'}
+              </Button>
+            </span>
+          </div>
+        </div>
+      ) : (
+        remark && (
+          <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-ink">
+            <NoteIcon />
+            <span className="sr-only">Remark: </span>
+            <span className="min-w-0 whitespace-pre-wrap break-words">{remark}</span>
+          </p>
+        )
+      )}
+    </>
   )
 }
 
