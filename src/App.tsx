@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityLog } from './components/ActivityLog'
 import { DomainBoxes } from './components/DomainBoxes'
 import { FacultyView } from './components/FacultyView'
@@ -27,6 +27,11 @@ export default function App() {
   const [view, setView] = useState<View>('files')
   // Signed-out visitors see the landing page; any "Sign in" there opens the login screen.
   const [showLogin, setShowLogin] = useState(false)
+
+  // Reset after sign-in so signing out returns to the landing page instead of LoginScreen.
+  useEffect(() => {
+    if (user) setShowLogin(false)
+  }, [user])
 
   if (!user) {
     const go = (login: boolean) => {
