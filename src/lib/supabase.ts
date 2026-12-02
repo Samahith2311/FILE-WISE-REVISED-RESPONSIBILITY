@@ -23,3 +23,21 @@ export function getSupabase(): SupabaseClient {
   })
   return client
 }
+
+/**
+ * Remove old Supabase sessions stored in localStorage before the switch to
+ * sessionStorage-only auth so returning visitors must sign in explicitly.
+ */
+export function clearLegacySupabaseSessions(): void {
+  if (typeof window === 'undefined') return
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith('sb-') && key.endsWith('-auth-token')) keys.push(key)
+    }
+    for (const key of keys) window.localStorage.removeItem(key)
+  } catch {
+    // Ignore storage access errors in restricted environments.
+  }
+}
