@@ -13,6 +13,13 @@ export function getSupabase(): SupabaseClient {
   if (!url || !key) {
     throw new Error('VITE_DATA_BACKEND=supabase needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.')
   }
-  client = createClient(url, key)
+  client = createClient(url, key, {
+    auth: {
+      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+  })
   return client
 }
