@@ -94,12 +94,12 @@ export function BulkCriteriaEditor() {
           <Button variant="ghost" onClick={() => setTicked(new Set())} disabled={ticked.size === 0}>
             Clear ticks
           </Button>
-          <span className="text-sm text-stone-600">{ticked.size} ticked</span>
+          <span className="text-sm text-slate-ink">{ticked.size} ticked</span>
         </div>
-        <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200">
+        <ul className="max-h-64 divide-y divide-sand overflow-y-auto rounded-xl border border-sand">
           {files.map((f) => (
             <li key={f.id}>
-              <label className="flex items-center gap-3 px-3 py-1.5 text-sm hover:bg-surface">
+              <label className="flex items-center gap-3 px-3 py-1.5 text-sm hover:bg-cream">
                 <input
                   type="checkbox"
                   checked={ticked.has(f.id)}
@@ -110,9 +110,9 @@ export function BulkCriteriaEditor() {
                     setTicked(next)
                   }}
                 />
-                <span className="w-14 font-bold text-navy-deep">{f.code}</span>
-                <span className="min-w-0 flex-1 truncate text-stone-600">{f.title}</span>
-                <span className="hidden text-xs text-stone-600 sm:inline">
+                <span className="w-14 font-semibold text-midnight">{f.code}</span>
+                <span className="min-w-0 flex-1 truncate text-slate-ink">{f.title}</span>
+                <span className="hidden text-xs text-slate-ink sm:inline">
                   {f.presentedIn.criteria || 'No criterion'}
                   {f.relatedCriteria.length ? ` · related ${f.relatedCriteria.join(', ')}` : ''}
                 </span>
@@ -123,7 +123,7 @@ export function BulkCriteriaEditor() {
 
         <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-stone-600">Presented in</span>
+            <span className="mb-1 block text-xs font-medium text-slate-ink">Presented in</span>
             <select className={inputClass} value={criteria} onChange={(e) => setCriteria(e.target.value)}>
               <option value={NO_CHANGE}>No change</option>
               <option value={CLEAR}>None</option>
@@ -135,16 +135,16 @@ export function BulkCriteriaEditor() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-stone-600">Presenter (leave empty for no change)</span>
+            <span className="mb-1 block text-xs font-medium text-slate-ink">Presenter (leave empty for no change)</span>
             <input className={inputClass} list="staff-suggestions" value={person} onChange={(e) => setPerson(e.target.value)} />
           </label>
         </div>
         {(['add', 'remove'] as const).map((kind) => (
           <fieldset key={kind}>
-            <legend className="mb-1 text-xs font-medium text-stone-600">{kind === 'add' ? 'Add related criteria' : 'Remove related criteria'}</legend>
+            <legend className="mb-1 text-xs font-medium text-slate-ink">{kind === 'add' ? 'Add related criteria' : 'Remove related criteria'}</legend>
             <div className="flex flex-wrap gap-3">
               {CRITERIA.map((c) => (
-                <label key={c} className="flex items-center gap-1.5 text-sm text-stone-700">
+                <label key={c} className="flex items-center gap-1.5 text-sm text-midnight">
                   <input
                     type="checkbox"
                     checked={(kind === 'add' ? add : remove).includes(c)}
