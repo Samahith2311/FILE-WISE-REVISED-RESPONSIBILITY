@@ -34,8 +34,8 @@ export default defineConfig(({ command, mode }) => {
   if (command === 'build') checkVercelEnv(mode)
   return {
     plugins: [react(), tailwindcss()],
-    // createClient imports Storage and Functions, which the app never calls: leave them out.
-    resolve: { alias: Object.fromEntries(['storage-js', 'functions-js'].map((m) => [`@supabase/${m}`, unused])) },
+    // createClient imports Functions, which the app never calls: leave it out.
+    resolve: { alias: { '@supabase/functions-js': unused } },
     // Local mode bundles seed.json (about 200 kB).
     build: { chunkSizeWarningLimit: 800 },
     // npm run preview sends the same security headers (CSP included) as Vercel.
