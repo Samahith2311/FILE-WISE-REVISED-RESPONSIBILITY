@@ -79,12 +79,14 @@ export const DEFAULT_STATUS: ItemStatus = 'not_completed'
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
   completed: 'Completed',
-  partial: 'Partial',
+  // No longer offered; older data may still hold it, and it is shown read-only.
+  partial: 'Partial (legacy)',
   not_completed: 'Not completed',
   na: 'N/A',
 }
 
-export const STATUS_ORDER: ItemStatus[] = ['completed', 'partial', 'not_completed', 'na']
+/** The statuses the admin can choose. Partial is not offered any more (see STATUS_LABELS). */
+export const STATUS_ORDER: ItemStatus[] = ['completed', 'not_completed', 'na']
 
 /** Points for one item. N/A returns null, which drops the item from the average. */
 export function itemPoints(status: ItemStatus): number | null {
@@ -190,7 +192,7 @@ function rollUp(state: Pick<AppState, 'files'>, file: Map<string, number | null>
  * Computes every file, domain and overall score for one period.
  *
  * Rules:
- * - completed = 1, partial = 0.5, not completed = 0, N/A is excluded.
+ * - completed = 1, not completed = 0, N/A is excluded; a legacy partial still counts 0.5.
  * - File % = average of its scorable items (null if none).
  * - A file that does not have the period's year in its own list has no score (null).
  * - Container, domain and overall scores follow from the files (see rollUp).

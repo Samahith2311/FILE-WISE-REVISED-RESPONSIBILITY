@@ -29,27 +29,31 @@ export function StatusPill({ status }: { status: ItemStatus }) {
   )
 }
 
+/** The admin's status choice. A legacy Partial shows read-only before the chips; picking a chip replaces it. */
 export function StatusChips({ value, onChange, label }: { value: ItemStatus; onChange: (s: ItemStatus) => void; label: string }) {
   return (
-    <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={`Status of ${label}`}>
-      {STATUS_ORDER.map((s) => {
-        const on = value === s
-        return (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => !on && onChange(s)}
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-ring-light ${
-              on ? SELECTED[s] : 'border-sand-strong bg-white text-slate-ink hover:border-midnight hover:text-midnight'
-            }`}
-          >
-            {STATUS_LABELS[s]}
-          </button>
-        )
-      })}
-    </div>
+    <>
+      {!STATUS_ORDER.includes(value) && <StatusPill status={value} />}
+      <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={`Status of ${label}`}>
+        {STATUS_ORDER.map((s) => {
+          const on = value === s
+          return (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => !on && onChange(s)}
+              className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-ring-light ${
+                on ? SELECTED[s] : 'border-sand-strong bg-white text-slate-ink hover:border-midnight hover:text-midnight'
+              }`}
+            >
+              {STATUS_LABELS[s]}
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

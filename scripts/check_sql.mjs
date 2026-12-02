@@ -258,6 +258,7 @@ await as(ADMIN, async () => {
   const upsert = (status) => `insert into public.item_status (item_id, ay, sem, status) values ('A13-i1','2026-27','Odd','${status}')
     on conflict (item_id, ay, sem) do update set status = excluded.status`
   assert.deepEqual(await logged(upsert('completed')), [entry('Marked "Data collected" in A13 as Completed (2026-27 Odd)', 'A13')])
+  // Partial is no longer offered by the app, but older rows hold it and it stays valid (legacy partial).
   assert.deepEqual(await logged(upsert('partial')), [entry('Marked "Data collected" in A13 as Partial (2026-27 Odd)', 'A13')])
   assert.deepEqual(await logged(upsert('partial')), [])
   assert.equal((await one(`select status from public.item_status`)).status, 'partial')

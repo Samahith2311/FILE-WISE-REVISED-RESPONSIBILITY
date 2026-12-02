@@ -4,7 +4,20 @@
  */
 import assert from 'node:assert/strict'
 import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '../src/lib/faculty'
-import { bandColor, bandFor, computeScores, computeTotals, currentPeriod, defaultFileYears, periodLabel, periodsUpTo, scoreCache, statusKey } from '../src/lib/scoring'
+import {
+  bandColor,
+  bandFor,
+  computeScores,
+  computeTotals,
+  currentPeriod,
+  defaultFileYears,
+  periodLabel,
+  periodsUpTo,
+  scoreCache,
+  STATUS_LABELS,
+  STATUS_ORDER,
+  statusKey,
+} from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
 import { applyYearToAll, checkItemRemark, parseAcademicYear } from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
@@ -73,6 +86,7 @@ const close = (a: number | null | undefined, b: number) =>
 
 console.log('Scoring rules')
 
+// Partial is no longer offered, but older data may still hold it ("legacy partial"): it keeps 0.5.
 const state = sample([
   [file('D01', 'D'), ['completed', 'partial', 'not_completed', 'na']], // (1 + 0.5 + 0) / 3 = 50
   [file('D02', 'D'), ['na', 'na', 'na']], // all N/A -> null
@@ -84,7 +98,11 @@ const state = sample([
 ])
 const s = computeScores(state, ODD)
 
-check('mixed file: completed 1, partial 0.5, not completed 0, N/A excluded', () => close(s.file.get('D01'), 50))
+check('mixed file: completed 1, legacy partial 0.5, not completed 0, N/A excluded', () => close(s.file.get('D01'), 50))
+check('statuses offered: Completed, Not completed, N/A; legacy partial is labelled as such', () => {
+  assert.deepEqual(STATUS_ORDER, ['completed', 'not_completed', 'na'])
+  assert.equal(STATUS_LABELS.partial, 'Partial (legacy)')
+})
 check('all-N/A file scores null', () => assert.equal(s.file.get('D02'), null))
 check('file with no items scores null', () => assert.equal(s.file.get('A03'), null))
 check('D13 = average of the A files (nulls skipped)', () => close(s.file.get('D13'), (100 + 25) / 2))
