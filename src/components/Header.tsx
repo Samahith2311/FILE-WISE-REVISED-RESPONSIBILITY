@@ -4,13 +4,13 @@ import { BACKEND } from '../lib/supabase'
 import { ExportButton } from './AdminForms'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
 
-/** Thin navy strip above everything, as on mitmysore.in. */
+/** Thin midnight strip above everything. */
 export function TopStrip() {
   return (
-    <div className="bg-navy text-white print:hidden">
+    <div className="bg-midnight text-mist-light print:hidden">
       <p className="mx-auto max-w-6xl px-4 py-1.5 text-[11px] leading-snug sm:text-xs">
         Maharaja Institute of Technology Mysore
-        <span className="px-1.5 text-white/60" aria-hidden="true">
+        <span className="px-1.5 text-mist" aria-hidden="true">
           |
         </span>
         Department of Computer Science &amp; Engineering
@@ -32,7 +32,7 @@ function Brand() {
       />
       <span className="flex items-center gap-2 md:hidden">
         <img src="/brand/mit-logo.jpg" width={331} height={331} alt="" className="h-10 w-10" />
-        <span className="text-base font-bold leading-tight text-navy">MIT Mysore</span>
+        <span className="text-base font-semibold leading-tight text-midnight">MIT Mysore</span>
       </span>
     </div>
   )
@@ -46,7 +46,7 @@ export function Header({ children }: { children?: ReactNode }) {
   return (
     <>
       <TopStrip />
-      <header className="bg-white print:hidden">
+      <header className="bg-cream print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Brand />
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -62,8 +62,8 @@ export function Header({ children }: { children?: ReactNode }) {
           </div>
         </div>
 
-        <div className="border-t border-stone-200">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+        <div className="bg-night-glow-soft text-cream">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4">
             <div className="mr-auto flex items-center gap-3">
               <img
                 src="/brand/dept-files-logo-512.png"
@@ -74,8 +74,8 @@ export function Header({ children }: { children?: ReactNode }) {
                 className="h-12 w-12 shrink-0 md:h-14 md:w-14"
               />
               <div>
-                <h1 className="text-lg font-bold leading-tight text-navy">Department Files</h1>
-                <p className="text-xs text-stone-600">QAR / NBA file tracking</p>
+                <h1 className="text-lg font-semibold leading-tight text-cream">Department Files</h1>
+                <p className="text-xs text-mist">QAR / NBA file tracking</p>
               </div>
             </div>
 
@@ -85,9 +85,10 @@ export function Header({ children }: { children?: ReactNode }) {
               </div>
             )}
 
-            <div className="w-44">
+            {/* Cream card, like the landing readiness card, so the band colours keep their contrast. */}
+            <div className="w-48 rounded-xl bg-cream px-3 py-2 text-midnight">
               <div className="flex items-baseline justify-between">
-                <span className="text-xs text-stone-600">
+                <span className="text-xs text-slate-ink">
                   Overall<span className="ml-1 text-[11px]">All years</span>
                 </span>
                 <Pct score={overall} className="text-lg" />
@@ -109,10 +110,10 @@ export function Header({ children }: { children?: ReactNode }) {
 
 export function Footer() {
   return (
-    <footer className="bg-navy-deep text-white print:hidden">
+    <footer className="bg-midnight text-cream print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-xs sm:flex-row sm:items-center sm:justify-between">
         <p className="font-semibold">Maharaja Institute of Technology Mysore, Department of CSE</p>
-        <p className="text-slate-300">
+        <p className="text-mist">
           Accreditation file tracking <span aria-hidden="true">&middot;</span> {new Date().getFullYear()}
         </p>
       </div>
