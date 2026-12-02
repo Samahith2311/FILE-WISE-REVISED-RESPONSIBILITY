@@ -43,6 +43,11 @@ export function usePeek() {
     onPointerLeave(e: PointerEvent<HTMLDivElement>) {
       if (e.pointerType === 'touch') return
       dismissed.current = false
+      // Keyboard focus inside keeps it open (focus-within); blur closes it then.
+      if (ref.current?.querySelector(':focus-visible')) {
+        clearTimeout(timer.current)
+        return
+      }
       shut()
     },
     // Keyboard focus only: a mouse click on the box must not pin the panel open.
