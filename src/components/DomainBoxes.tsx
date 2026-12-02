@@ -51,9 +51,9 @@ export function DomainBoxes() {
 
       <Collapse open={openDomain !== null}>
         {shown && (
-          <section id="domain-panel" className="overflow-hidden rounded-lg border border-t-4 border-stone-200 border-t-navy bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-4 py-3">
-              <h2 className="font-bold text-navy">
+          <section id="domain-panel" className="overflow-hidden rounded-2xl border border-sand bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand px-4 py-3">
+              <h2 className="font-semibold text-midnight">
                 {state.domains.find((d) => d.id === shown)?.name} files
               </h2>
               <div className="flex w-full gap-2 sm:w-auto">
@@ -112,24 +112,24 @@ function DomainCard({
   return (
     <div
       onClick={onToggle}
-      className={`cursor-pointer rounded-lg border border-l-4 bg-white p-4 shadow-sm transition ${
-        active ? 'border-orange shadow-md' : 'border-stone-200 border-l-navy hover:border-orange/60 hover:border-l-orange hover:shadow-md'
+      className={`cursor-pointer rounded-2xl border bg-white p-4 transition ${
+        active ? 'border-coral-ink ring-1 ring-coral-ink' : 'border-sand hover:border-sand-strong'
       }`}
     >
       <button
         type="button"
         aria-expanded={active}
         aria-controls="domain-panel"
-        className="block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-4"
+        className="block w-full rounded-md text-left focus-ring-light"
       >
         <span className="flex items-start justify-between gap-3">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="text-4xl font-bold leading-none text-navy">{domain.id}</span>
+            <span className="text-4xl font-semibold leading-none text-coral-ink">{domain.id}</span>
             <span className="min-w-0">
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-bold leading-tight text-navy-deep" title={`${domain.name} files`}>
+              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold leading-tight text-midnight" title={`${domain.name} files`}>
                 {domain.name} files
               </span>
-              <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-stone-600">
+              <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-ink">
                 {domain.range} &middot; {files.length} files
               </span>
             </span>
@@ -139,7 +139,7 @@ function DomainCard({
         <ProgressBar score={score} className="mt-3" />
         <span className="mt-1 flex items-baseline justify-between gap-2">
           <BandLabel score={score} className="whitespace-nowrap" />
-          <span className="whitespace-nowrap text-xs text-stone-600">All years</span>
+          <span className="whitespace-nowrap text-xs text-slate-ink">All years</span>
         </span>
       </button>
 
@@ -150,14 +150,14 @@ function DomainCard({
         })}
       </div>
 
-      <p className="mt-2 text-xs text-stone-600">
+      <p className="mt-2 text-xs text-slate-ink">
         {complete} complete &middot; {inProgress} in progress &middot; {notStarted} not started
-        {attention > 0 && <span className="font-semibold text-orange-ink"> &middot; {attention} need attention</span>}
+        {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
       </p>
 
       {lowest.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-stone-600">Lowest:</span>
+          <span className="text-xs text-slate-ink">Lowest:</span>
           {lowest.map((f) => (
             <button
               key={f.id}
@@ -167,9 +167,9 @@ function DomainCard({
                 onOpenFile(f.id)
               }}
               aria-label={`Open ${f.code}, ${pctText(scoreOf(f))}`}
-              className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-2 py-0.5 text-xs transition hover:border-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange"
+              className="inline-flex items-center gap-1 rounded-full border border-sand bg-white px-2 py-0.5 text-xs transition hover:border-midnight focus-ring-light"
             >
-              <span className="font-semibold text-navy-deep">{f.code}</span>
+              <span className="font-semibold text-midnight">{f.code}</span>
               <Pct score={scoreOf(f)} />
             </button>
           ))}
