@@ -59,6 +59,17 @@ function fail(error: DbError): never {
 }
 
 /**
+ * Records one request as a performance measure `sb:<table>` with its row count, for the
+ * DevTools Performance panel or performance.getEntriesByType('measure'). Nothing is logged.
+ */
+async function timed<R extends { data: unknown }>(table: Table, query: PromiseLike<R>): Promise<R> {
+  const start = performance.now()
+  const result = await query
+  performance.measure(`sb:${table}`, { start, detail: { rows: Array.isArray(result.data) ? result.data.length : 0 } })
+  return result
+}
+
+/**
  * Repo backed by Supabase. Row-level security in supabase/migrations enforces
  * "read: signed-in users, write: admin only"; the role check here only gives a
  * clearer message.
@@ -105,7 +116,9 @@ export class SupabaseRepo implements Repo {
         if (!this.state) throw new Error('Signed out.')
         return this.state
       }
+      const start = performance.now()
       const loading: Promise<AppState> = run().finally(() => {
+        performance.measure('sb:load', { start })
         if (this.loading === loading) this.loading = null
       })
       this.loading = loading
@@ -353,7 +366,7 @@ export class SupabaseRepo implements Repo {
       this.all<StatusRow>('item_status', ['item_id', 'ay', 'sem'], 'item_id, ay, sem, status, remark'),
       this.all<RemarkRow>('file_remarks', ['file_id', 'ay', 'sem'], 'file_id, ay, sem, remark'),
       this.all<FileYearRow>('file_years', ['file_id', 'ay'], 'file_id, ay'),
-      this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT),
+      timed('activity_log', this.sb.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(ACTIVITY_LIMIT)),
     ])
     if (activity.error) fail(activity.error)
     const statusMap: Record<string, ItemStatus> = {}
@@ -389,7 +402,7 @@ export class SupabaseRepo implements Repo {
     for (;;) {
       let query = this.sb.from(table).select(columns)
       for (const column of order) query = query.order(column)
-      const { data, error } = await query.range(rows.length, rows.length + PAGE - 1)
+      const { data, error } = await timed(table, query.range(rows.length, rows.length + PAGE - 1))
       if (error) fail(error)
       if (data.length === 0) return rows
       rows.push(...(data as T[]))
