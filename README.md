@@ -99,7 +99,43 @@ To run against Supabase and deploy, follow the [setup and operations guide](docs
 npm run build          # strict type check and production build
 npm run check:scoring  # scoring rules, period totals, D13 container, seed counts
 npm run check:sql      # every migration, row-level security, triggers and seed on an in-memory PostgreSQL
+npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
+npm run perf:scoring   # time spent computing scores on the full data set
 ```
+
+## Performance
+
+Measured on 2 December 2026, before and after the loading work.
+
+| Measure | Before | After |
+|---------|--------|-------|
+| Requests before the first screen of data | 48 (three full loads) | 9 (one per table) |
+| Round trips until data shows (fake client, 200 ms each) | 4.2 (835 ms) | 1.1 (216 ms) |
+| JavaScript for the first load, Supabase build (raw / gzip) | 790 / 213 kB | 581 / 174 kB |
+| Lighthouse mobile, login page: score, LCP, blocking time | 69, 3334 ms, 1145 ms | 73, 3200 ms, 859 ms |
+| Lighthouse desktop, login page: score, LCP | 99, 694 ms | 99, 681 ms |
+| Header seal image (1x / 2x screens) | 183 / 217 kB | 23 / 63 kB |
+| Font files in the build | 8 (woff2 and woff) | 4 (woff2) |
+| Rescoring after one status change | 5.7 ms | 2.4 ms |
+| One status change on screen, median of 30, 4x slower CPU | 104 ms | 80 ms |
+
+The Lighthouse rows compare the old and new Supabase builds served by `npm run preview` on the same computer. Request and round-trip figures come from `npm run check:load`, not from the live database.
+
+What changed:
+
+- The first load is shown as soon as it arrives. The reload that follows the realtime subscription runs after it instead of discarding it.
+- Each table takes one request (paged in steps of 1000 only when it holds more) and reads only the columns the app uses.
+- The header and a placeholder appear as soon as someone is signed in.
+- Reports and admin forms download when first opened. The seed data and the Supabase Storage and Functions clients are left out of the Supabase build.
+- Scores are recomputed only for files that changed.
+- Files under `/assets` are cached for a year (their names change with their content), brand images for a day.
+
+Each request is recorded as a `performance` measure (`sb:load` and `sb:<table>`, with the row count). Read them in the browser console with `performance.getEntriesByType('measure')`.
+
+### Hosting notes
+
+- **Region.** For users in India the Supabase project should be in Mumbai (`ap-south-1`). A project cannot be moved: create a new project there, run the migrations and the seed, and re-create the accounts. Data entered since the seed has to be copied across separately.
+- **No keep-alive job.** A free-plan project that is idle can be paused or slow on its first request. A daily keep-alive was considered and left out: it would have to read without signing in, and no table allows that. Opening one up, or putting a stronger key on the server, would weaken the access rules. The trade-off is that the first visit after a long quiet spell can be slow, and a paused project has to be restored from the Supabase dashboard.
 
 ## Future scope
 
