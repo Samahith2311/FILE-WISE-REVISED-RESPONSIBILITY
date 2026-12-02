@@ -19,21 +19,14 @@ export function TopStrip() {
   )
 }
 
-/** College emblem and name. The name banner already carries the emblem, so small screens show the emblem alone. */
+/** Round college emblem with the app name. The strip above already names the college and department. */
 function Brand() {
   return (
-    <div className="flex shrink-0 items-center">
-      <img
-        src="/brand/mit-name.webp"
-        width={1600}
-        height={207}
-        fetchPriority="high"
-        alt="Maharaja Institute of Technology Mysore"
-        className="hidden h-12 w-auto md:block lg:h-14"
-      />
-      <span className="flex items-center gap-2 md:hidden">
-        <img src="/brand/mit-logo.jpg" width={331} height={331} alt="" className="h-10 w-10" />
-        <span className="text-base font-semibold leading-tight text-midnight">MIT Mysore</span>
+    <div className="flex shrink-0 items-center gap-2 md:gap-3">
+      <img src="/brand/mit-logo.jpg" width={331} height={331} alt="" className="h-10 w-10 rounded-full md:h-12 md:w-12" />
+      <span>
+        <span className="block text-base font-semibold leading-tight text-midnight md:text-lg">Department Files</span>
+        <span className="block text-xs leading-tight text-slate-ink">MIT Mysore</span>
       </span>
     </div>
   )
