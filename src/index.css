@@ -17,7 +17,6 @@
 
   /* Score bands. Text variants are darker where the bar colour fails AA as text. */
   --color-band-green: #1e6b45;
-  --color-band-green-ink: #047857;
   --color-band-amber-ink: #855000;
   --color-band-red: #a8173a;
 
