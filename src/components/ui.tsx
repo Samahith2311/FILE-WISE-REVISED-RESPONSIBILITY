@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { bandColor, bandFor, roundScore, type BandColor } from '../lib/scoring'
 import type { Period, Semester } from '../types'
@@ -86,7 +86,7 @@ export function Collapse({ open, children, onExitComplete }: { open: boolean; ch
   return (
     <AnimatePresence initial={false} onExitComplete={onExitComplete}>
       {open && (
-        <motion.div
+        <m.div
           key="collapse"
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: 'auto', opacity: 1 }}
@@ -95,7 +95,7 @@ export function Collapse({ open, children, onExitComplete }: { open: boolean; ch
           style={{ overflow: 'hidden' }}
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   )

@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { m, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
 
 /** Page width and side padding shared by every landing section: 1240px of content plus 32px each side. */
@@ -24,13 +24,13 @@ export function Reveal({
   if (reduce) return <div className={className}>{children}</div>
   const shown = { opacity: 1, y: 0 }
   return (
-    <motion.div
+    <m.div
       className={className}
       initial={{ opacity: 0, y: 16 }}
       {...(immediate ? { animate: shown } : { whileInView: shown, viewport: { once: true, amount: 0.15 } })}
       transition={{ duration: 0.5, ease: 'easeOut', delay }}
     >
       {children}
-    </motion.div>
+    </m.div>
   )
 }
