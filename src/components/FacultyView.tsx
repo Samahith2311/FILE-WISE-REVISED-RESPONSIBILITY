@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { hasPerson } from '../lib/faculty'
 import { average } from '../lib/scoring'
+import type { Account } from '../repo/SarRepo'
+import { useSar } from '../sarStore'
 import { useStore } from '../store'
 import type { Faculty } from '../types'
 import { StaffDatalist } from './FileDetails'
@@ -58,6 +60,7 @@ function FacultyRow({ person, maintains, presents }: { person: Faculty; maintain
       <Collapse open={open}>
         <div className="space-y-3 border-t border-sand bg-cream-light px-4 py-3 sm:pl-11">
           {isAdmin && <EditFacultyForm key={`${person.name}|${person.designation}|${person.active}`} person={person} />}
+          {isAdmin && open && <AccountPicker person={person} />}
           {maintains.length === 0 ? (
             <p className="text-sm text-slate-ink">Maintains no files.</p>
           ) : isAdmin ? (
@@ -72,6 +75,60 @@ function FacultyRow({ person, maintains, presents }: { person: Faculty; maintain
         </div>
       </Collapse>
     </li>
+  )
+}
+
+/** Which sign-in account belongs to this faculty member. Admin only. */
+function AccountPicker({ person }: { person: Faculty }) {
+  const { state } = useStore()
+  const { act } = useSar()
+  const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const failed = (e: unknown) => setError(e instanceof Error ? e.message : String(e))
+  const list = () => act((repo, user) => repo.listAccounts(user)).then(setAccounts, failed)
+
+  useEffect(() => {
+    void list()
+  }, [act])
+
+  const current = accounts?.find((a) => a.facultyId === person.id)?.userId ?? ''
+
+  async function pick(userId: string) {
+    setBusy(true)
+    setError('')
+    try {
+      await act((repo, user) => repo.setAccountFaculty(userId || current, userId ? person.id : null, user))
+      await list()
+    } catch (e) {
+      failed(e)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="rounded-xl border border-sand bg-white p-3">
+      <label className="flex flex-col gap-1 text-sm text-midnight sm:flex-row sm:items-center sm:gap-2">
+        <span className="shrink-0">Sign-in account</span>
+        <select className={`${inputClass} sm:w-72`} value={current} disabled={!accounts || busy} onChange={(e) => void pick(e.target.value)}>
+          <option value="">No account</option>
+          {accounts?.map((a) => {
+            const other = a.facultyId && a.facultyId !== person.id ? state?.faculty.find((f) => f.id === a.facultyId)?.name : undefined
+            return (
+              <option key={a.userId} value={a.userId}>
+                {a.name || 'Unnamed account'}
+                {other ? ` (linked to ${other})` : ''}
+              </option>
+            )
+          })}
+        </select>
+      </label>
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-band-red">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
