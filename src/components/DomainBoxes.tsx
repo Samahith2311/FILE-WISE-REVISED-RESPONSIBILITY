@@ -26,13 +26,6 @@ export function DomainBoxes() {
     setFocus(null)
   }
 
-  const openFile = (domain: DomainId, fileId: string) => {
-    setOpenDomain(domain)
-    setQuery('')
-    setAdding(false)
-    setFocus((f) => ({ id: fileId, n: (f?.n ?? 0) + 1 }))
-  }
-
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -44,7 +37,6 @@ export function DomainBoxes() {
             scores={scores}
             active={openDomain === d.id}
             onToggle={() => toggle(d.id)}
-            onOpenFile={(fileId) => openFile(d.id, fileId)}
           />
         ))}
       </div>
@@ -78,9 +70,8 @@ export function DomainBoxes() {
 }
 
 /**
- * One domain at a glance: score, a dot per file coloured by band, counts, and the three
- * lowest files. A click anywhere on the card opens the domain; the main button gives
- * keyboard access, and the chips open one file instead.
+ * One domain at a glance: score, a dot per file coloured by band, and counts. A click
+ * anywhere on the card opens the domain; the main button gives keyboard access.
  */
 function DomainCard({
   domain,
@@ -88,14 +79,12 @@ function DomainCard({
   scores,
   active,
   onToggle,
-  onOpenFile,
 }: {
   domain: Domain
   files: DeptFile[]
   scores: Scores
   active: boolean
   onToggle: () => void
-  onOpenFile: (fileId: string) => void
 }) {
   const score = scores.domain[domain.id]
   const scoreOf = (f: DeptFile) => scores.file.get(f.id) ?? null
@@ -104,10 +93,6 @@ function DomainCard({
   const inProgress = rounded.filter((r) => r > 0 && r < 100).length
   const notStarted = rounded.filter((r) => r === 0).length
   const attention = rounded.filter((r) => r < ATTENTION_THRESHOLD).length
-  const lowest = files
-    .filter((f) => !f.container && scoreOf(f) !== null)
-    .sort((a, b) => scoreOf(a)! - scoreOf(b)! || a.code.localeCompare(b.code))
-    .slice(0, 3)
 
   return (
     <div
@@ -155,26 +140,6 @@ function DomainCard({
         {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
       </p>
 
-      {lowest.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-slate-ink">Lowest:</span>
-          {lowest.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onOpenFile(f.id)
-              }}
-              aria-label={`Open ${f.code}, ${pctText(scoreOf(f))}`}
-              className="inline-flex items-center gap-1 rounded-full border border-sand bg-white px-2 py-0.5 text-xs transition hover:border-midnight focus-ring-light"
-            >
-              <span className="font-semibold text-midnight">{f.code}</span>
-              <Pct score={scoreOf(f)} />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
