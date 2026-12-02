@@ -12,6 +12,8 @@ interface SarStore {
   unread: number
   /** Runs one SAR action and reloads. Errors are thrown to the caller, which shows them in place. */
   act<T>(action: (repo: SarRepo, user: User) => Promise<T>): Promise<T>
+  /** No reload: the caller must open the link while the click still counts. */
+  downloadUrl(submissionId: string): Promise<string>
 }
 
 const SarContext = createContext<SarStore | null>(null)
@@ -60,7 +62,13 @@ export function SarProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<SarStore>(
-    () => ({ data, loadError, unread: data?.notifications.filter((n) => !n.readAt).length ?? 0, act }),
+    () => ({
+      data,
+      loadError,
+      unread: data?.notifications.filter((n) => !n.readAt).length ?? 0,
+      act,
+      downloadUrl: (id) => sarRepo.getDownloadUrl(id),
+    }),
     [data, loadError, act],
   )
 
