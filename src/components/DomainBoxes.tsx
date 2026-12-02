@@ -2,9 +2,9 @@ import { useRef, useState } from 'react'
 import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
-import { AddFileForm, AddYearDialog, SettingsMenu } from './AdminForms'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, matchesQuery, type FileFocus } from './FileList'
+import { AddFileForm, AddYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
@@ -83,19 +83,25 @@ export function DomainBoxes() {
                 {isAdmin && (
                   <div className="flex shrink-0 items-center gap-2">
                     {canEdit && <Badge tone="dark">Edit on</Badge>}
-                    <SettingsMenu
-                      items={[
-                        { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
-                        { label: 'Add year', onSelect: () => setAddingYear(true) },
-                        { label: 'Add file', onSelect: () => setAdding(true) },
-                      ]}
-                    />
-                    {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
+                    <Lazy>
+                      <SettingsMenu
+                        items={[
+                          { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
+                          { label: 'Add year', onSelect: () => setAddingYear(true) },
+                          { label: 'Add file', onSelect: () => setAdding(true) },
+                        ]}
+                      />
+                      {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
+                    </Lazy>
                   </div>
                 )}
               </div>
             </div>
-            {isAdmin && adding && <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />}
+            {isAdmin && adding && (
+              <Lazy>
+                <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />
+              </Lazy>
+            )}
             <FileList files={state.files.filter((f) => f.domain === shown)} query={query} focus={focus} canEdit={canEdit} />
           </section>
         )}

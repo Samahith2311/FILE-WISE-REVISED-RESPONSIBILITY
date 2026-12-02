@@ -1,13 +1,10 @@
 import { MotionConfig } from 'framer-motion'
 import { useState, type ReactNode } from 'react'
-import { ActivityLog } from './components/ActivityLog'
 import { DomainBoxes } from './components/DomainBoxes'
-import { FacultyView } from './components/FacultyView'
 import { Footer, Header } from './components/Header'
-import { CriteriaView, NeedsAttention, PeopleView } from './components/Insights'
 import { LandingPage } from './components/landing/LandingPage'
+import { ActivityLog, CriteriaView, FacultyView, Lazy, NeedsAttention, PeopleView, QarSheet } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
-import { QarSheet } from './components/QarSheet'
 import { useStore } from './store'
 
 type View = 'files' | 'attention' | 'criteria' | 'faculty' | 'people' | 'qar' | 'activity'
@@ -21,6 +18,18 @@ const VIEWS: Array<{ id: View; label: string; render: () => ReactNode }> = [
   { id: 'qar', label: 'QAR sheet', render: () => <QarSheet /> },
   { id: 'activity', label: 'Activity log', render: () => <ActivityLog /> },
 ]
+
+/** Placeholder cards while the data or a view is on its way. */
+function Skeleton() {
+  return (
+    <div role="status" className="grid gap-3 sm:grid-cols-3">
+      <span className="sr-only">Loading files</span>
+      {[0, 1, 2].map((n) => (
+        <div key={n} aria-hidden="true" className="h-44 animate-pulse rounded-2xl border border-sand bg-white motion-reduce:animate-none" />
+      ))}
+    </div>
+  )
+}
 
 export default function App() {
   const { user, state, error, clearError } = useStore()
@@ -60,7 +69,13 @@ export default function App() {
           </nav>
         </Header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 print:max-w-none print:p-0">
-          {state ? current.render() : <p className="text-sm text-slate-ink">Loading files</p>}
+          {state ? (
+            <Lazy key={current.id} fallback={<Skeleton />}>
+              {current.render()}
+            </Lazy>
+          ) : (
+            <Skeleton />
+          )}
         </main>
         <Footer />
       </div>

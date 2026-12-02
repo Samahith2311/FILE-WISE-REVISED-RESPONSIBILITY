@@ -1,0 +1,40 @@
+/** The views and admin forms that are downloaded only when first shown. */
+import { Component, lazy, Suspense, type ReactNode } from 'react'
+
+export const ActivityLog = lazy(() => import('./ActivityLog').then((m) => ({ default: m.ActivityLog })))
+export const FacultyView = lazy(() => import('./FacultyView').then((m) => ({ default: m.FacultyView })))
+export const QarSheet = lazy(() => import('./QarSheet').then((m) => ({ default: m.QarSheet })))
+export const NeedsAttention = lazy(() => import('./Insights').then((m) => ({ default: m.NeedsAttention })))
+export const CriteriaView = lazy(() => import('./Insights').then((m) => ({ default: m.CriteriaView })))
+export const PeopleView = lazy(() => import('./Insights').then((m) => ({ default: m.PeopleView })))
+export const SettingsMenu = lazy(() => import('./AdminForms').then((m) => ({ default: m.SettingsMenu })))
+export const AddFileForm = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddFileForm })))
+export const AddYearDialog = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddYearDialog })))
+export const ExportButton = lazy(() => import('./AdminForms').then((m) => ({ default: m.ExportButton })))
+
+/** A download can fail (offline, or a tab left open across a new deployment): say so instead of going blank. */
+class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <p role="alert" className="text-sm text-slate-ink">
+        This part could not be loaded.{' '}
+        <button type="button" onClick={() => window.location.reload()} className="rounded underline focus-ring-light">
+          Reload the page
+        </button>
+      </p>
+    )
+  }
+}
+
+export function Lazy({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }) {
+  return (
+    <LoadBoundary>
+      <Suspense fallback={fallback}>{children}</Suspense>
+    </LoadBoundary>
+  )
+}

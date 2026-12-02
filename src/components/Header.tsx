@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../store'
 import { BACKEND } from '../lib/supabase'
-import { ExportButton } from './AdminForms'
+import { ExportButton, Lazy } from './lazy'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
 
 /** Thin midnight strip above everything. */
@@ -40,7 +40,8 @@ function Brand() {
 
 export function Header({ children }: { children?: ReactNode }) {
   const { state, user, isAdmin, scoresFor, signOut } = useStore()
-  if (!state || !user) return null
+  // The shell shows as soon as someone is signed in; the score fills in with the data.
+  if (!user) return null
   const overall = scoresFor('all')?.overall ?? null
 
   return (
@@ -79,9 +80,11 @@ export function Header({ children }: { children?: ReactNode }) {
               </div>
             </div>
 
-            {isAdmin && BACKEND === 'local' && (
+            {state && isAdmin && BACKEND === 'local' && (
               <div className="flex flex-wrap items-center gap-2">
-                <ExportButton />
+                <Lazy>
+                  <ExportButton />
+                </Lazy>
               </div>
             )}
 
