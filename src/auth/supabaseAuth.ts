@@ -28,7 +28,7 @@ export class SupabaseAuth implements AuthService {
     if (error) throw new Error(error.message)
     const user = await this.profile(data.user.id)
     if (!user) {
-      await this.sb.auth.signOut()
+      await this.sb.auth.signOut({ scope: 'local' })
       throw new Error('This account has no profile yet. Ask the admin to add one.')
     }
     this.set(user)
@@ -36,7 +36,7 @@ export class SupabaseAuth implements AuthService {
   }
 
   async signOut(): Promise<void> {
-    const { error } = await this.sb.auth.signOut()
+    const { error } = await this.sb.auth.signOut({ scope: 'local' })
     this.set(null)
     if (error) throw new Error(error.message)
   }

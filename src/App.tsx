@@ -1,5 +1,10 @@
 import { MotionConfig } from 'framer-motion'
+<<<<<<< HEAD
 import { useState, type ReactNode } from 'react'
+=======
+import { useEffect, useState, type ReactNode } from 'react'
+import { ActivityLog } from './components/ActivityLog'
+>>>>>>> 1c7fb25fea03343df04a7dc0574d2d4bd9079d31
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'
@@ -55,6 +60,11 @@ export default function App() {
   }
   // Signed-out visitors see the landing page; any "Sign in" there opens the login screen.
   const [showLogin, setShowLogin] = useState(false)
+
+  // Reset after sign-in so signing out returns to the landing page instead of LoginScreen.
+  useEffect(() => {
+    if (user) setShowLogin(false)
+  }, [user])
 
   if (!user) {
     const go = (login: boolean) => {

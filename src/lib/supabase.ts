@@ -13,6 +13,31 @@ export function getSupabase(): SupabaseClient {
   if (!url || !key) {
     throw new Error('VITE_DATA_BACKEND=supabase needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.')
   }
-  client = createClient(url, key)
+  client = createClient(url, key, {
+    auth: {
+      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+  })
   return client
+}
+
+/**
+ * Remove old Supabase sessions stored in localStorage before the switch to
+ * sessionStorage-only auth so returning visitors must sign in explicitly.
+ */
+export function clearLegacySupabaseSessions(): void {
+  if (typeof window === 'undefined') return
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith('sb-') && key.endsWith('-auth-token')) keys.push(key)
+    }
+    for (const key of keys) window.localStorage.removeItem(key)
+  } catch {
+    // Ignore storage access errors in restricted environments.
+  }
 }
