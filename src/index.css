@@ -1,10 +1,33 @@
 @import "tailwindcss";
 
-/* Self-hosted fonts (bundled by Vite, served from our own origin; no CSP change). */
-@import "@fontsource/inter-tight/latin-400.css";
-@import "@fontsource/inter-tight/latin-500.css";
-@import "@fontsource/inter-tight/latin-600.css";
-@import "@fontsource/inter-tight/latin-700.css";
+/*
+ * Self-hosted fonts (bundled by Vite, served from our own origin; no CSP change). Only the
+ * four weights in use, woff2 only. index.html preloads 500, the landing heading's weight.
+ */
+@font-face {
+  font-family: "Inter Tight";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter Tight";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter Tight";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter Tight";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-700-normal.woff2") format("woff2");
+}
 
 /*
  * Brand tokens. Every colour the app uses lives here.
