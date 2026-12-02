@@ -26,6 +26,9 @@ const ACCOUNTS: MockAccount[] = [
 /** Shown on the login screen in development builds only. */
 export const DEMO_ACCOUNTS = /* @__PURE__ */ ACCOUNTS.map(({ username, password, role }) => ({ username, password, role }))
 
+/** Every demo account without its password, for the local SAR repo (who the admins are). */
+export const MOCK_USERS: User[] = /* @__PURE__ */ ACCOUNTS.map(({ id, name, role }) => ({ id, name, role }))
+
 const SESSION_KEY = 'dept-files:session'
 
 function toUser({ id, name, role }: MockAccount): User {
