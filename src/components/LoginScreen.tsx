@@ -43,7 +43,15 @@ export function LoginScreen() {
               />
               <p className="mt-3 font-serif text-sm font-bold leading-snug text-navy">Maharaja Institute of Technology Mysore</p>
               <p className="mt-0.5 text-xs text-stone-600">Department of Computer Science &amp; Engineering</p>
-              <h1 className="mt-5 text-2xl font-bold text-navy-deep">Department Files</h1>
+              <img
+                src="/brand/dept-files-logo-512.png"
+                srcSet="/brand/dept-files-logo-512.png 1x, /brand/dept-files-logo-1024.png 2x"
+                width={120}
+                height={120}
+                alt="Department Files: SAR and NBA file tracking, Department of CSE, MIT Mysore"
+                className="mx-auto mt-5 h-[120px] w-[120px]"
+              />
+              <h1 className="mt-3 text-2xl font-bold text-navy-deep">Department Files</h1>
               <p className="mt-1 text-sm text-stone-600">QAR / NBA file tracking. Sign in to continue.</p>
             </div>
 

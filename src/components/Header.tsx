@@ -64,9 +64,19 @@ export function Header({ children }: { children?: ReactNode }) {
 
         <div className="border-t border-stone-200">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-            <div className="mr-auto">
-              <h1 className="text-lg font-bold leading-tight text-navy">Department Files</h1>
-              <p className="text-xs text-stone-600">QAR / NBA file tracking</p>
+            <div className="mr-auto flex items-center gap-3">
+              <img
+                src="/brand/dept-files-logo-512.png"
+                srcSet="/brand/dept-files-logo-512.png 1x, /brand/dept-files-logo-1024.png 2x"
+                width={56}
+                height={56}
+                alt=""
+                className="h-12 w-12 shrink-0 md:h-14 md:w-14"
+              />
+              <div>
+                <h1 className="text-lg font-bold leading-tight text-navy">Department Files</h1>
+                <p className="text-xs text-stone-600">QAR / NBA file tracking</p>
+              </div>
             </div>
 
             {isAdmin && BACKEND === 'local' && (
