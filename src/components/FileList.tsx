@@ -267,7 +267,7 @@ function FileRow({
                     </Button>
                   </>
                 ) : (
-                  <Button variant="ghost" className="text-xs text-band-red" onClick={() => setConfirmDelete(true)}>
+                  <Button variant="ghost" className="text-xs text-band-red!" onClick={() => setConfirmDelete(true)}>
                     Delete file
                   </Button>
                 ))}
@@ -461,7 +461,7 @@ function YearHeading({ fileId, ay, canRemove }: { fileId: string; ay: string; ca
             </Button>
           </span>
         ) : (
-          <Button variant="ghost" className="text-xs text-band-red" onClick={() => setConfirm(true)}>
+          <Button variant="ghost" className="text-xs text-band-red!" onClick={() => setConfirm(true)}>
             Remove year
           </Button>
         ))}

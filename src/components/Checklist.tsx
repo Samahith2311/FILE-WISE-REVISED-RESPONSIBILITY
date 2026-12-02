@@ -131,7 +131,7 @@ function ChecklistEditor({ period, edit: { draft, update, formId } }: { period: 
                   )}
                   <Button
                     variant="ghost"
-                    className="text-band-red"
+                    className="text-band-red!"
                     onClick={() => update({ items: draft.items.filter((i) => i.key !== item.key) })}
                   >
                     Remove
