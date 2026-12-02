@@ -5,10 +5,12 @@ import { BandLabel, bandChip, Pct, ProgressBar } from './ui'
 
 /** Pointer hover waits this long before the panel opens, so passing over a box does not flash it. */
 const HOVER_DELAY = 150
+/** After the pointer leaves the enlarged box, it waits this long before closing. */
+const CLOSE_DELAY = 120
 
 /**
  * Open state for the enlarged domain box with its file chips. It opens after a short hover, on keyboard
- * focus inside the box, or with the touch toggle; it closes when the pointer or focus leaves,
+ * focus inside the box, or with the touch toggle; it closes shortly after the pointer leaves, when focus leaves,
  * on Escape and on a click outside. After Escape it stays shut until the pointer or focus
  * leaves and comes back.
  */
@@ -58,11 +60,10 @@ export function usePeek() {
       if (e.pointerType === 'touch') return
       dismissed.current = false
       // Keyboard focus inside keeps it open (focus-within); blur closes it then.
-      if (ref.current?.querySelector(':focus-visible')) {
-        clearTimeout(timer.current)
-        return
-      }
-      shut()
+      clearTimeout(timer.current)
+      if (ref.current?.querySelector(':focus-visible')) return
+      // A short grace period: crossing the card's edge and coming straight back does not close it.
+      timer.current = setTimeout(() => setOpen(false), CLOSE_DELAY)
     },
     // Keyboard focus only: a mouse click on the box must not pin the panel open.
     onFocus(e: FocusEvent<HTMLDivElement>) {
