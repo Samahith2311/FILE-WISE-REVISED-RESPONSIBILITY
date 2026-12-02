@@ -100,7 +100,7 @@ export function Header({ children }: { children?: ReactNode }) {
         </div>
       </header>
       {children && (
-        <div className="sticky top-0 z-20 bg-navy shadow-md print:hidden">
+        <div className="sticky top-0 z-20 border-t border-cream/10 bg-midnight shadow-md print:hidden">
           <div className="mx-auto max-w-6xl px-2 sm:px-4">{children}</div>
         </div>
       )}

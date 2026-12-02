@@ -42,17 +42,16 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col print:block print:min-h-0">
         <Header>
-          <nav className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Views">
+          {/* Padding keeps the focus outline inside the scroll area, which would otherwise clip it. */}
+          <nav className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Views">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 type="button"
                 onClick={() => setView(v.id)}
                 aria-current={v.id === view ? 'page' : undefined}
-                className={`whitespace-nowrap border-b-[3px] px-3 pb-2 pt-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange ${
-                  v.id === view
-                    ? 'border-orange font-semibold text-white'
-                    : 'border-transparent text-white/85 hover:border-orange/70 hover:text-white'
+                className={`min-h-10 whitespace-nowrap rounded-full px-4 text-sm transition-colors focus-ring-dark ${
+                  v.id === view ? 'bg-cream/14 font-medium text-cream' : 'text-mist-light hover:bg-cream/8 hover:text-cream'
                 }`}
               >
                 {v.label}
