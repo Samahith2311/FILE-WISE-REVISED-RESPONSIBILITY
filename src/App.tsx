@@ -60,7 +60,7 @@ export default function App() {
           </nav>
         </Header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 print:max-w-none print:p-0">
-          {state ? current.render() : <p className="text-sm text-stone-600">Loading files</p>}
+          {state ? current.render() : <p className="text-sm text-slate-ink">Loading files</p>}
         </main>
         <Footer />
       </div>
