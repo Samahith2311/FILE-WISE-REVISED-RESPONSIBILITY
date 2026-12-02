@@ -27,6 +27,7 @@ function Brand() {
         src="/brand/mit-name.webp"
         width={1600}
         height={207}
+        fetchPriority="high"
         alt="Maharaja Institute of Technology Mysore"
         className="hidden h-12 w-auto md:block lg:h-14"
       />
@@ -67,8 +68,8 @@ export function Header({ children }: { children?: ReactNode }) {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4">
             <div className="mr-auto flex items-center gap-3">
               <img
-                src="/brand/dept-files-logo-512.png"
-                srcSet="/brand/dept-files-logo-512.png 1x, /brand/dept-files-logo-1024.png 2x"
+                src="/brand/dept-files-logo-112.png"
+                srcSet="/brand/dept-files-logo-112.png 1x, /brand/dept-files-logo-224.png 2x"
                 width={56}
                 height={56}
                 alt=""
