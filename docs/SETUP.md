@@ -62,9 +62,7 @@ Do these steps once. They need the Supabase dashboard (supabase.com).
    6. `20261202000200_add_year_to_all_files.sql` adds `add_year_to_all_files`, the function behind *Settings, Add year*.
 
    A new project runs every migration in name order, then `seed.sql` (step 3).
-3. **Load the data.** In the SQL Editor, paste and run `supabase/seed.sql`. It adds the five academic years (2022-23 to 2026-27), the 31 faculty, C1 to C9, the 116 files, each file's five years and their checklists. Running it twice does no harm.
-   To bring over edits made in local mode instead, see [Move local data to Supabase](#move-local-data-to-supabase).
-4. **Turn off public sign-ups.** Go to Authentication, then Sign In / Providers, and switch off "Allow new users to sign up". Only the accounts you create can sign in.
+3. **Load the data.** In the SQL Editor, paste and run `supabase/seed.sql`. It adds the five academic years (2022-23 to 2026-27), the 31 faculty, C1 to C9, the 116 files, each file's five years and their checklists. Running it twice does no harm.4. **Turn off public sign-ups.** Go to Authentication, then Sign In / Providers, and switch off "Allow new users to sign up". Only the accounts you create can sign in.
 5. **Create the three users.** Go to Authentication, then Users, then Add user, then Create new user. Enter an email and password, and tick Auto Confirm User. Do this for the admin and for both viewers.
 6. **Give each user a profile.** The role comes only from this table, never from user metadata. In the SQL Editor, run this with your three email addresses:
 
@@ -85,12 +83,6 @@ Do these steps once. They need the Supabase dashboard (supabase.com).
 10. **Check that viewers cannot write.** In the SQL Editor, use the role selector to run as the `authenticated` role, impersonating a viewer. Then run `insert into public.academic_years (ay) values ('2099-00');`. It must fail with "new row violates row-level security policy". `npm run check:sql` runs the same checks offline on every table and function.
 
 To go back to local mode, set `VITE_DATA_BACKEND=local` and restart.
-
-### Move local data to Supabase
-
-1. In local mode, sign in as `admin` and press **Export data (JSON)** in the header.
-2. Run `npm run import:local -- path/to/department-files-export-YYYY-MM-DD.json`. It writes a `.sql` file next to the export.
-3. Run that SQL in the Supabase SQL Editor, after step 2 of the setup instead of `seed.sql`. **It replaces all file data in the database:** years, faculty, criteria, files, checklists, statuses, remarks and the activity log. Profiles and accounts are kept.
 
 ## Deploy on Vercel
 
@@ -116,7 +108,7 @@ The Content-Security-Policy allows only the app itself and `https://*.supabase.c
 - **Swap points.** `src/repo/index.ts` and `src/auth/index.ts` pick `LocalRepo` and `MockAuth`, or `SupabaseRepo` and `SupabaseAuth`, from `VITE_DATA_BACKEND`. No component knows which one is in use.
 - **Security.** Every table has row-level security. Signed-in users can read; only `public.is_admin()` (role `admin` in `profiles`) can insert, update or delete. Users can read only their own profile row and cannot change any role.
 - **Bulk actions.** Renaming faculty, reassigning files, bulk criteria edits and adding a year to every file are Postgres functions (`rename_faculty`, `reassign_faculty`, `bulk_update_file_criteria`, `add_year_to_all_files`). `add_academic_year` is still in the database but the app no longer calls it. `add_year_to_all_files` skips containers and files that already have the year, returns how many were added and skipped, and logs nothing when no file gained the year. Each bulk function runs as one transaction and writes one summary row to the activity log. Every other edit is a single request.
-- **Activity log.** The database writes the log, not the app. Triggers on files, checklist items, statuses, remarks, file years, faculty, criteria and years add one row per edit, in the same transaction as the edit. If the log row cannot be written, the edit is rolled back too. The wording is the same as in local mode. Bulk functions turn the triggers off for their own changes, and deleting a file logs only the file, not its items, statuses, remarks and years. Adding or removing years of a file logs one row per statement per file (`Added years 2022-23, 2023-24 to A53`). The backfill migration turns the triggers off the same way, so it never writes to the log. SQL run without a signed-in user (the seed, the import, the SQL Editor) is not logged.
+- **Activity log.** The database writes the log, not the app. Triggers on files, checklist items, statuses, remarks, file years, faculty, criteria and years add one row per edit, in the same transaction as the edit. If the log row cannot be written, the edit is rolled back too. The wording is the same as in local mode. Bulk functions turn the triggers off for their own changes, and deleting a file logs only the file, not its items, statuses, remarks and years. Adding or removing years of a file logs one row per statement per file (`Added years 2022-23, 2023-24 to A53`). The backfill migration turns the triggers off the same way, so it never writes to the log. SQL run without a signed-in user (the seed, the SQL Editor) is not logged.
 - **The log cannot be changed from the app.** Rows are added only by `private.log_activity`, in the `private` schema that the API does not expose, so it cannot be called through REST or `rpc()`. Signed-in users can read the log. Nobody, admin included, can insert, edit or delete log rows through the API. Do not add `private` to the exposed schemas under Project Settings, then API.
 - **Live updates.** The tables are in the `supabase_realtime` publication. `SupabaseRepo` applies each `postgres_changes` event to its cached state. After every reconnect or channel error it reloads everything, so nothing is missed. The screen changes only after Supabase confirms a write; failures show the usual error message.
 - **Sign-out** closes the realtime channel and drops the cached data.
@@ -129,8 +121,7 @@ scripts/
   build_seed.py            docx + descriptions.json -> src/data/seed.json (files, checklists, faculty, criteria)
   descriptions.json        one-line description per file code (under 15 words each)
   build_seed_sql.ts        seed.json -> supabase/seed.sql
-  import_local_export.ts   local export JSON -> SQL that replaces the database's file data
-  sql_from_state.ts        shared SQL writer for the two scripts above
+  sql_from_state.ts        SQL writer used by build_seed_sql.ts
   check_scoring.ts         scoring, faculty and seed checks
   check_sql.mjs            migrations, RLS, RPC, activity-log and seed checks on PGlite
 supabase/
