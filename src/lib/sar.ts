@@ -42,7 +42,7 @@ export interface SarNotification {
 export type ItemState = 'none' | 'pending' | 'approved' | 'rejected'
 
 export const ITEM_STATE_LABELS: Record<ItemState, string> = {
-  none: 'Not uploaded',
+  none: 'Not submitted',
   pending: 'On hold',
   approved: 'Approved',
   rejected: 'Rejected - re-upload needed',

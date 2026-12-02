@@ -59,7 +59,7 @@ export class LocalSarRepo implements SarRepo {
     const admin = user?.role === 'admin'
     return {
       nodes: nodes.map((n) => ({ ...n }) as SarNode),
-      submissions: stored.submissions.filter((s) => s.status !== 'rejected' || admin || s.uploadedBy === user?.id),
+      submissions: stored.submissions.filter((s) => admin || s.uploadedBy === user?.id),
       notifications: stored.notifications.filter((n) => n.userId === user?.id).slice(0, NOTIFICATION_LIMIT),
       facultyId: (user && stored.links[user.id]) ?? null,
     }

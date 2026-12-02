@@ -48,7 +48,7 @@ The *SAR Report* tab is a structured copy of the NBA Self-Assessment Report temp
 | Upload files to an item | Yes, saved as *On hold* | Yes, saved as *Approved* |
 | Withdraw or delete a file | Own file, while *On hold* | Any file |
 | Approve or reject | No | Yes; rejecting needs remarks |
-| See rejected files and remarks | Own only | All |
+| See files, their status and rejection remarks | Own only | All |
 
 This is the only thing a viewer account can change. Everything else stays read-only.
 
@@ -56,12 +56,12 @@ This is the only thing a viewer account can change. Everything else stays read-o
 
 | Status | Meaning |
 |---|---|
-| Not uploaded | No file |
+| Not submitted | No file |
 | On hold | At least one file is waiting for review |
 | Rejected - re-upload needed | A file was rejected, none is approved and none is waiting |
 | Approved | A file is approved and none is waiting |
 
-Because a teacher cannot read another teacher's rejected file, an item can show *Not uploaded* to one teacher and *Rejected* to the admin. For the same reason another teacher's screen may keep showing *On hold* after a rejection until it reloads.
+The status is worked out from the files the account can read. A teacher reads only their own, so their screen shows their own status and *Not submitted* for items they have not uploaded to, even when someone else has. The admin sees every file. The database and the storage bucket enforce this.
 
 ### Set up on Supabase
 

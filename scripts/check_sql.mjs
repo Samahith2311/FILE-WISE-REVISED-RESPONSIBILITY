@@ -505,7 +505,7 @@ for (const n of [1, 2]) {
 await as(NO_PROFILE, async () => rejects(upload(5), '42501'))
 await as(TEACHER2, async () => {
   assert.equal(await count(`delete from public.sar_submissions returning id`), 0)
-  assert.equal(await count(`select id from public.sar_submissions`), 3) // pending rows are visible
+  assert.equal(await count(`select id from public.sar_submissions`), 0) // another teacher's pending rows are hidden
 })
 ok('a teacher uploads only pending rows for themselves, only on uploadable items, and cannot change a status or touch other rows')
 
@@ -523,6 +523,7 @@ await as(ADMIN, async () => {
   await db.exec(`select public.review_submission('${sid(2)}', true, null)`)
   await rejects(`select public.review_submission('${sid(1)}', true, null)`, 'P0002')
 })
+await as(ADMIN2, async () => assert.equal(await count(`select id from public.sar_submissions`), 3))
 assert.deepEqual(await row(1), { status: 'rejected', uploaded_by: VIEWER, uploader_name: 'Viewer one', remarks: 'Wrong year', reviewed_by: ADMIN, reviewer_name: 'Department admin', reviewed: true })
 assert.equal((await row(2)).status, 'approved')
 assert.deepEqual(await notes(VIEWER), [{ kind: 'approved', message: 'Approved: 1.1.1' }, { kind: 'rejected', message: 'Rejected: 1.1.1 - Wrong year' }])
@@ -530,7 +531,7 @@ await rejects(`update public.sar_submissions set status = 'rejected' where id = 
 ok('only review_submission changes a status; rejection needs remarks; a non-admin gets 42501; every admin hears of an upload, the uploader of a review')
 
 await as(TEACHER2, async () => {
-  assert.deepEqual((await db.query(`select id from public.sar_submissions order by id`)).rows.map((r) => r.id), [sid(2), sid(3)])
+  assert.equal(await count(`select id from public.sar_submissions`), 0) // pending, approved and rejected alike
   assert.equal(await count(`select * from public.sar_notifications`), 0)
   assert.equal(await count(`update public.sar_notifications set read_at = now() returning id`), 0)
 })
@@ -550,7 +551,7 @@ await as(ADMIN, async () => {
   assert.equal(await count(`delete from public.sar_submissions where id = '${sid(6)}' returning id`), 1)
 })
 assert.equal(await count(`select 1 from public.sar_notifications where submission_id = '${sid(6)}'`), 0)
-ok('rejected rows and notifications are private; only read_at is editable; withdraw only while pending; admin uploads are approved and notify nobody')
+ok('a teacher reads only their own submissions; notifications are private; only read_at is editable; withdraw only while pending; admin uploads are approved and notify nobody')
 
 await db.exec(`set role anon;`)
 for (const t of ['sar_nodes', 'sar_submissions', 'sar_notifications']) assert.equal(await count(`select * from public.${t}`), 0, t)
@@ -583,15 +584,19 @@ await as(NO_PROFILE, async () => {
 })
 const names = async () => (await db.query(`select name from storage.objects order by name`)).rows.map((r) => r.name)
 await as(TEACHER2, async () => {
-  assert.deepEqual(await names(), [path(2)]) // not the rejected file, not the orphan
+  assert.deepEqual(await names(), []) // not another teacher's approved file either
   assert.equal(await count(`delete from storage.objects returning name`), 0)
+  await db.exec(put(path(10)))
+  assert.deepEqual(await names(), [path(10)])
+  assert.equal(await count(`delete from storage.objects returning name`), 1)
 })
 await as(VIEWER, async () => {
   assert.equal((await names()).length, 3)
   assert.deepEqual((await db.query(`delete from storage.objects returning name`)).rows.map((r) => r.name), [path(8)]) // reviewed files stay
 })
+await as(ADMIN2, async () => assert.deepEqual(await names(), [path(1), path(2)])) // an admin reads files they did not upload
 await as(ADMIN, async () => assert.equal(await count(`delete from storage.objects returning name`), 2))
-ok('storage: private bucket, 25 MB, listed types only; anon and accounts without a profile cannot upload; rejected files are private; only pending or unsaved own objects can be deleted')
+ok('storage: private bucket, 25 MB, listed types only; anon and accounts without a profile cannot upload; a teacher reads only their own files, an admin all; only pending or unsaved own objects can be deleted')
 // ---------------------------------------------------------------------------
 // Accounts and faculty links.
 const facultyId = async (name) => (await one(`select id from public.faculty where name = '${name}'`)).id
