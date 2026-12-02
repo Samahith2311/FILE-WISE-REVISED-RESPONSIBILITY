@@ -50,6 +50,8 @@
   --color-coral-ink: #b8402f;
   /* Small coral text on midnight. */
   --color-coral-soft: #ffb3aa;
+  /* SAR upload links: 6.7:1 on white, 6.3:1 on #f7f7f7. */
+  --color-link: #1d4ed8;
   /* Muted text on cream. */
   --color-slate-ink: #5a6275;
   /* Muted text on midnight. */
