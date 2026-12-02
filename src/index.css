@@ -114,9 +114,16 @@
   }
 }
 
+/* Print plain: white page, black text, no fills, glows or shadows (the header, nav and footer are print:hidden). */
 @media print {
   body {
     background: white;
     color: black;
+  }
+  main,
+  main * {
+    color: black !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
 }
