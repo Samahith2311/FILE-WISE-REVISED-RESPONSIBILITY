@@ -29,6 +29,16 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated;
   alter default privileges in schema public grant all on sequences to anon, authenticated;
+  -- Stand-in for Supabase Storage: the two tables the migrations touch, with row-level security on.
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (
+    bucket_id text, name text, owner_id text default nullif(current_setting('request.jwt.claim.sub', true), ''),
+    primary key (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to anon, authenticated;
 `)
 
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
@@ -360,10 +370,9 @@ await as(ADMIN, async () => {
 ok('admin upsert, item remarks, rename, reassign, bulk criteria (atomic), add year, add year to all files, cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
-assert.equal(pub.rows.length, 9)
-assert.ok(pub.rows.some((r) => r.tablename === 'file_remarks'))
-assert.ok(pub.rows.some((r) => r.tablename === 'file_years'))
-ok('9 tables in supabase_realtime, file_remarks and file_years included')
+assert.equal(pub.rows.length, 11)
+for (const t of ['file_remarks', 'file_years', 'sar_submissions', 'sar_notifications']) assert.ok(pub.rows.some((r) => r.tablename === t), t)
+ok('11 tables in supabase_realtime, file_remarks, file_years and the SAR tables included')
 
 // The seed loads on top (twice, to prove it is re-runnable) and keeps the docx order.
 const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8')
@@ -442,4 +451,140 @@ ok(`file_years backfill: ${nonContainers} files x 5 years, none for D13, safe to
 // Every column list SupabaseRepo reads with must exist in the schema.
 for (const [table, columns] of Object.entries(COLUMNS)) await db.query(`select ${columns} from public.${table} limit 0`)
 ok(`the columns the app selects exist in all ${Object.keys(COLUMNS).length} tables`)
+
+// ---------------------------------------------------------------------------
+// SAR report: nodes, submissions, notifications, review and storage.
+const TEACHER2 = '00000000-0000-0000-0000-00000000000c'
+const ADMIN2 = '00000000-0000-0000-0000-00000000000d'
+const NO_PROFILE = '00000000-0000-0000-0000-00000000000e'
+await db.exec(`
+  insert into auth.users values ('${TEACHER2}'), ('${ADMIN2}'), ('${NO_PROFILE}');
+  insert into public.profiles values ('${TEACHER2}', 'Teacher two', 'viewer'), ('${ADMIN2}', 'Second admin', 'admin');
+`)
+const sarSeed = readFileSync(join(root, 'supabase/sar_seed.sql'), 'utf8')
+await db.exec(sarSeed)
+await db.exec(sarSeed)
+const sarJson = JSON.parse(readFileSync(join(root, 'src/data/sar_seed.json'), 'utf8'))
+const nodeCounts = await one(`select count(*)::int n, count(*) filter (where uploadable)::int u,
+  sum(marks) filter (where level = 'criterion')::int marks from public.sar_nodes`)
+assert.deepEqual(nodeCounts, { n: sarJson.nodes.length, u: sarJson.nodes.filter((x) => x.uploadable).length, marks: 1000 })
+ok(`sar_seed.sql loads twice: ${nodeCounts.n} nodes, ${nodeCounts.u} uploadable, criteria total 1000`)
+
+const sid = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const path = (n, item = '1.1.1', name = 'a.pdf') => `${item}/${sid(n)}/${name}`
+const upload = (n, { item = '1.1.1', by, status, name, file = path(n, item) } = {}) => {
+  const extra = Object.entries({ uploaded_by: by, status, uploader_name: name }).filter(([, v]) => v !== undefined)
+  return `insert into public.sar_submissions (id, item_code, file_path, file_name, mime_type, size_bytes${extra.map(([k]) => `, ${k}`).join('')})
+    values ('${sid(n)}', '${item}', '${file}', 'a.pdf', 'application/pdf', 10${extra.map(([, v]) => `, '${v}'`).join('')})`
+}
+const row = (n) => one(`select status, uploaded_by, uploader_name, remarks, reviewed_by, reviewer_name, reviewed_at is not null reviewed
+  from public.sar_submissions where id = '${sid(n)}'`)
+const count = async (sql) => (await db.query(sql)).rows.length
+
+await as(VIEWER, async () => {
+  await db.exec(upload(1))
+  await db.exec(upload(2, { status: 'approved', name: 'Forged name' }))
+  await db.exec(upload(3))
+  await rejects(upload(4, { by: TEACHER2 }), '42501')
+  await rejects(upload(4, { item: '4.1' }), '23514') // info only
+  await rejects(upload(4, { item: '1.1' }), '23514') // container
+  await rejects(upload(4, { file: path(1) }), '23514') // another row's file
+  await rejects(upload(4, { file: path(4, '1.1.2') }), '23514') // another item's folder
+  await rejects(`update public.sar_submissions set status = 'approved' where id = '${sid(1)}'`, '42501')
+  await rejects(`update public.sar_submissions set remarks = 'x'`, '42501')
+  await rejects(`truncate public.sar_submissions cascade`, '42501')
+  await rejects(`select public.review_submission('${sid(1)}', true, null)`, '42501')
+  await rejects(`update public.sar_nodes set title = 'x'`, '42501')
+  await rejects(`insert into public.sar_notifications (user_id, submission_id, kind, message) values ('${ADMIN}', '${sid(1)}', 'approved', 'forged')`, '42501')
+})
+for (const n of [1, 2]) {
+  assert.deepEqual(await row(n), { status: 'pending', uploaded_by: VIEWER, uploader_name: 'Viewer one', remarks: null, reviewed_by: null, reviewer_name: null, reviewed: false })
+}
+await as(NO_PROFILE, async () => rejects(upload(5), '42501'))
+await as(TEACHER2, async () => {
+  assert.equal(await count(`delete from public.sar_submissions returning id`), 0)
+  assert.equal(await count(`select id from public.sar_submissions`), 3) // pending rows are visible
+})
+ok('a teacher uploads only pending rows for themselves, only on uploadable items, and cannot change a status or touch other rows')
+
+const notes = async (user) => (await db.query(`select kind, message from public.sar_notifications where user_id = '${user}' order by message, kind`)).rows
+const submitted = { kind: 'submitted', message: 'Viewer one uploaded 1.1.1 - please review' }
+assert.deepEqual(await notes(ADMIN), [submitted, submitted, submitted])
+assert.deepEqual(await notes(ADMIN2), [submitted, submitted, submitted])
+assert.deepEqual(await notes(VIEWER), [])
+
+await as(ADMIN, async () => {
+  await rejects(`update public.sar_submissions set status = 'approved' where id = '${sid(1)}'`, '42501')
+  await rejects(`select public.review_submission('${sid(1)}', false, null)`, '22023')
+  await rejects(`select public.review_submission('${sid(1)}', false, E'  \\n ')`, '22023')
+  await db.exec(`select public.review_submission('${sid(1)}', false, 'Wrong year')`)
+  await db.exec(`select public.review_submission('${sid(2)}', true, null)`)
+  await rejects(`select public.review_submission('${sid(1)}', true, null)`, 'P0002')
+})
+assert.deepEqual(await row(1), { status: 'rejected', uploaded_by: VIEWER, uploader_name: 'Viewer one', remarks: 'Wrong year', reviewed_by: ADMIN, reviewer_name: 'Department admin', reviewed: true })
+assert.equal((await row(2)).status, 'approved')
+assert.deepEqual(await notes(VIEWER), [{ kind: 'approved', message: 'Approved: 1.1.1' }, { kind: 'rejected', message: 'Rejected: 1.1.1 - Wrong year' }])
+await rejects(`update public.sar_submissions set status = 'rejected' where id = '${sid(3)}'`, '23514') // even as owner, remarks are required
+ok('only review_submission changes a status; rejection needs remarks; a non-admin gets 42501; every admin hears of an upload, the uploader of a review')
+
+await as(TEACHER2, async () => {
+  assert.deepEqual((await db.query(`select id from public.sar_submissions order by id`)).rows.map((r) => r.id), [sid(2), sid(3)])
+  assert.equal(await count(`select * from public.sar_notifications`), 0)
+  assert.equal(await count(`update public.sar_notifications set read_at = now() returning id`), 0)
+})
+await as(VIEWER, async () => {
+  assert.equal(await count(`select id from public.sar_submissions`), 3) // own rejected row included
+  assert.equal(await count(`select * from public.sar_notifications`), 2)
+  assert.equal(await count(`update public.sar_notifications set read_at = now() returning id`), 2)
+  await rejects(`update public.sar_notifications set message = 'x'`, '42501')
+  await rejects(`delete from public.sar_notifications`, '42501')
+  assert.equal(await count(`delete from public.sar_submissions where status <> 'pending' returning id`), 0)
+  assert.equal(await count(`delete from public.sar_submissions where id = '${sid(3)}' returning id`), 1)
+})
+assert.equal(await count(`select 1 from public.sar_notifications where submission_id = '${sid(3)}'`), 0) // cascaded
+await as(ADMIN, async () => {
+  await db.exec(upload(6))
+  assert.deepEqual(await row(6), { status: 'approved', uploaded_by: ADMIN, uploader_name: 'Department admin', remarks: null, reviewed_by: ADMIN, reviewer_name: 'Department admin', reviewed: true })
+  assert.equal(await count(`delete from public.sar_submissions where id = '${sid(6)}' returning id`), 1)
+})
+assert.equal(await count(`select 1 from public.sar_notifications where submission_id = '${sid(6)}'`), 0)
+ok('rejected rows and notifications are private; only read_at is editable; withdraw only while pending; admin uploads are approved and notify nobody')
+
+await db.exec(`set role anon;`)
+for (const t of ['sar_nodes', 'sar_submissions', 'sar_notifications']) assert.equal(await count(`select * from public.${t}`), 0, t)
+await rejects(upload(7), '42501')
+await rejects(`select public.review_submission('${sid(2)}', true, null)`, '42501')
+await db.exec(`reset role;`)
+ok('anon sees no SAR rows, cannot insert and cannot call review_submission')
+
+const bucket = await one(`select public, file_size_limit::int size, allowed_mime_types types from storage.buckets where id = 'sar-evidence'`)
+assert.deepEqual([bucket.public, bucket.size, bucket.types.length], [false, 26214400, 12])
+assert.ok(!bucket.types.some((t) => /html|svg|zip|octet|x-msdownload/.test(t) && !t.includes('openxmlformats')))
+const put = (name, bucketId = 'sar-evidence') => `insert into storage.objects (bucket_id, name) values ('${bucketId}', '${name}')`
+await as(VIEWER, async () => {
+  for (const n of [1, 2]) await db.exec(put(path(n)))
+  await db.exec(put(path(8))) // an upload whose row was never saved
+  for (const bad of ['a.html', 'a.svg', 'a.zip', 'a.exe', 'a']) await rejects(put(path(9, '1.1.1', bad)), '42501')
+  await rejects(put('loose.pdf'), '42501')
+  await rejects(put(path(9), 'other-bucket'), '42501')
+})
+await db.exec(`set role anon;`)
+await rejects(put(path(9)), '42501')
+assert.equal(await count(`select * from storage.objects`), 0)
+await db.exec(`reset role;`)
+await as(NO_PROFILE, async () => {
+  await rejects(put(path(9)), '42501')
+  assert.equal(await count(`select * from storage.objects`), 0)
+})
+const names = async () => (await db.query(`select name from storage.objects order by name`)).rows.map((r) => r.name)
+await as(TEACHER2, async () => {
+  assert.deepEqual(await names(), [path(2)]) // not the rejected file, not the orphan
+  assert.equal(await count(`delete from storage.objects returning name`), 0)
+})
+await as(VIEWER, async () => {
+  assert.equal((await names()).length, 3)
+  assert.deepEqual((await db.query(`delete from storage.objects returning name`)).rows.map((r) => r.name), [path(8)]) // reviewed files stay
+})
+await as(ADMIN, async () => assert.equal(await count(`delete from storage.objects returning name`), 2))
+ok('storage: private bucket, 25 MB, listed types only; anon and accounts without a profile cannot upload; rejected files are private; only pending or unsaved own objects can be deleted')
 console.log('All SQL checks passed.')
