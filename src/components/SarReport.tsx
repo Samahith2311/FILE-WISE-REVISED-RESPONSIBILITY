@@ -102,32 +102,34 @@ function Summary() {
     { id: 'institution', label: 'Institution Level Criteria' },
   ]
   return (
-    <Panel title="Criteria Summary" subtitle="SAR, undergraduate engineering programs, Tier I">
-      <div className="grid gap-x-8 gap-y-3 px-4 py-3 sm:grid-cols-2">
-        {groups.map((g) => (
-          <table key={g.id} className="w-full self-start text-sm">
-            <caption className="pb-1 text-left text-xs font-semibold text-slate-ink">{g.label}</caption>
-            <tbody className="divide-y divide-sand">
-              {summary
-                .filter((s) => s.group === g.id)
-                .map((s) => (
-                  <tr key={s.criterion}>
-                    <td className="w-6 py-1 align-top font-semibold">{s.criterion}</td>
-                    <th scope="row" className="py-1 text-left font-normal">
-                      {s.name}
-                    </th>
-                    <td className="py-1 text-right align-top tabular-nums">{s.marks}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        ))}
-      </div>
-      <p className="flex justify-between border-t border-sand px-4 py-2 text-sm font-semibold">
-        <span>Total marks</span>
-        <span className="tabular-nums">{summary.reduce((sum, s) => sum + s.marks, 0)}</span>
-      </p>
-    </Panel>
+    <div className="max-w-md">
+      <Panel title="Criteria Summary" subtitle="SAR, undergraduate engineering programs, Tier I">
+        <div className="space-y-2 px-4 py-2">
+          {groups.map((g) => (
+            <table key={g.id} className="w-full text-xs">
+              <caption className="pb-0.5 text-left font-semibold text-slate-ink">{g.label}</caption>
+              <tbody className="divide-y divide-sand">
+                {summary
+                  .filter((s) => s.group === g.id)
+                  .map((s) => (
+                    <tr key={s.criterion}>
+                      <td className="w-6 py-0.5 align-top font-semibold">{s.criterion}</td>
+                      <th scope="row" className="py-0.5 text-left font-normal">
+                        {s.name}
+                      </th>
+                      <td className="py-0.5 text-right align-top tabular-nums">{s.marks}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+        <p className="flex justify-between border-t border-sand px-4 py-1.5 text-xs font-semibold">
+          <span>Total marks</span>
+          <span className="tabular-nums">{summary.reduce((sum, s) => sum + s.marks, 0)}</span>
+        </p>
+      </Panel>
+    </div>
   )
 }
 
