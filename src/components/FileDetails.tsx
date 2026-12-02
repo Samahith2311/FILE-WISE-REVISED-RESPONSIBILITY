@@ -41,7 +41,6 @@ export interface Draft {
   criteria: string
   person: string
   proposed: boolean
-  physicalLocation: string
   notes: string
   items: DraftItem[]
 }
@@ -56,7 +55,6 @@ export function draftOf(file: DeptFile, items: ChecklistItem[]): Draft {
     criteria: file.presentedIn.criteria,
     person: file.presentedIn.person,
     proposed: file.presentedIn.proposed,
-    physicalLocation: file.physicalLocation,
     notes: file.notes,
     items: items.map((i) => ({ key: i.id, id: i.id, label: i.label, note: i.note, repeating: i.repeating })),
   }
@@ -77,7 +75,6 @@ export function filePatchOf(initial: DeptFile, draft: Draft): FilePatch {
   text('maintainer')
   const presentedIn = { criteria: draft.criteria, person: draft.person.trim(), proposed: draft.proposed }
   if (JSON.stringify(presentedIn) !== JSON.stringify(initial.presentedIn)) patch.presentedIn = presentedIn
-  if (draft.physicalLocation.trim() !== initial.physicalLocation) patch.physicalLocation = draft.physicalLocation.trim()
   if (draft.notes.trim() !== initial.notes) patch.notes = draft.notes.trim()
   return patch
 }
@@ -99,15 +96,6 @@ export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Dr
     return (
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         <StaffDatalist />
-        <Field label="Physical location">
-          <input
-            className={inputClass}
-            aria-label="Physical location"
-            placeholder="e.g. HoD cabin, cupboard 2, shelf 3"
-            value={draft.physicalLocation}
-            onChange={(e) => update({ physicalLocation: e.target.value })}
-          />
-        </Field>
         <div className="sm:col-span-2 lg:col-span-4">
           <Field label="Notes">
             <textarea className={`${inputClass} min-h-16`} aria-label="Notes" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} />
@@ -119,7 +107,6 @@ export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Dr
 
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Field label="Physical location">{file.physicalLocation || empty}</Field>
       <div className="sm:col-span-2">
         <Field label="Notes">{file.notes ? <span className="whitespace-pre-wrap">{file.notes}</span> : empty}</Field>
       </div>
