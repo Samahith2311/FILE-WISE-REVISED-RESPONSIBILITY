@@ -185,6 +185,7 @@ Each layer depends only on the layer below it. No component imports a repository
 ![Seed data pipeline](diagrams/09-data-pipeline.png)
 
 *Figure 5 – Seed data pipeline.* `build_seed.py` reads the three tables of the official allocation document and a file of one-line descriptions, and writes `seed.json` (116 rows: 33 D including D13, 52 A, 31 P; 31 faculty; criteria C1–C9; four starter checklist items per file; years 2022-23 to 2026-27). `build_seed_sql.ts` turns it into `seed.sql` for Supabase.
+
 ---
 
 ## 8. Process flows
