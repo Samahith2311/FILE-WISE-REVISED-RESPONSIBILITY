@@ -30,8 +30,19 @@ export function usePeek() {
     const onDown = (e: globalThis.PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) shut()
     }
+    // Escape also closes a panel opened by hover while focus is elsewhere on the page. When
+    // focus is inside the box, onKeyDown below handles it first and stops it here.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      dismissed.current = true
+      shut()
+    }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [open, shut])
 
   const handlers = {
