@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { CRITERIA } from '../data/criteria'
 import { HONORIFIC, nameKey, splitPeople } from '../lib/faculty'
 import { BulkCriteriaEditor, CriterionForm } from './CriteriaAdmin'
-import { ATTENTION_THRESHOLD, average, roundScore } from '../lib/scoring'
+import { ATTENTION_THRESHOLD, average } from '../lib/scoring'
+import { needsAttention } from '../lib/tasks'
 import { useStore } from '../store'
 import type { DeptFile, Period } from '../types'
 import { BandLabel, Chevron, Collapse, Pct, PeriodPicker, ProgressBar } from './ui'
@@ -65,9 +66,7 @@ export function useScoredFiles(period: Period | 'all') {
 export function NeedsAttention() {
   const [period, picker] = useViewPeriod()
   const scored = useScoredFiles(period)
-  const list = scored
-    .filter((x): x is { file: DeptFile; score: number } => x.score !== null && roundScore(x.score)! < ATTENTION_THRESHOLD)
-    .sort((a, b) => a.score - b.score || a.file.code.localeCompare(b.file.code))
+  const list = needsAttention(scored)
 
   return (
     <Panel
