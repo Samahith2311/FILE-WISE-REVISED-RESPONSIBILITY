@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
@@ -44,14 +44,14 @@ export function FileList({
   nested?: boolean
   canEdit?: boolean
 }) {
-  const { state } = useStore()
+  const { state, filesIn } = useStore()
   const [openId, setOpenId] = useState<string | null>(null)
   if (!state) return null
 
   type Row = { file: DeptFile; children: DeptFile[] | null; forceOpen: boolean }
   const rows = sortFiles(files).flatMap((file): Row[] => {
     if (file.container) {
-      const children = sortFiles(state.files.filter((f) => f.domain === file.container))
+      const children = filesIn.get(file.container) ?? []
       const matching = children.filter((f) => matchesQuery(f, query))
       const selfMatch = matchesQuery(file, query)
       if (!selfMatch && matching.length === 0) return []
@@ -84,6 +84,7 @@ export function FileList({
 }
 
 const muted = <span className="text-slate-ink">--</span>
+const NO_ITEMS: ChecklistItem[] = []
 
 /** Edit mode: the file and items as they were when the tile became editable (or was last saved), and the admin's draft. */
 interface Editing {
@@ -114,7 +115,7 @@ function FileRow({
   /** Global Edit mode (admin only): an open tile is editable in place. */
   canEdit: boolean
 }) {
-  const { state, actions } = useStore()
+  const { itemsOf, actions } = useStore()
   const [editing, setEditing] = useState<Editing | null>(null)
   // Stays true until the close animation ends, so the tile does not shrink around its own body.
   const [wide, setWide] = useState(false)
@@ -126,10 +127,7 @@ function FileRow({
   const tileRef = useRef<HTMLDivElement>(null)
   // Set when the tile's header control had focus as it switched between view and edit shapes.
   const refocus = useRef(false)
-  const items = useMemo(
-    () => (state?.items ?? []).filter((i) => i.fileId === file.id).sort((a, b) => a.order - b.order),
-    [state?.items, file.id],
-  )
+  const items = itemsOf.get(file.id) ?? NO_ITEMS
   const snapshot = (): Editing => ({ initial: file, items, draft: draftOf(file, items) })
   // An open tile is editable while Edit mode is on; turning it off drops unsaved drafts.
   const editable = canEdit && (open || forceOpen)

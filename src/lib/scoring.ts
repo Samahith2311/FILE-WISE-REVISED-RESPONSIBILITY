@@ -140,6 +140,22 @@ export interface Scores {
   overall: number | null
 }
 
+type ScoreState = Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>
+
+/** A file's score carried over from the previous state, or undefined to compute it. */
+type Keep = (fileId: string) => number | null | undefined
+
+/** The files of each domain, in their official order. */
+export function filesByDomain(files: DeptFile[]): Map<DomainId, DeptFile[]> {
+  const map = new Map<DomainId, DeptFile[]>()
+  for (const file of sortFiles(files)) {
+    const list = map.get(file.domain)
+    if (list) list.push(file)
+    else map.set(file.domain, [file])
+  }
+  return map
+}
+
 export function itemsByFile(items: ChecklistItem[]): Map<string, ChecklistItem[]> {
   const map = new Map<string, ChecklistItem[]>()
   for (const item of items) {
@@ -197,16 +213,14 @@ function rollUp(state: Pick<AppState, 'files'>, file: Map<string, number | null>
  * - A file that does not have the period's year in its own list has no score (null).
  * - Container, domain and overall scores follow from the files (see rollUp).
  */
-export function computeScores(
-  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
-  period: Period,
-): Scores {
+export function computeScores(state: ScoreState, period: Period, keep?: Keep): Scores {
   const byFile = itemsByFile(state.items)
   const file = new Map<string, number | null>()
   for (const f of state.files) {
     if (!f.container) {
+      const kept = keep?.(f.id)
       const tracked = state.fileYears[f.id]?.includes(period.ay)
-      file.set(f.id, tracked ? checklistScore(byFile.get(f.id) ?? [], state, period) : null)
+      file.set(f.id, kept !== undefined ? kept : tracked ? checklistScore(byFile.get(f.id) ?? [], state, period) : null)
     }
   }
   return rollUp(state, file)
@@ -217,14 +231,16 @@ export function computeScores(
  * periods' scores (periods with no scorable items are left out), then the same
  * container, domain and overall rules as computeScores.
  */
-export function computeTotals(
-  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
-  current: Period,
-): Scores {
+export function computeTotals(state: ScoreState, current: Period, keep?: Keep): Scores {
   const byFile = itemsByFile(state.items)
   const file = new Map<string, number | null>()
   for (const f of state.files) {
     if (!f.container) {
+      const kept = keep?.(f.id)
+      if (kept !== undefined) {
+        file.set(f.id, kept)
+        continue
+      }
       const items = byFile.get(f.id) ?? []
       file.set(f.id, average(periodsUpTo(state.fileYears[f.id] ?? [], current).map((p) => checklistScore(items, state, p))))
     }
@@ -232,21 +248,63 @@ export function computeTotals(
   return rollUp(state, file)
 }
 
-/** Scores for one period, or the all-years totals for 'all', each computed once per state. Rebuild it when the state changes. */
-export function scoreCache(
-  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>,
-  current: Period,
-): (period: Period | 'all') => Scores {
-  const cache = new Map<string, Scores>()
-  return (period) => {
+/**
+ * Ids of the files whose own score can differ between two states: an item added, removed or
+ * moved, a status changed, or the file's years changed. Compares values, not object
+ * identity, because LocalRepo copies the whole state on every write.
+ */
+export function changedFiles(a: ScoreState, b: ScoreState): Set<string> {
+  const changed = new Set<string>()
+  const before = new Map(a.items.map((i) => [i.id, i.fileId]))
+  const after = new Map(b.items.map((i) => [i.id, i.fileId]))
+  const mark = (fileId: string | undefined) => fileId !== undefined && changed.add(fileId)
+  for (const [id, fileId] of after) {
+    if (before.get(id) !== fileId) {
+      mark(fileId)
+      mark(before.get(id))
+    }
+  }
+  for (const [id, fileId] of before) if (!after.has(id)) mark(fileId)
+  if (a.statuses !== b.statuses) {
+    const markStatus = (key: string) => mark(after.get(key.slice(0, key.indexOf('|'))))
+    for (const key in b.statuses) if (a.statuses[key] !== b.statuses[key]) markStatus(key)
+    for (const key in a.statuses) if (!(key in b.statuses)) markStatus(key)
+  }
+  for (const f of b.files) if (String(a.fileYears[f.id]) !== String(b.fileYears[f.id])) changed.add(f.id)
+  return changed
+}
+
+/** Scores for one period, or the all-years totals for 'all'. */
+export interface ScoreCache {
+  (period: Period | 'all'): Scores
+  state: ScoreState
+  current: Period
+  computed: Map<string, Scores>
+}
+
+/**
+ * Each period is computed once per state; rebuild the cache when the state changes. Pass the
+ * cache of the previous state and only the files that changed are scored again (the domain
+ * and overall averages are then taken from the file scores).
+ */
+export function scoreCache(state: ScoreState, current: Period, previous?: ScoreCache | null): ScoreCache {
+  // Only these are kept from `previous`, so old caches do not pile up in memory.
+  const sameCurrent = !!previous && periodLabel(previous.current) === periodLabel(current)
+  const old = sameCurrent ? previous.computed : undefined
+  const changed = sameCurrent ? changedFiles(previous.state, state) : undefined
+  const computed = new Map<string, Scores>()
+  const get = (period: Period | 'all') => {
     const key = period === 'all' ? 'all' : periodLabel(period)
-    let scores = cache.get(key)
+    let scores = computed.get(key)
     if (!scores) {
-      scores = period === 'all' ? computeTotals(state, current) : computeScores(state, period)
-      cache.set(key, scores)
+      const last = old?.get(key)
+      const keep: Keep | undefined = last && ((id) => (changed!.has(id) ? undefined : last.file.get(id)))
+      scores = period === 'all' ? computeTotals(state, current, keep) : computeScores(state, period, keep)
+      computed.set(key, scores)
     }
     return scores
   }
+  return Object.assign(get, { state, current, computed })
 }
 
 export function sortFiles(files: DeptFile[]): DeptFile[] {

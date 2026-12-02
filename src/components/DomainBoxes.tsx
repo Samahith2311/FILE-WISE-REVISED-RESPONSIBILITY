@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/scoring'
+import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
@@ -8,7 +8,7 @@ import { AddFileForm, AddYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 export function DomainBoxes() {
-  const { state, scoresFor, isAdmin } = useStore()
+  const { state, scoresFor, filesIn, isAdmin } = useStore()
   const scores = scoresFor('all')
   const [adding, setAdding] = useState(false)
   const [openDomain, setOpenDomain] = useState<DomainId | null>(null)
@@ -55,7 +55,7 @@ export function DomainBoxes() {
           <DomainCard
             key={d.id}
             domain={d}
-            files={sortFiles(state.files.filter((f) => f.domain === d.id))}
+            files={filesIn.get(d.id) ?? []}
             scores={scores}
             active={openDomain === d.id}
             onToggle={() => toggle(d.id)}
@@ -102,7 +102,7 @@ export function DomainBoxes() {
                 <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />
               </Lazy>
             )}
-            <FileList files={state.files.filter((f) => f.domain === shown)} query={query} focus={focus} canEdit={canEdit} />
+            <FileList files={filesIn.get(shown) ?? []} query={query} focus={focus} canEdit={canEdit} />
           </section>
         )}
       </Collapse>

@@ -7,6 +7,7 @@ import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '..
 import {
   bandColor,
   bandFor,
+  changedFiles,
   computeScores,
   computeTotals,
   currentPeriod,
@@ -209,6 +210,27 @@ check('score cache computes each period once and returns the same result', () =>
   assert.deepEqual(scoresFor(ODD), computeScores(state, ODD))
   assert.equal(scoresFor('all'), scoresFor('all'))
   assert.deepEqual(scoresFor('all'), computeTotals(state, ODD))
+
+  // A cache built from the previous one rescores only what changed, with the same result.
+  let before = state
+  let last = scoreCache(before, ODD)
+  const step = (change: (s: AppState) => void, expected: string[]) => {
+    const next = structuredClone(before)
+    change(next)
+    assert.deepEqual([...changedFiles(before, next)].sort(), expected)
+    last(ODD)
+    last('all')
+    last = scoreCache(next, ODD, last)
+    assert.deepEqual(last(ODD), computeScores(next, ODD))
+    assert.deepEqual(last('all'), computeTotals(next, ODD))
+    before = next
+  }
+  const item = before.items[0]!
+  step((s) => (s.statuses[statusKey(item.id, ODD)] = 'na'), [item.fileId])
+  step((s) => delete s.statuses[statusKey(item.id, ODD)], [item.fileId])
+  step((s) => s.items.splice(0, 1), [item.fileId])
+  step((s) => (s.fileYears[item.fileId] = []), [item.fileId])
+  step((s) => s.items.push(item), [item.fileId])
 })
 
 console.log('All-years totals')

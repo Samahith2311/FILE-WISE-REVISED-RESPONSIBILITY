@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { auth } from './auth'
-import { currentPeriod, scoreCache, type Scores } from './lib/scoring'
+import { currentPeriod, filesByDomain, itemsByFile, scoreCache, type ScoreCache, type Scores } from './lib/scoring'
 import { repo, type YearToAllResult } from './repo'
 import type {
   AppState,
@@ -8,6 +8,7 @@ import type {
   CriteriaBulkPatch,
   CriterionPatch,
   DeptFile,
+  DomainId,
   Faculty,
   FacultyPatch,
   FilePatch,
@@ -54,6 +55,9 @@ interface Store {
   currentPeriod: Period
   /** Scores for one period, or 'all' for each file's total across its years. Computed once per state. Null until data is loaded. */
   scoresFor(period: Period | 'all'): Scores | null
+  /** Lookups built once per change, so no row filters the whole list. */
+  filesIn: Map<DomainId, DeptFile[]>
+  itemsOf: Map<string, ChecklistItem[]>
   error: string | null
   clearError(): void
   actions: Actions
@@ -99,7 +103,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const current = useMemo(() => currentPeriod(), [])
-  const cache = useMemo(() => (state ? scoreCache(state, current) : null), [state, current])
+  // The previous cache lets a change rescore only the files it touched.
+  const lastCache = useRef<ScoreCache | null>(null)
+  const cache = useMemo(() => (lastCache.current = state ? scoreCache(state, current, lastCache.current) : null), [state, current])
+  const filesIn = useMemo(() => filesByDomain(state?.files ?? []), [state?.files])
+  const itemsOf = useMemo(() => itemsByFile(state?.items ?? []), [state?.items])
 
   const run = useCallback(async <T,>(fn: (actor: User) => Promise<T>): Promise<T | undefined> => {
     if (!user) {
@@ -148,6 +156,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       isAdmin: user?.role === 'admin',
       currentPeriod: current,
       scoresFor: (period) => cache?.(period) ?? null,
+      filesIn,
+      itemsOf,
       error,
       clearError: () => setError(null),
       actions,
@@ -156,7 +166,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       signOut: () => auth.signOut(),
     }),
-    [state, user, current, cache, error, actions],
+    [state, user, current, cache, filesIn, itemsOf, error, actions],
   )
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
