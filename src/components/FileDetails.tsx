@@ -38,7 +38,6 @@ export interface Draft {
   title: string
   description: string
   maintainer: string
-  previousMaintainer: string
   criteria: string
   person: string
   proposed: boolean
@@ -56,7 +55,6 @@ export function draftOf(file: DeptFile, items: ChecklistItem[]): Draft {
     title: file.title,
     description: file.description,
     maintainer: file.maintainer,
-    previousMaintainer: file.previousMaintainer,
     criteria: file.presentedIn.criteria,
     person: file.presentedIn.person,
     proposed: file.presentedIn.proposed,
@@ -74,14 +72,13 @@ export function draftOf(file: DeptFile, items: ChecklistItem[]): Draft {
  */
 export function filePatchOf(initial: DeptFile, draft: Draft): FilePatch {
   const patch: FilePatch = {}
-  const text = (key: 'title' | 'description' | 'maintainer' | 'previousMaintainer') => {
+  const text = (key: 'title' | 'description' | 'maintainer') => {
     const value = draft[key].trim()
     if (value !== initial[key]) patch[key] = value
   }
   text('title')
   text('description')
   text('maintainer')
-  text('previousMaintainer')
   const presentedIn = { criteria: draft.criteria, person: draft.person.trim(), proposed: draft.proposed }
   if (JSON.stringify(presentedIn) !== JSON.stringify(initial.presentedIn)) patch.presentedIn = presentedIn
   if (draft.previousPresentation.trim() !== initial.previousPresentation) patch.previousPresentation = draft.previousPresentation.trim()
@@ -109,15 +106,6 @@ export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Dr
     return (
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         <StaffDatalist />
-        <Field label="Previous maintainer">
-          <input
-            className={inputClass}
-            list={STAFF_LIST_ID}
-            aria-label="Previous maintainer"
-            value={draft.previousMaintainer}
-            onChange={(e) => update({ previousMaintainer: e.target.value })}
-          />
-        </Field>
         <Field label="Previous presentation">
           <input
             className={inputClass}
@@ -162,7 +150,6 @@ export function FileDetails({ file, draft, update }: { file: DeptFile; draft: Dr
 
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Field label="Previous maintainer">{file.previousMaintainer || empty}</Field>
       <Field label="Previous presentation">{file.previousPresentation || empty}</Field>
       <Field label="Related criteria">{file.relatedCriteria.length ? file.relatedCriteria.join(', ') : empty}</Field>
       <Field label="Physical location">{file.physicalLocation || empty}</Field>
