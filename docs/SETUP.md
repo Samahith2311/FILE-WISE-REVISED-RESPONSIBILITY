@@ -101,7 +101,7 @@ Set up Supabase mode first (above). Then:
 
 Free Supabase projects pause after a week without activity, and the deployed app then cannot load data or sign in. Open the Supabase dashboard and press Restore to wake the project up; the data is kept.
 
-The Content-Security-Policy allows only the app itself and `https://*.supabase.co` / `wss://*.supabase.co`. `npm run preview` sends the same headers, so you can test a build under them locally.
+The Content-Security-Policy allows only the app itself and `https://*.supabase.co` / `wss://*.supabase.co` (images may also be `data:` or `blob:`). `npm run preview` sends the same headers, so you can test a build under them locally.
 
 ## How Supabase mode works
 
