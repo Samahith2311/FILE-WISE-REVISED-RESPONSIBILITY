@@ -124,11 +124,14 @@ export function PeriodPicker({
   value,
   currentSem,
   onChange,
+  allowAll = true,
 }: {
   years: string[]
   value: Period | 'all'
   currentSem: Semester
   onChange: (p: Period | 'all') => void
+  /** False where one year and semester is needed. */
+  allowAll?: boolean
 }) {
   const id = useId()
   return (
@@ -145,7 +148,7 @@ export function PeriodPicker({
           onChange(ay === 'all' ? 'all' : { ay, sem: value === 'all' ? currentSem : value.sem })
         }}
       >
-        <option value="all">All years</option>
+        {allowAll && <option value="all">All years</option>}
         {[...years].sort().reverse().map((ay) => (
           <option key={ay} value={ay}>
             AY {ay}
