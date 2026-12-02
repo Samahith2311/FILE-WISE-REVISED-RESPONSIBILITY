@@ -10,6 +10,7 @@
     "seed": "python scripts/build_seed.py",
     "check:scoring": "tsx scripts/check_scoring.ts",
     "check:load": "tsx scripts/check_load.ts",
+    "perf:scoring": "tsx scripts/perf_scoring.ts",
     "seed:sql": "tsx scripts/build_seed_sql.ts",
     "import:local": "tsx scripts/import_local_export.ts",
     "check:sql": "node scripts/check_sql.mjs"
