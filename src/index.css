@@ -14,7 +14,6 @@
 @theme {
   --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-surface: #f7f7f7;
 
   /* Score bands. Text variants are darker where the bar colour fails AA as text. */
   --color-band-green: #1e6b45;
