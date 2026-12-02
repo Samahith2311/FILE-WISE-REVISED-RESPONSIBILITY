@@ -95,8 +95,9 @@ export class SupabaseSarRepo implements SarRepo {
         )
       }, 100)
     }
+    // A new name each time: a channel still closing under the old one would be handed back, already subscribed.
     const channel = this.sb
-      .channel('sar')
+      .channel(`sar-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sar_submissions' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sar_notifications' }, refresh)
       // Also fires after a reconnect, which covers changes missed while offline.
@@ -238,7 +239,8 @@ export class SupabaseSarRepo implements SarRepo {
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       const url = path.split('/').map(encodeURIComponent).join('/')
-      xhr.open('POST', `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/${BUCKET}/${url}`)
+      const base = import.meta.env.VITE_SUPABASE_URL!.replace(/\/+$/, '')
+      xhr.open('POST', `${base}/storage/v1/object/${BUCKET}/${url}`)
       xhr.setRequestHeader('authorization', `Bearer ${data.session!.access_token}`)
       xhr.setRequestHeader('apikey', import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY!)
       xhr.setRequestHeader('x-upsert', 'false')
