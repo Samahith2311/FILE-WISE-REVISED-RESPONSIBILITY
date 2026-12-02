@@ -3,6 +3,7 @@ import { ATTENTION_THRESHOLD, roundScore, sortFiles, type Scores } from '../lib/
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { AddFileForm } from './AdminForms'
+import { FileChipsPanel, usePeek } from './DomainFilesPanel'
 import { FileList, type FileFocus } from './FileList'
 import { BandLabel, bandBg, Button, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
@@ -26,6 +27,11 @@ export function DomainBoxes() {
     setFocus(null)
   }
 
+  // A chip in a domain box's files panel: opens that domain (without closing it if it is open).
+  const openFromChip = (id: DomainId) => {
+    if (openDomain !== id) toggle(id)
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -37,6 +43,7 @@ export function DomainBoxes() {
             scores={scores}
             active={openDomain === d.id}
             onToggle={() => toggle(d.id)}
+            onOpenFile={() => openFromChip(d.id)}
           />
         ))}
       </div>
@@ -71,7 +78,8 @@ export function DomainBoxes() {
 
 /**
  * One domain at a glance: score, a dot per file coloured by band, and counts. A click
- * anywhere on the card opens the domain; the main button gives keyboard access.
+ * anywhere on the card opens the domain; the main button gives keyboard access. Hover,
+ * keyboard focus or the touch "Files" toggle shows a panel of file chips under the card.
  */
 function DomainCard({
   domain,
@@ -79,12 +87,14 @@ function DomainCard({
   scores,
   active,
   onToggle,
+  onOpenFile,
 }: {
   domain: Domain
   files: DeptFile[]
   scores: Scores
   active: boolean
   onToggle: () => void
+  onOpenFile: (fileId: string) => void
 }) {
   const score = scores.domain[domain.id]
   const scoreOf = (f: DeptFile) => scores.file.get(f.id) ?? null
@@ -93,53 +103,84 @@ function DomainCard({
   const inProgress = rounded.filter((r) => r > 0 && r < 100).length
   const notStarted = rounded.filter((r) => r === 0).length
   const attention = rounded.filter((r) => r < ATTENTION_THRESHOLD).length
+  const peek = usePeek()
+  const panelId = `domain-files-${domain.id}`
 
   return (
-    <div
-      onClick={onToggle}
-      className={`cursor-pointer rounded-2xl border bg-white p-4 transition ${
-        active ? 'border-coral-ink ring-1 ring-coral-ink' : 'border-sand hover:border-sand-strong'
-      }`}
-    >
-      <button
-        type="button"
-        aria-expanded={active}
-        aria-controls="domain-panel"
-        className="block w-full rounded-md text-left focus-ring-light"
+    <div ref={peek.ref} className="relative" {...peek.handlers}>
+      <div
+        onClick={onToggle}
+        className={`h-full cursor-pointer border bg-white p-4 transition ${peek.open ? 'rounded-t-2xl' : 'rounded-2xl'} ${
+          active ? 'border-coral-ink ring-1 ring-coral-ink' : peek.open ? 'border-sand-strong' : 'border-sand hover:border-sand-strong'
+        }`}
       >
-        <span className="flex items-start justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="text-4xl font-semibold leading-none text-coral-ink">{domain.id}</span>
-            <span className="min-w-0">
-              <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold leading-tight text-midnight" title={`${domain.name} files`}>
-                {domain.name} files
-              </span>
-              <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-ink">
-                {domain.range} &middot; {files.length} files
+        <button
+          type="button"
+          aria-expanded={active}
+          aria-controls="domain-panel"
+          className="block w-full rounded-md text-left focus-ring-light"
+        >
+          <span className="flex items-start justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="text-4xl font-semibold leading-none text-coral-ink">{domain.id}</span>
+              <span className="min-w-0">
+                <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold leading-tight text-midnight" title={`${domain.name} files`}>
+                  {domain.name} files
+                </span>
+                <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-ink">
+                  {domain.range} &middot; {files.length} files
+                </span>
               </span>
             </span>
+            <Pct score={score} className="text-3xl leading-none" />
           </span>
-          <Pct score={score} className="text-3xl leading-none" />
-        </span>
-        <ProgressBar score={score} className="mt-3" />
-        <span className="mt-1 flex items-baseline justify-between gap-2">
-          <BandLabel score={score} className="whitespace-nowrap" />
-          <span className="whitespace-nowrap text-xs text-slate-ink">All years</span>
-        </span>
-      </button>
+          <ProgressBar score={score} className="mt-3" />
+          <span className="mt-1 flex items-baseline justify-between gap-2">
+            <BandLabel score={score} className="whitespace-nowrap" />
+            <span className="whitespace-nowrap text-xs text-slate-ink">All years</span>
+          </span>
+        </button>
 
-      <div className="mt-3 flex flex-wrap gap-1">
-        {files.map((f) => {
-          const label = `${f.code} · ${pctText(scoreOf(f))}`
-          return <span key={f.id} role="img" aria-label={label} title={label} className={`h-2.5 w-2.5 rounded-sm ${bandBg(scoreOf(f))}`} />
-        })}
+        <div className="mt-3 flex flex-wrap gap-1">
+          {files.map((f) => {
+            const label = `${f.code} · ${pctText(scoreOf(f))}`
+            return <span key={f.id} role="img" aria-label={label} title={label} className={`h-2.5 w-2.5 rounded-sm ${bandBg(scoreOf(f))}`} />
+          })}
+        </div>
+
+        <div className="mt-2 flex items-start justify-between gap-2">
+          <p className="text-xs text-slate-ink">
+            {complete} complete &middot; {inProgress} in progress &middot; {notStarted} not started
+            {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
+          </p>
+          {/* Touch screens have no hover: this toggle opens the same panel. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              peek.toggle()
+            }}
+            aria-expanded={peek.open}
+            aria-controls={panelId}
+            className="hidden shrink-0 items-center rounded-full border border-midnight px-2.5 py-1 text-xs font-semibold text-midnight focus-ring-light [@media(hover:none)]:inline-flex"
+          >
+            Files
+          </button>
+        </div>
       </div>
-
-      <p className="mt-2 text-xs text-slate-ink">
-        {complete} complete &middot; {inProgress} in progress &middot; {notStarted} not started
-        {attention > 0 && <span className="font-semibold text-coral-ink"> &middot; {attention} need attention</span>}
-      </p>
-
+      {peek.open && (
+        <FileChipsPanel
+          id={panelId}
+          label={`${domain.name} files, ${files.length} files`}
+          files={files}
+          scores={scores}
+          active={active}
+          onPick={(fileId) => {
+            peek.dismiss()
+            onOpenFile(fileId)
+          }}
+        />
+      )}
     </div>
   )
 }

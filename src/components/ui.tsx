@@ -27,6 +27,21 @@ export function bandBg(score: number | null): string {
   return BAR[bandColor(score)]
 }
 
+// Filled chips that carry text: white on green, blue and crimson, midnight on amber (all above 6:1).
+// No data uses cream-deep with midnight text and a sand-strong edge, since slate on cream-deep is under 4.5:1.
+const CHIP: Record<BandColor, string> = {
+  green: 'bg-band-green text-white',
+  blue: 'bg-band-blue text-white',
+  amber: 'bg-band-amber text-midnight',
+  red: 'bg-band-red text-white',
+  grey: 'bg-cream-deep text-midnight ring-1 ring-inset ring-sand-strong',
+}
+
+/** Fill and text classes for a chip that shows a label on a score's band colour. */
+export function bandChip(score: number | null): string {
+  return CHIP[bandColor(score)]
+}
+
 export function pctText(score: number | null): string {
   const r = roundScore(score)
   return r === null ? '--' : `${r}%`
