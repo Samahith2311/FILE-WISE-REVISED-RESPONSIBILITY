@@ -288,6 +288,7 @@ export function FileChips({
             )
           })}
         </ul>
+        <p className="mt-1 shrink-0 px-1 text-[11px] text-slate-ink">Hover a file for details. Click to open.</p>
       </div>
       {preview && (
         <div
