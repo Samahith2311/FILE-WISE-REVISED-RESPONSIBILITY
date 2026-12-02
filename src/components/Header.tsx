@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 import { useStore } from '../store'
-import { BACKEND } from '../lib/supabase'
-import { ExportButton, Lazy } from './lazy'
 import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
 
 /** Thin midnight strip above everything. */
@@ -33,7 +31,7 @@ function Brand() {
 }
 
 export function Header({ children }: { children?: ReactNode }) {
-  const { state, user, isAdmin, scoresFor, signOut } = useStore()
+  const { user, isAdmin, scoresFor, signOut } = useStore()
   // The shell shows as soon as someone is signed in; the score fills in with the data.
   if (!user) return null
   const overall = scoresFor('all')?.overall ?? null
@@ -73,14 +71,6 @@ export function Header({ children }: { children?: ReactNode }) {
                 <p className="text-xs text-mist">QAR / NBA file tracking</p>
               </div>
             </div>
-
-            {state && isAdmin && BACKEND === 'local' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Lazy>
-                  <ExportButton />
-                </Lazy>
-              </div>
-            )}
 
             {/* Cream card, like the landing readiness card, so the band colours keep their contrast. */}
             <div className="w-48 rounded-xl bg-cream px-3 py-2 text-midnight">
