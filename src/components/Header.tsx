@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { auth } from '../auth'
 import { NOTIFICATION_LIMIT } from '../repo/SarRepo'
 import { useSar } from '../sarStore'
 import { useStore } from '../store'
-import { BandLabel, Badge, Button, Pct, ProgressBar } from './ui'
+import { ChangePassword } from './ChangePassword'
+import { BandLabel, Badge, Button, Chevron, Pct, ProgressBar } from './ui'
 
 /** Thin midnight strip above everything. */
 export function TopStrip() {
@@ -66,8 +68,92 @@ function Bell({ onClick, onDark = false }: { onClick: () => void; onDark?: boole
   )
 }
 
+/** The signed-in person. With passwords to change (not in the demo), their name opens a menu. */
+function UserMenu() {
+  const { user, isAdmin } = useStore()
+  const [open, setOpen] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [changed, setChanged] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      trigger.current?.focus()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  if (!user) return null
+  const who = (
+    <>
+      <span className="block truncate text-sm font-semibold leading-tight" title={user.name}>
+        {user.name}
+      </span>
+      <Badge tone={isAdmin ? 'dark' : 'outline'}>{isAdmin ? 'Admin' : 'View only'}</Badge>
+    </>
+  )
+  if (!auth.changePassword) return <div className="min-w-0 text-right">{who}</div>
+
+  return (
+    <div ref={box} className="relative min-w-0">
+      <button
+        ref={trigger}
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        className="flex max-w-full items-center gap-1 rounded-lg px-1.5 py-0.5 hover:bg-cream-deep/60 focus-ring-light"
+      >
+        <span className="min-w-0 text-right">{who}</span>
+        <Chevron open={open} />
+      </button>
+      <div
+        id={menuId}
+        hidden={!open}
+        className="absolute right-0 top-full z-30 mt-1 whitespace-nowrap rounded-xl border border-sand-strong bg-white p-1 shadow-lg"
+      >
+        <Button
+          variant="ghost"
+          onClick={() => {
+            // Focus returns here when the dialog closes.
+            trigger.current?.focus()
+            setOpen(false)
+            setChanged(false)
+            setChanging(true)
+          }}
+        >
+          Change password
+        </Button>
+      </div>
+      {changing && <ChangePassword onClose={() => setChanging(false)} onChanged={() => setChanged(true)} />}
+      {changed && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border-l-4 border-band-green bg-midnight px-4 py-2 text-sm text-cream shadow-lg"
+        >
+          Password changed.
+          <button type="button" onClick={() => setChanged(false)} className="rounded text-mist underline hover:text-cream focus-ring-dark">
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Header({ children, onNotifications }: { children?: ReactNode; onNotifications: () => void }) {
-  const { user, isAdmin, scoresFor, signOut } = useStore()
+  const { user, scoresFor, signOut } = useStore()
   // The shell shows as soon as someone is signed in; the score fills in with the data.
   if (!user) return null
   const overall = scoresFor('all')?.overall ?? null
@@ -80,12 +166,7 @@ export function Header({ children, onNotifications }: { children?: ReactNode; on
           <Brand />
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Bell onClick={onNotifications} />
-            <div className="min-w-0 text-right">
-              <p className="truncate text-sm font-semibold leading-tight" title={user.name}>
-                {user.name}
-              </p>
-              <Badge tone={isAdmin ? 'dark' : 'outline'}>{isAdmin ? 'Admin' : 'View only'}</Badge>
-            </div>
+            <UserMenu />
             <Button variant="secondary" onClick={() => void signOut()}>
               Sign out
             </Button>

@@ -1,5 +1,6 @@
 /** Task and SAR status rules. Run: npm run check:tasks */
 import assert from 'node:assert/strict'
+import { passwordProblem } from '../src/lib/password.ts'
 import { fileProblem, itemState, safeFileName, type SarSubmission } from '../src/lib/sar.ts'
 import { facultyTasks, needsReupload, pendingFiles } from '../src/lib/tasks.ts'
 import type { AppState, DeptFile } from '../src/types.ts'
@@ -80,4 +81,6 @@ for (const [name, size] of [['a.html', 1], ['a.svg', 1], ['a.zip', 1], ['a.exe',
 }
 assert.equal(safeFileName('../Réport (final) v2.1.DOCX'), 'Report-final-v2-1.docx')
 assert.equal(safeFileName('अ.pdf'), 'file.pdf')
+const refused = (next: string) => passwordProblem(next, 'old-secret-1', 'Gagan Prasad', 'gagan.cse@example.edu') !== null
+assert.deepEqual(['short12', 'old-secret-1', ' gagan prasad ', 'GAGAN.CSE', 'a-new-secret'].map(refused), [true, true, true, true, false])
 console.log('All task checks passed.')

@@ -34,6 +34,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Reports:** Needs attention, Criteria, Faculty, People, printable QAR sheet, Activity log.
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
+- **Change password** (Supabase mode): open the menu under your name in the header. It asks for the current password, needs at least 8 characters for the new one and keeps you signed in. The demo has no such menu.
 
 ## SAR Report
 

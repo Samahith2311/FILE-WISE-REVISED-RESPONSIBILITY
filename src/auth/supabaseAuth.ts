@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { passwordProblem } from '../lib/password'
 import type { User } from '../types'
 import type { AuthService } from './AuthService'
 
@@ -39,6 +40,23 @@ export class SupabaseAuth implements AuthService {
     const { error } = await this.sb.auth.signOut({ scope: 'local' })
     this.set(null)
     if (error) throw new Error(error.message)
+  }
+
+  async changePassword(current: string, next: string): Promise<void> {
+    const { data } = await this.sb.auth.getSession()
+    const email = data.session?.user.email
+    if (!email || !this.user) throw new Error('Sign in again to change your password.')
+    const problem = passwordProblem(next, current, this.user.name, email)
+    if (problem) throw new Error(problem)
+    // Proves the person at the keyboard knows the current password. A failure keeps the session.
+    const check = await this.sb.auth.signInWithPassword({ email, password: current })
+    if (check.error) {
+      throw new Error(check.error.code === 'invalid_credentials' ? 'The current password is wrong.' : check.error.message)
+    }
+    const { error } = await this.sb.auth.updateUser({ password: next })
+    if (error) {
+      throw new Error(error.code === 'weak_password' ? `The new password is too weak. ${error.message}` : error.message)
+    }
   }
 
   onChange(listener: (user: User | null) => void): () => void {
