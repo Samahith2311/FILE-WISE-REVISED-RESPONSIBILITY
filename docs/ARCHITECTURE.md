@@ -67,7 +67,7 @@ The department maintains 112 accreditation files, each owned by a faculty member
 A web dashboard that:
 
 - lists every file in the official order (D01–D12, D13 containing A01–A52, D14–D33, then P01–P28);
-- keeps a checklist per file, with a status per item for every academic year and semester (Completed, Partial, Not completed, N/A);
+- keeps a checklist per file, with a status per item for every academic year and semester (Completed, Not completed, N/A; older data may still hold Partial), with an optional remark per item and period;
 - calculates completion percentages for each file, each domain (D, A, P) and the department overall, and classifies them into score bands;
 - lets the single admin edit everything, while two view-only accounts see every change **live**, without refreshing;
 - produces reports: files needing attention, criteria-wise and faculty-wise views, a printable QAR sheet and a full activity log.
@@ -129,10 +129,10 @@ Each layer depends only on the layer below it. No component imports a repository
 | Module | File(s) | Description |
 |--------|---------|-------------|
 | Login | `LoginScreen.tsx`, `auth/*` | Email + password sign-in. The role (admin/viewer) is read from the `profiles` table, never from user-editable metadata |
-| Files dashboard | `DomainBoxes.tsx` | Three domain cards (D, A, P) with all-years score, band, one coloured dot per file, counts of complete / in-progress / not-started files and the three lowest files |
+| Files dashboard | `DomainBoxes.tsx`, `DomainFilesPanel.tsx` | Three domain cards (D, A, P) with all-years score, band, one coloured dot per file and counts of complete / in-progress / not-started files. Hover, keyboard focus or the touch *Files* toggle opens a panel of file chips with preview cards; a chip opens and focuses its file |
 | File tiles | `FileList.tsx`, `FileDetails.tsx` | Compact tile per file (code, title, one-line description, score). Expands to full details, the file's years and a checklist per period. D13 expands into the A files |
-| Checklist and remarks | `Checklist.tsx` | Status chips per item and period; a remark per file and period; *All completed* / *All N/A* shortcuts for the admin |
-| Inline editing | `FileList.tsx`, `FileDetails.tsx` | One Edit button per file turns every field into an input in place; Save sends only changed fields |
+| Checklist and remarks | `Checklist.tsx` | Status chips per item and period (a legacy Partial shows read-only); a remark per item and period and one per file and period; *All completed* / *All N/A* shortcuts for the admin |
+| Settings and inline editing | `AdminForms.tsx`, `FileList.tsx`, `FileDetails.tsx` | Admin-only Settings menu: *Edit* makes every open file editable in place (Save sends only changed fields), *Add year* adds a year to every file in one step, *Add file* |
 | Needs attention | `Insights.tsx` | Files scoring below 70%, lowest first |
 | Criteria / People / Faculty | `Insights.tsx`, `FacultyView.tsx`, `CriteriaAdmin.tsx` | Criteria-wise and person-wise readiness; admin tools to rename or reassign faculty and bulk-edit criteria |
 | QAR sheet | `QarSheet.tsx` | Printable sheet in the format of the department's QAR form |
@@ -159,13 +159,13 @@ Each layer depends only on the layer below it. No component imports a repository
 | `files` | `id` (unique `code`) | One row per tracked file with all its attributes: domain, order, title, description, maintainers, presentation criteria, related criteria, physical location, notes |
 | `file_years` | `file_id, ay` | The academic years in which each file is tracked |
 | `checklist_items` | `id` | Checklist items of a file, in order, with an optional note and a *repeating* flag |
-| `item_status` | `item_id, ay, sem` | Status of one item in one period. A missing row means *Not completed* |
+| `item_status` | `item_id, ay, sem` | Status of one item in one period, and its optional remark (`remark`, up to 500 characters). A missing row means *Not completed* |
 | `file_remarks` | `file_id, ay, sem` | The admin's remark on a file for one period, usually explaining why it is incomplete |
 | `faculty` | `id` (unique `name`) | Staff list used for suggestions, renaming and reassignment |
 | `criteria` | `id` (C1–C9) | Criterion titles and coordinators |
 | `activity_log` | `id` | Append-only audit trail written by triggers |
 
-**Integrity rules enforced by the database:** file codes must match `D01`, `A08`, `P08.1` style; the domain must match the code's first letter; criteria must be C1–C9; semesters must be Odd or Even; statuses must be one of four values; deleting a file cascades to its items, statuses, remarks and years.
+**Integrity rules enforced by the database:** file codes must match `D01`, `A08`, `P08.1` style; the domain must match the code's first letter; criteria must be C1–C9; semesters must be Odd or Even; statuses must be one of four values (Partial is still allowed for older rows); an item remark is 1 to 500 characters; deleting a file cascades to its items, statuses, remarks and years.
 
 ### 7.3 Scoring model
 
@@ -173,7 +173,7 @@ Each layer depends only on the layer below it. No component imports a repository
 
 *Figure 4 – How completion percentages are derived.*
 
-- Item weights: Completed = 1, Partial = 0.5, Not completed = 0, **N/A is excluded** from the average.
+- Item weights: Completed = 1, Not completed = 0, **N/A is excluded** from the average. Partial is no longer offered; an older Partial still counts 0.5.
 - **Period score** of a file = average of its item weights in that period.
 - **File total** = average of its period scores across its own years, up to the current period. Periods with nothing to score are left out.
 - **D13** = average of the A files' totals. **Domain** = average of its files' totals. **Overall** = average of D and P (A is counted once, through D13).

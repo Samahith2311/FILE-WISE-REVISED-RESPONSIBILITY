@@ -25,12 +25,12 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 
 ## Features
 
-- **Domain dashboard:** D, A and P cards with the all-years score, band, one coloured dot per file, counts of complete / in-progress / not-started files and the three lowest files.
+- **Domain dashboard:** D, A and P cards with the all-years score, band, one coloured dot per file and counts of complete / in-progress / not-started files. Hovering or focusing a card opens a panel of file chips coloured by band, each with a preview card; clicking a chip opens that file.
 - **File tiles:** compact tile per file (code, title, one-line description, score) that expands to full details, the file's own academic years and a checklist per semester.
-- **Checklist statuses:** Completed, Partial, Not completed and N/A for each item in each period, with *All completed* / *All N/A* shortcuts.
-- **Remarks:** the admin records why a file is incomplete, per year and semester.
-- **Per-file years:** each file keeps its own list of academic years (2022-23 onwards); the admin adds or removes years per file.
-- **Inline editing:** one Edit button per file turns every field into an input in place.
+- **Checklist statuses:** Completed, Not completed and N/A for each item in each period, with *All completed* / *All N/A* shortcuts. Older data may still hold Partial, shown read-only as *Partial (legacy)*.
+- **Remarks:** the admin records why a file is incomplete, per year and semester, and can add a short remark (up to 500 characters) to any checklist item.
+- **Per-file years:** each file keeps its own list of academic years (2022-23 onwards). The admin adds a year to every file at once (*Settings, Add year*) and removes a year from one file in Edit mode.
+- **Settings (admin only):** *Edit* turns on inline editing for every open file, *Add year* and *Add file*.
 - **Reports:** Needs attention, Criteria, Faculty, People, printable QAR sheet, Activity log.
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
@@ -40,7 +40,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 | Status | Weight |
 |--------|--------|
 | Completed | 1 |
-| Partial | 0.5 |
+| Partial (legacy, no longer offered) | 0.5 |
 | Not completed | 0 |
 | N/A | left out of the average |
 
