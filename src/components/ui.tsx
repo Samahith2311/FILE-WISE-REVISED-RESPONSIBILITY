@@ -165,17 +165,20 @@ export function Button({
   variant = 'secondary',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'onDark' }) {
+  // Coral always carries midnight text (white on coral fails contrast).
   const variants = {
-    primary: 'bg-navy text-white hover:bg-navy-deep disabled:bg-stone-400',
-    secondary: 'border border-stone-300 bg-white text-navy-deep hover:border-orange hover:bg-surface disabled:text-stone-400 disabled:hover:border-stone-300',
-    danger: 'border border-rose-200 bg-white text-band-red hover:bg-rose-50',
-    ghost: 'text-stone-700 hover:bg-surface hover:text-navy',
+    primary: 'bg-coral text-midnight hover:bg-coral/85 disabled:bg-sand disabled:text-slate-ink focus-ring-light',
+    secondary:
+      'border border-midnight bg-transparent text-midnight hover:bg-cream-deep/60 disabled:border-sand-strong disabled:text-slate-ink disabled:hover:bg-transparent focus-ring-light',
+    danger: 'border border-band-red bg-white text-band-red hover:bg-band-red/8 focus-ring-light',
+    ghost: 'text-midnight hover:bg-cream-deep/60 disabled:text-slate-ink focus-ring-light',
+    onDark: 'border border-cream/60 text-cream hover:bg-cream/10 focus-ring-dark',
   }
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-1 disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${variants[variant]} ${className}`}
       {...props}
     >
       {children}
