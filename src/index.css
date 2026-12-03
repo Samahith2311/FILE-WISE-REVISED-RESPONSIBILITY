@@ -2,7 +2,7 @@
 
 /*
  * Self-hosted fonts (bundled by Vite, served from our own origin; no CSP change). Only the
- * four weights in use, woff2 only. index.html preloads 500, the landing heading's weight.
+ * three weights in use, woff2 only. index.html preloads 600, the login heading's weight.
  */
 @font-face {
   font-family: "Inter Tight";
@@ -21,12 +21,6 @@
   font-weight: 600;
   font-display: swap;
   src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-600-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Inter Tight";
-  font-weight: 700;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/inter-tight/files/inter-tight-latin-700-normal.woff2") format("woff2");
 }
 
 /*
@@ -48,8 +42,6 @@
   --color-coral: #ff6b5b;
   /* Small coral text and focus rings on cream. */
   --color-coral-ink: #b8402f;
-  /* Small coral text on midnight. */
-  --color-coral-soft: #ffb3aa;
   /* SAR upload links: 6.7:1 on white, 6.3:1 on #f7f7f7. */
   --color-link: #1d4ed8;
   /* Muted text on cream. */
@@ -127,13 +119,6 @@
   input[type="checkbox"],
   input[type="radio"] {
     accent-color: var(--color-midnight);
-  }
-}
-
-/* Smooth in-page anchor scrolling on the landing page only. */
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.landing-page) {
-    scroll-behavior: smooth;
   }
 }
 

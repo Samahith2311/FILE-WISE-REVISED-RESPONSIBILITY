@@ -194,7 +194,7 @@ export function Header({ children, onNotifications }: { children?: ReactNode; on
 
             <Bell onClick={onNotifications} onDark />
 
-            {/* Cream card, like the landing readiness card, so the band colours keep their contrast. */}
+            {/* Cream card, so the band colours keep their contrast. */}
             <div className="w-48 rounded-xl bg-cream px-3 py-2 text-midnight">
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-slate-ink">
