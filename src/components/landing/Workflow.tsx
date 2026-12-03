@@ -4,7 +4,7 @@ const STEPS = [
   { title: 'Open a file', body: 'Find it by code, title or maintainer and open its year.' },
   { title: 'Tick the checklist', body: 'Mark each item completed, not done or N/A.' },
   { title: 'Explain the gaps', body: 'Add a remark where a file is not yet complete.' },
-  { title: 'Present in the SAR', body: 'Use the criteria view and SAR sheet when the audit comes.' },
+  { title: 'Present in the SAR', body: 'Use the criteria view when the audit comes.' },
 ]
 
 export function Workflow() {

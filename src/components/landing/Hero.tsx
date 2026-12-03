@@ -12,7 +12,6 @@ const FEATURES = [
   { title: 'Scores across all years', note: 'Each file tracked from 2022-23' },
   { title: 'Remarks on gaps', note: 'Why a file is not complete' },
   { title: 'Live for every viewer', note: 'No refresh needed' },
-  { title: 'Print-ready SAR sheet', note: 'For the internal audit' },
 ]
 
 function ReadinessCard() {

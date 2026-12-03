@@ -3,12 +3,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'
-import { ActivityLog, CriteriaView, FacultyView, Lazy, Notifications, QarSheet, SarReport } from './components/lazy'
+import { ActivityLog, CriteriaView, FacultyView, Lazy, Notifications, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
 import { useStore } from './store'
 import type { DeptFile } from './types'
 
-type View = 'files' | 'criteria' | 'faculty' | 'qar' | 'activity' | 'sar' | 'notifications'
+type View = 'files' | 'criteria' | 'faculty' | 'activity' | 'sar' | 'notifications'
 
 /** Links between views: the file a link asked for, and how to ask. */
 interface Nav {
@@ -20,7 +20,6 @@ const VIEWS: Array<{ id: View; label: string; render: (nav: Nav) => ReactNode }>
   { id: 'files', label: 'Files', render: ({ target }) => <DomainBoxes initialFile={target} /> },
   { id: 'criteria', label: 'Criteria', render: () => <CriteriaView /> },
   { id: 'faculty', label: 'Faculty', render: () => <FacultyView /> },
-  { id: 'qar', label: 'SAR sheet', render: () => <QarSheet /> },
   { id: 'activity', label: 'Activity log', render: () => <ActivityLog /> },
   { id: 'sar', label: 'SAR Report', render: () => <SarReport /> },
   { id: 'notifications', label: 'Notifications', render: ({ openFile }) => <Notifications onOpenFile={openFile} /> },
