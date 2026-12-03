@@ -4,6 +4,7 @@ import { checkSemesters, checkYearLabel } from '../repo/shared'
 import { useStore } from '../store'
 import type { DeptFile, DomainId, Semester } from '../types'
 import { StaffDatalist } from './FileDetails'
+import { searchMatches } from './FileList'
 import { Button, inputClass } from './ui'
 
 export interface SettingsItem {
@@ -157,6 +158,202 @@ export function SettingsMenu({ items }: { items: SettingsItem[] }) {
         </div>
       )}
     </div>
+  )
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/**
+ * Settings > Delete files: pick files by the toolbar's search rules and a domain filter, then
+ * confirm by typing DELETE. All of them are deleted in one step, or none. A container (D13 holds
+ * the A files) is listed but cannot be picked. `onDone` gets how many were deleted, or nothing
+ * when the dialog closed without deleting.
+ */
+export function DeleteFilesDialog({ onDone }: { onDone: (deleted?: number) => void }) {
+  const { state, filesIn, actions, error } = useStore()
+  const ref = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
+  const [domain, setDomain] = useState<DomainId | 'all'>('all')
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [confirming, setConfirming] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const deleted = useRef<number | undefined>(undefined)
+  const titleId = useId()
+
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+
+  // D, A, P, each in its official order. A file deleted meanwhile (another tab) drops out of the selection.
+  const all = state?.domains.flatMap((d) => filesIn.get(d.id) ?? []) ?? []
+  const shown = all.filter((f) => (domain === 'all' || f.domain === domain) && searchMatches(f, query))
+  const chosen = all.filter((f) => selected.has(f.id))
+
+  function toggle(id: string, on: boolean) {
+    setSelected((cur) => {
+      const next = new Set(cur)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  async function remove() {
+    setBusy(true)
+    setFailed(false)
+    const n = await actions.deleteFiles(chosen.map((f) => f.id))
+    setBusy(false)
+    if (n === undefined) {
+      setFailed(true)
+      return
+    }
+    deleted.current = n
+    ref.current?.close()
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={() => onDone(deleted.current)}
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-sand-strong bg-white p-5 text-midnight shadow-lg backdrop:bg-midnight/40"
+    >
+      <h2 id={titleId} className="font-semibold">
+        Delete files
+      </h2>
+      {!confirming ? (
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="search"
+              autoFocus
+              className={inputClass}
+              placeholder="Search by code, title or person"
+              aria-label="Search files"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Escape clears the search first; a second Escape closes the dialog.
+                if (e.key === 'Escape' && query) {
+                  e.preventDefault()
+                  setQuery('')
+                }
+              }}
+            />
+            <select className={`${inputClass} sm:w-48`} aria-label="Domain" value={domain} onChange={(e) => setDomain(e.target.value as DomainId | 'all')}>
+              <option value="all">All domains</option>
+              {state?.domains.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.id}: {d.name} files
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              className="text-xs"
+              onClick={() => setSelected((cur) => new Set([...cur, ...shown.filter((f) => !f.container).map((f) => f.id)]))}
+            >
+              Select all shown
+            </Button>
+            <Button variant="ghost" className="text-xs" onClick={() => setSelected(new Set())}>
+              Clear selection
+            </Button>
+            <p role="status" className="ml-auto text-sm font-semibold">
+              {chosen.length} selected
+            </p>
+          </div>
+          {shown.length === 0 ? (
+            <p className="rounded-xl border border-sand px-3 py-6 text-center text-sm text-slate-ink">No files match.</p>
+          ) : (
+            <ul aria-label="Files" className="max-h-[45vh] divide-y divide-sand overflow-y-auto rounded-xl border border-sand">
+              {shown.map((f) => (
+                <li key={f.id}>
+                  <label className={`flex items-start gap-3 px-3 py-2 ${f.container ? 'bg-cream-light' : 'cursor-pointer hover:bg-cream'}`}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={selected.has(f.id)}
+                      disabled={!!f.container}
+                      onChange={(e) => toggle(f.id, e.target.checked)}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="font-semibold">{f.code}</span>
+                        <span className="min-w-0 truncate text-sm" title={f.title}>
+                          {f.title}
+                        </span>
+                      </span>
+                      <span className="block truncate text-xs text-slate-ink" title={f.maintainer}>
+                        {f.container ? `Holds the ${f.container} files, so it cannot be deleted.` : f.maintainer || '--'}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => ref.current?.close()}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={chosen.length === 0}
+              onClick={() => {
+                setTyped('')
+                setFailed(false)
+                setConfirming(true)
+              }}
+            >
+              Review {plural(chosen.length, 'file')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm font-semibold">Delete {plural(chosen.length, 'file')} permanently?</p>
+          <p className="max-h-32 overflow-y-auto break-words rounded-lg border border-sand bg-cream-light px-3 py-2 text-sm">
+            {chosen.map((f) => f.code).join(', ')}
+          </p>
+          <p className="text-xs text-slate-ink">
+            Each file is deleted with its checklist items, statuses, remarks and years. This cannot be undone.
+          </p>
+          <label className="block text-sm">
+            Type DELETE to confirm
+            <input
+              autoFocus
+              className={`${inputClass} mt-1`}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          {failed && error && (
+            <p role="alert" className="text-sm text-band-red">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+              Back
+            </Button>
+            <Button
+              variant="danger"
+              className="bg-band-red! text-white! hover:bg-band-red/90! disabled:opacity-50"
+              disabled={typed.trim() !== 'DELETE' || busy || chosen.length === 0}
+              onClick={() => void remove()}
+            >
+              {busy ? 'Deleting' : `Delete ${plural(chosen.length, 'file')} permanently`}
+            </Button>
+          </div>
+        </div>
+      )}
+    </dialog>
   )
 }
 

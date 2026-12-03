@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, searchMatches, type FileFocus } from './FileList'
-import { AddFileForm, AddYearDialog, Lazy, SettingsMenu } from './lazy'
+import { AddFileForm, AddYearDialog, DeleteFilesDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 /** `initialFile` opens its domain and tile when the view is entered from a link elsewhere. */
@@ -21,6 +21,14 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   const [editMode, setEditMode] = useState(false)
   const canEdit = isAdmin && editMode
   const [addingYear, setAddingYear] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  // A short result line after Delete files, cleared after a few seconds.
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 5000)
+    return () => clearTimeout(timer)
+  }, [notice])
   // Keep the last domain rendered while the panel animates closed.
   const lastDomain = useRef<DomainId | null>(null)
   if (openDomain) lastDomain.current = openDomain
@@ -86,6 +94,9 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
         </div>
         {isAdmin && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <p role="status" className="text-sm font-semibold text-midnight empty:hidden">
+              {notice}
+            </p>
             {canEdit && <Badge tone="dark">Edit on</Badge>}
             <Lazy>
               <SettingsMenu
@@ -93,9 +104,18 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
                   { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
                   { label: 'Add year', onSelect: () => setAddingYear(true) },
                   { label: 'Add file', onSelect: () => setAdding(true) },
+                  { label: 'Delete files', onSelect: () => setDeleting(true) },
                 ]}
               />
               {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
+              {deleting && (
+                <DeleteFilesDialog
+                  onDone={(n) => {
+                    setDeleting(false)
+                    if (n !== undefined) setNotice(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`)
+                  }}
+                />
+              )}
             </Lazy>
           </div>
         )}
