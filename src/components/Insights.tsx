@@ -2,8 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { CRITERIA } from '../data/criteria'
 import { HONORIFIC, nameKey, splitPeople } from '../lib/faculty'
 import { BulkCriteriaEditor, CriterionForm } from './CriteriaAdmin'
-import { ATTENTION_THRESHOLD, average } from '../lib/scoring'
-import { needsAttention } from '../lib/tasks'
+import { average } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Period } from '../types'
 import { BandLabel, Chevron, Collapse, Pct, PeriodPicker, ProgressBar } from './ui'
@@ -60,30 +59,6 @@ export function useScoredFiles(period: Period | 'all') {
         .filter((f) => !f.container)
         .map((file) => ({ file, score: scores?.file.get(file.id) ?? null })),
     [state?.files, scores],
-  )
-}
-
-export function NeedsAttention() {
-  const [period, picker] = useViewPeriod()
-  const scored = useScoredFiles(period)
-  const list = needsAttention(scored)
-
-  return (
-    <Panel
-      title="Needs attention"
-      subtitle={`${list.length} files below ${ATTENTION_THRESHOLD}%, lowest first. Files with no scorable items are not listed.`}
-      aside={picker}
-    >
-      {list.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-slate-ink">Every scored file is at {ATTENTION_THRESHOLD}% or above.</p>
-      ) : (
-        <ul className="divide-y divide-sand">
-          {list.map(({ file, score }) => (
-            <FileLine key={file.id} file={file} score={score} />
-          ))}
-        </ul>
-      )}
-    </Panel>
   )
 }
 

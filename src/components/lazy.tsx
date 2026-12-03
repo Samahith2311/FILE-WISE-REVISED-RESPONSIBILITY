@@ -4,7 +4,6 @@ import { Component, lazy, Suspense, type ReactNode } from 'react'
 export const ActivityLog = lazy(() => import('./ActivityLog').then((m) => ({ default: m.ActivityLog })))
 export const FacultyView = lazy(() => import('./FacultyView').then((m) => ({ default: m.FacultyView })))
 export const QarSheet = lazy(() => import('./QarSheet').then((m) => ({ default: m.QarSheet })))
-export const NeedsAttention = lazy(() => import('./Insights').then((m) => ({ default: m.NeedsAttention })))
 export const CriteriaView = lazy(() => import('./Insights').then((m) => ({ default: m.CriteriaView })))
 export const PeopleView = lazy(() => import('./Insights').then((m) => ({ default: m.PeopleView })))
 export const SarReport = lazy(() => import('./SarReport').then((m) => ({ default: m.SarReport })))
