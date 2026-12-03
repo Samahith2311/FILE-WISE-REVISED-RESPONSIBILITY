@@ -18,9 +18,8 @@ export function StaffDatalist() {
 }
 
 export function presentedInText(file: DeptFile): string {
-  const { criteria, person, proposed } = file.presentedIn
-  const text = [criteria, person].filter(Boolean).join(', ')
-  return text ? `${text}${proposed ? ' (proposed)' : ''}` : ''
+  const { criteria, person } = file.presentedIn
+  return [criteria, person].filter(Boolean).join(', ')
 }
 
 /** A checklist item while the file is being edited. `id` is null for an item not saved yet. */
@@ -39,7 +38,8 @@ export interface Draft {
   maintainer: string
   criteria: string
   person: string
-  proposed: boolean
+  /** Email the people added or removed on this save. Never stored. */
+  notify: boolean
   items: DraftItem[]
 }
 
@@ -52,7 +52,7 @@ export function draftOf(file: DeptFile, items: ChecklistItem[]): Draft {
     maintainer: file.maintainer,
     criteria: file.presentedIn.criteria,
     person: file.presentedIn.person,
-    proposed: file.presentedIn.proposed,
+    notify: false,
     items: items.map((i) => ({ key: i.id, id: i.id, label: i.label, note: i.note, repeating: i.repeating })),
   }
 }
@@ -70,7 +70,8 @@ export function filePatchOf(initial: DeptFile, draft: Draft): FilePatch {
   text('title')
   text('description')
   text('maintainer')
-  const presentedIn = { criteria: draft.criteria, person: draft.person.trim(), proposed: draft.proposed }
+  // The stored proposed flag is kept as it is: the form no longer edits it.
+  const presentedIn = { criteria: draft.criteria, person: draft.person.trim(), proposed: initial.presentedIn.proposed }
   if (JSON.stringify(presentedIn) !== JSON.stringify(initial.presentedIn)) patch.presentedIn = presentedIn
   return patch
 }
@@ -101,10 +102,20 @@ export function PresentedInInputs({ draft, update }: { draft: Draft; update: Upd
         value={draft.person}
         onChange={(e) => update({ person: e.target.value })}
       />
+      <NotifyCheckbox checked={draft.notify} onChange={(notify) => update({ notify })} />
+    </span>
+  )
+}
+
+/** The one-time choice to email the people added or removed by a save. */
+export function NotifyCheckbox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <span className="block">
       <label className="flex items-center gap-1.5 text-xs text-midnight">
-        <input type="checkbox" checked={draft.proposed} onChange={(e) => update({ proposed: e.target.checked })} />
-        Proposed
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        Notify
       </label>
+      <span className="block text-xs text-slate-ink">Send a notification to the people added to or removed from this file when you save.</span>
     </span>
   )
 }

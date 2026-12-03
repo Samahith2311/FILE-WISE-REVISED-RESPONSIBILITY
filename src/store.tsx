@@ -23,8 +23,8 @@ import type {
 } from './types'
 
 export interface Actions {
-  /** Resolves true when saved. */
-  updateFile(fileId: string, patch: FilePatch): Promise<boolean>
+  /** Resolves true when saved. `notify` emails the people the change adds or removes (see Repo). */
+  updateFile(fileId: string, patch: FilePatch, notify: boolean): Promise<boolean>
   setStatus(itemId: string, period: Period, status: ItemStatus): Promise<void>
   /** Resolves true when saved. An empty remark removes it. */
   setRemark(fileId: string, period: Period, remark: string): Promise<boolean>
@@ -128,7 +128,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const actions = useMemo<Actions>(
     () => ({
-      updateFile: async (id, patch) => (await run((u) => repo.updateFile(id, patch, u).then(() => true))) ?? false,
+      updateFile: async (id, patch, notify) => (await run((u) => repo.updateFile(id, patch, u, notify).then(() => true))) ?? false,
       setStatus: (itemId, period, status) => run((u) => repo.setStatus(itemId, period, status, u)),
       setRemark: async (fileId, period, remark) =>
         (await run((u) => repo.setRemark(fileId, period, remark, u).then(() => true))) ?? false,

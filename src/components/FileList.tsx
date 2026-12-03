@@ -340,7 +340,7 @@ async function applyEdit(fileId: string, { initial, items, draft }: Editing, act
 
   const patch = filePatchOf(base, draft)
   if (Object.keys(patch).length) {
-    if (!(await actions.updateFile(fileId, patch))) return left()
+    if (!(await actions.updateFile(fileId, patch, draft.notify))) return left()
     base = { ...base, ...patch }
   }
 

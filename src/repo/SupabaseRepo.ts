@@ -136,12 +136,15 @@ export class SupabaseRepo implements Repo {
     }
   }
 
-  async updateFile(fileId: string, patch: FilePatch, actor: User): Promise<void> {
+  async updateFile(fileId: string, patch: FilePatch, actor: User, notify: boolean): Promise<void> {
     const keys = Object.keys(patch) as Array<keyof FilePatch>
     if (keys.length === 0) return
     this.guard(actor)
+    // A plain update sends no email; only the RPC turns notification on for its transaction.
     const row = await this.one<FileRow>(
-      this.sb.from('files').update({ ...filePatchToRow(patch), updated_at: new Date().toISOString() }).eq('id', fileId).select(),
+      notify
+        ? this.sb.rpc('update_file_notify', { p_file_id: fileId, p_patch: filePatchToRow(patch) })
+        : this.sb.from('files').update({ ...filePatchToRow(patch), updated_at: new Date().toISOString() }).eq('id', fileId).select(),
     )
     this.apply('files', row)
   }

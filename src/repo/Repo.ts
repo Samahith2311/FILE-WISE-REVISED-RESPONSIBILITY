@@ -48,7 +48,11 @@ export interface Repo {
   /** Calls `listener` with the new state after any change, from this tab or another. Returns an unsubscribe function. */
   subscribe(listener: (state: AppState) => void): () => void
 
-  updateFile(fileId: string, patch: FilePatch, actor: User): Promise<void>
+  /**
+   * `notify` emails the people this change adds or removes; without it the change is silent.
+   * Never stored. Local mode sends no email and ignores it.
+   */
+  updateFile(fileId: string, patch: FilePatch, actor: User, notify: boolean): Promise<void>
   setStatus(itemId: string, period: Period, status: ItemStatus, actor: User): Promise<void>
   /** Sets the remark on a file for one period. An empty remark (after trimming) removes it. */
   setRemark(fileId: string, period: Period, remark: string, actor: User): Promise<void>
