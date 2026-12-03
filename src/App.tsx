@@ -62,11 +62,11 @@ export default function App() {
   }, [user])
 
   if (!user) {
-    const go = (login: boolean) => {
-      setShowLogin(login)
+    const signInClicked = () => {
+      setShowLogin(true)
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
-    return showLogin ? <LoginScreen onBack={() => go(false)} /> : <LandingPage onSignIn={() => go(true)} />
+    return showLogin ? <LoginScreen /> : <LandingPage onSignIn={signInClicked} />
   }
 
   const current = VIEWS.find((v) => v.id === view) ?? VIEWS[0]!
