@@ -159,7 +159,21 @@ function SearchResults({ query, focus, canEdit }: { query: string; focus: FileFo
       <p role="status" className="border-b border-sand px-4 py-3 text-sm font-semibold text-midnight">
         {matches.length === 0 ? `No files match "${query.trim()}".` : `${matches.length} ${matches.length === 1 ? 'file matches' : 'files match'}`}
       </p>
-      {matches.length > 0 && <FileList files={matches} focus={focus} canEdit={canEdit} />}
+      {state?.domains.map((d) => {
+        const files = matches.filter((f) => f.domain === d.id)
+        if (files.length === 0) return null
+        return (
+          <div key={d.id} className="border-t border-sand first-of-type:border-t-0">
+            <h3 className="flex items-baseline justify-between gap-2 px-4 py-2 text-sm font-semibold text-midnight">
+              {d.name} files
+              <span className="text-xs font-normal text-slate-ink">
+                {files.length} {files.length === 1 ? 'match' : 'matches'}
+              </span>
+            </h3>
+            <FileList files={files} focus={focus} canEdit={canEdit} />
+          </div>
+        )
+      })}
     </section>
   )
 }
