@@ -707,6 +707,23 @@ await as(TEACHER2, async () => {
 })
 ok('a teacher uploads only pending rows for themselves, only on uploadable items, and cannot change a status or touch other rows')
 
+// The live database was seeded before every leaf took files; the migration alone must bring it level.
+const TABLE_LEAVES = ['1.5', '4.1', '4.2', '4.3', '4.4', '4.5', '4.6', '5.2', '5.3', '5.5']
+const allNodes = async () => (await db.query('select * from public.sar_nodes order by code')).rows
+const seeded = await allNodes()
+const leafSql = readFileSync(join(dir, '20261203001700_sar_all_leaves_uploadable.sql'), 'utf8')
+// Rolled back, so these uploads leave no rows, notifications or mail behind.
+await db.exec('begin')
+await db.exec(`update public.sar_nodes set uploadable = false, info = 'old' where code in ('${TABLE_LEAVES.join("', '")}')`)
+await db.exec(leafSql)
+await db.exec(leafSql)
+assert.deepEqual(await allNodes(), seeded)
+await as(VIEWER, async () => {
+  for (const [i, item] of TABLE_LEAVES.entries()) await db.exec(upload(100 + i, { item }))
+})
+await db.exec('rollback')
+ok('the all-leaves migration matches the seed, is safe to run twice, and the ten table sections take uploads')
+
 const notes = async (user) => (await db.query(`select kind, message from public.sar_notifications where user_id = '${user}' order by message, kind`)).rows
 const submitted = { kind: 'submitted', message: 'Viewer one uploaded 1.1.1 - please review' }
 assert.deepEqual(await notes(ADMIN), [submitted, submitted, submitted])
