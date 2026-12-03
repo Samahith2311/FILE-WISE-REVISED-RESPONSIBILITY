@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { periodLabel, periodsUpTo, remarkKey, sortFiles, sortYears } from '../lib/scoring'
+import { filePeriods, periodLabel, periodStarted, remarkKey, sortFiles, sortYears } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
@@ -428,6 +428,7 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
   const { state, currentPeriod } = useStore()
   if (!state) return null
   const years = sortYears(state.fileYears[file.id] ?? [], true)
+  const all = filePeriods(state, file.id)
 
   return (
     <section>
@@ -437,7 +438,7 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
         <ul className="divide-y divide-sand overflow-hidden rounded-xl border border-sand bg-white">
           {years.flatMap((ay) => {
             // A year that has not started yet has no periods, but still shows so it can be removed.
-            const periods = periodsUpTo([ay], currentPeriod)
+            const periods = all.filter((p) => p.ay === ay && periodStarted(p, currentPeriod))
             return [
               <YearHeading key={ay} fileId={file.id} ay={ay} canRemove={edit !== null} />,
               ...(periods.length === 0

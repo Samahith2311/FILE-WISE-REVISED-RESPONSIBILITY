@@ -5,7 +5,7 @@
 import type { AppState, DeptFile, Period } from '../types'
 import { hasPerson } from './faculty'
 import type { SarNode, SarSubmission } from './sar'
-import { ATTENTION_THRESHOLD, getStatus, roundScore } from './scoring'
+import { ATTENTION_THRESHOLD, getStatus, hasPeriod, roundScore } from './scoring'
 
 export interface FileTask {
   file: DeptFile
@@ -22,7 +22,7 @@ export interface FileTask {
  * linked to a faculty member.
  */
 export function facultyTasks(
-  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'faculty'>,
+  state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'fileYearSemesters' | 'faculty'>,
   facultyId: string | null,
   period: Period,
   scores: Map<string, number | null>,
@@ -31,7 +31,7 @@ export function facultyTasks(
   if (!person) return null
   return state.files
     .flatMap((file): FileTask[] => {
-      if (file.container || !state.fileYears[file.id]?.includes(period.ay)) return []
+      if (file.container || !hasPeriod(state, file.id, period)) return []
       const maintaining = hasPerson(file.maintainer, person.name)
       const presenting = hasPerson(file.presentedIn.person, person.name)
       if (!maintaining && !presenting) return []

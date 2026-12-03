@@ -244,6 +244,15 @@ await as(ADMIN, async () => {
     await logged(`delete from public.file_years where file_id = 'A14' and ay in ('2022-23', '2023-24')`),
     [entry('Removed years 2022-23, 2023-24 from A14', 'A14')],
   )
+  // semesters: both unless given; only Odd, Even or both, in that order
+  assert.deepEqual((await one(`select semesters from public.file_years where file_id = 'A13' and ay = '2026-27'`)).semesters, ['Odd', 'Even'])
+  for (const bad of ['{}', '{Even,Odd}', '{Odd,Odd}', '{Summer}']) {
+    await rejects(`update public.file_years set semesters = '${bad}' where file_id = 'A13' and ay = '2026-27'`, '23514')
+  }
+  await rejects(`update public.file_years set semesters = null where file_id = 'A13' and ay = '2026-27'`, '23502')
+  for (const ok of ['{Odd}', '{Even}', '{Odd,Even}']) {
+    await db.exec(`update public.file_years set semesters = '${ok}' where file_id = 'A13' and ay = '2026-27'`)
+  }
   for (const sql of LOG_WRITES.slice(0, 4)) await rejects(sql, '42501')
 })
 

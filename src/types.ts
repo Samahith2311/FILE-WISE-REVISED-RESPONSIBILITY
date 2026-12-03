@@ -84,6 +84,8 @@ export interface AppState {
   academicYears: string[]
   /** File id to the academic years the file is tracked in, sorted. Container files have none. */
   fileYears: Record<string, string[]>
+  /** Keyed `${fileId}|${ay}`: the semesters a file tracks in that year. A missing key means both. */
+  fileYearSemesters: Record<string, Semester[]>
   domains: Domain[]
   files: DeptFile[]
   items: ChecklistItem[]

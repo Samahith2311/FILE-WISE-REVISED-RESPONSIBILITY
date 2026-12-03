@@ -61,6 +61,7 @@ export interface RemarkRow {
 export interface FileYearRow {
   file_id: string
   ay: string
+  semesters: Semester[]
 }
 
 export interface ActivityRow {
@@ -85,7 +86,7 @@ export const COLUMNS = {
   checklist_items: 'id, file_id, sort_order, label, repeating, note, template',
   item_status: 'item_id, ay, sem, status, remark',
   file_remarks: 'file_id, ay, sem, remark',
-  file_years: 'file_id, ay',
+  file_years: 'file_id, ay, semesters',
   activity_log: 'id, at, who, what, file_id, file_codes',
 } as const
 

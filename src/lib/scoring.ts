@@ -59,14 +59,50 @@ export function sortYears(years: string[], newestFirst = false): string[] {
   })
 }
 
-/** Every year times Odd and Even, newest first, leaving out periods after `current`. */
-export function periodsUpTo(academicYears: string[], current: Period): Period[] {
-  return sortYears(academicYears, true)
-    .flatMap((ay): Period[] => [
-      { ay, sem: 'Even' },
-      { ay, sem: 'Odd' },
-    ])
-    .filter((p) => p.ay < current.ay || (p.ay === current.ay && (p.sem === 'Odd' || current.sem === 'Even')))
+/**
+ * Whether `period` has started by `current`: Odd starts in August of the year a label starts
+ * with, Even in the February after (SEMESTER_MONTHS). A label without a leading year counts
+ * as started.
+ */
+export function periodStarted(period: Period, current: Period): boolean {
+  const y = yearStart(period.ay)
+  const now = yearStart(current.ay)
+  if (y === null || now === null) return true
+  return y < now || (y === now && (period.sem === 'Odd' || current.sem === 'Even'))
+}
+
+export const SEMESTERS: Semester[] = ['Odd', 'Even']
+
+export function yearKey(fileId: string, ay: string): string {
+  return `${fileId}|${ay}`
+}
+
+/** The semesters a file tracks in one of its years: those chosen when the year was added, or both. */
+export function semestersOf(state: Pick<AppState, 'fileYearSemesters'>, fileId: string, ay: string): Semester[] {
+  return state.fileYearSemesters[yearKey(fileId, ay)] ?? SEMESTERS
+}
+
+/** Records a file year's semesters in `map`, which it changes. Both (the default) is kept as no entry. */
+export function putSemesters(map: Record<string, Semester[]>, fileId: string, ay: string, semesters: Semester[]): void {
+  const key = yearKey(fileId, ay)
+  const chosen = SEMESTERS.filter((s) => semesters.includes(s))
+  if (chosen.length === SEMESTERS.length) delete map[key]
+  else map[key] = chosen
+}
+
+type YearState = Pick<AppState, 'fileYears' | 'fileYearSemesters'>
+
+/** A file's periods, newest first: each of its years with that year's semesters, Even before Odd. */
+export function filePeriods(state: YearState, fileId: string): Period[] {
+  return sortYears(state.fileYears[fileId] ?? [], true).flatMap((ay) => {
+    const sems = semestersOf(state, fileId, ay)
+    return (['Even', 'Odd'] as const).filter((sem) => sems.includes(sem)).map((sem) => ({ ay, sem }))
+  })
+}
+
+/** Whether the file tracks this period: it has the year, and the year has the semester. */
+export function hasPeriod(state: YearState, fileId: string, period: Period): boolean {
+  return !!state.fileYears[fileId]?.includes(period.ay) && semestersOf(state, fileId, period.ay).includes(period.sem)
 }
 
 export function periodLabel(period: Period): string {
@@ -161,7 +197,7 @@ export interface Scores {
   overall: number | null
 }
 
-type ScoreState = Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears'>
+type ScoreState = Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'fileYearSemesters'>
 
 /** A file's score carried over from the previous state, or undefined to compute it. */
 type Keep = (fileId: string) => number | null | undefined
@@ -231,7 +267,7 @@ function rollUp(state: Pick<AppState, 'files'>, file: Map<string, number | null>
  * Rules:
  * - completed = 1, not completed = 0, N/A is excluded; a legacy partial still counts 0.5.
  * - File % = average of its scorable items (null if none).
- * - A file that does not have the period's year in its own list has no score (null).
+ * - A file that does not track the period (its year, or that semester of it) has no score (null).
  * - Container, domain and overall scores follow from the files (see rollUp).
  */
 export function computeScores(state: ScoreState, period: Period, keep?: Keep): Scores {
@@ -240,7 +276,7 @@ export function computeScores(state: ScoreState, period: Period, keep?: Keep): S
   for (const f of state.files) {
     if (!f.container) {
       const kept = keep?.(f.id)
-      const tracked = state.fileYears[f.id]?.includes(period.ay)
+      const tracked = hasPeriod(state, f.id, period)
       file.set(f.id, kept !== undefined ? kept : tracked ? checklistScore(byFile.get(f.id) ?? [], state, period) : null)
     }
   }
@@ -248,9 +284,9 @@ export function computeScores(state: ScoreState, period: Period, keep?: Keep): S
 }
 
 /**
- * Every file's total across all its own years up to `current`: the average of its
- * periods' scores (periods with no scorable items are left out), then the same
- * container, domain and overall rules as computeScores.
+ * Every file's total across its own periods that have started by `current`: the average of
+ * their scores (periods with no scorable items are left out), then the same container,
+ * domain and overall rules as computeScores. Upcoming periods do not count.
  */
 export function computeTotals(state: ScoreState, current: Period, keep?: Keep): Scores {
   const byFile = itemsByFile(state.items)
@@ -263,7 +299,8 @@ export function computeTotals(state: ScoreState, current: Period, keep?: Keep): 
         continue
       }
       const items = byFile.get(f.id) ?? []
-      file.set(f.id, average(periodsUpTo(state.fileYears[f.id] ?? [], current).map((p) => checklistScore(items, state, p))))
+      const started = filePeriods(state, f.id).filter((p) => periodStarted(p, current))
+      file.set(f.id, average(started.map((p) => checklistScore(items, state, p))))
     }
   }
   return rollUp(state, file)
@@ -292,6 +329,11 @@ export function changedFiles(a: ScoreState, b: ScoreState): Set<string> {
     for (const key in a.statuses) if (!(key in b.statuses)) markStatus(key)
   }
   for (const f of b.files) if (String(a.fileYears[f.id]) !== String(b.fileYears[f.id])) changed.add(f.id)
+  if (a.fileYearSemesters !== b.fileYearSemesters) {
+    const markYear = (key: string) => changed.add(key.slice(0, key.indexOf('|')))
+    for (const key in b.fileYearSemesters) if (String(a.fileYearSemesters[key]) !== String(b.fileYearSemesters[key])) markYear(key)
+    for (const key in a.fileYearSemesters) if (!(key in b.fileYearSemesters)) markYear(key)
+  }
   return changed
 }
 

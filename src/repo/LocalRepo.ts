@@ -1,5 +1,5 @@
 import { applyBulkCriteria, applyReassign, applyRename, nameKey } from '../lib/faculty'
-import { defaultFileYears, remarkKey, sortYears, STATUS_LABELS, statusKey } from '../lib/scoring'
+import { defaultFileYears, remarkKey, sortYears, STATUS_LABELS, statusKey, yearKey } from '../lib/scoring'
 import type {
   ActivityEntry,
   AppState,
@@ -177,7 +177,7 @@ export class LocalRepo implements Repo {
       s.files = s.files.filter((f) => f.id !== fileId)
       s.items = s.items.filter((i) => i.fileId !== fileId)
       dropStatuses(s, itemIds)
-      for (const key of Object.keys(s.remarks)) if (key.startsWith(`${fileId}|`)) delete s.remarks[key]
+      for (const map of [s.remarks, s.fileYearSemesters]) for (const key of Object.keys(map)) if (key.startsWith(`${fileId}|`)) delete map[key]
       delete s.fileYears[fileId]
       renumber(s, file.domain)
       return { what: `Deleted file ${file.code} "${file.title}"` }
@@ -201,6 +201,7 @@ export class LocalRepo implements Repo {
       const years = s.fileYears[fileId] ?? []
       if (!years.includes(ay)) throw new Error(`${file.code} does not have ${ay}.`)
       s.fileYears[fileId] = years.filter((y) => y !== ay)
+      delete s.fileYearSemesters[yearKey(fileId, ay)]
       return { what: `Removed year ${ay} from ${file.code}`, fileId }
     })
   }

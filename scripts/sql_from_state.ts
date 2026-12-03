@@ -1,4 +1,5 @@
 /** Turns an AppState into SQL for Supabase. Used by build_seed_sql.ts. */
+import { semestersOf } from '../src/lib/scoring'
 import { fileToRow, itemToRow } from '../src/repo/supabaseMap'
 import type { AppState } from '../src/types'
 
@@ -22,10 +23,22 @@ function insert(table: string, rows: Array<Record<string, Val>>, tail: string): 
   return out.join('\n')
 }
 
-function fileYearRows(s: AppState, years: Set<string>, fileIds: Set<string>) {
+/** The seed leaves semesters to the column default (both); replace keeps each year's own. */
+function fileYearRows(s: AppState, years: Set<string>, fileIds: Set<string>, withSemesters: boolean): Array<Record<string, Val>> {
   return Object.entries(s.fileYears ?? {}).flatMap(([file_id, ays]) =>
-    fileIds.has(file_id) ? ays.filter((ay) => years.has(ay)).map((ay) => ({ file_id, ay })) : [],
+    fileIds.has(file_id)
+      ? ays
+          .filter((ay) => years.has(ay))
+          .map((ay): Record<string, Val> => (withSemesters ? { file_id, ay, semesters: semestersOf(s, file_id, ay) } : { file_id, ay }))
+      : [],
   )
+}
+
+/** Splits `${id}|${ay}|${sem}`; the year label may itself hold a "|". */
+function splitKey(key: string): [string, string, string] {
+  const first = key.indexOf('|')
+  const last = key.lastIndexOf('|')
+  return [key.slice(0, first), key.slice(first + 1, last), key.slice(last + 1)]
 }
 
 /**
@@ -58,7 +71,7 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
     insert('faculty', s.faculty.map((f) => ({ id: f.id, name: f.name, designation: f.designation, active: f.active })), tail),
     insert('criteria', s.criteria.map((c) => ({ id: c.id, title: c.title, coordinator: c.coordinator })), tail),
     insert('files', s.files.map((f) => ({ ...fileToRow(f) })), tail),
-    insert('file_years', fileYearRows(s, new Set(s.academicYears), fileIds), tail),
+    insert('file_years', fileYearRows(s, new Set(s.academicYears), fileIds, mode === 'replace'), tail),
     insert('checklist_items', s.items.map((i) => ({ ...itemToRow(i) })), tail),
   )
 
@@ -68,13 +81,13 @@ export function stateToSql(s: AppState, mode: 'seed' | 'replace'): string {
     const itemRemarks = s.itemRemarks ?? {}
     const keys = [...new Set([...Object.keys(s.statuses), ...Object.keys(itemRemarks)])]
     const statuses = keys.flatMap((key) => {
-      const [item_id = '', ay = '', sem = ''] = key.split('|')
+      const [item_id, ay, sem] = splitKey(key)
       const row = { item_id, ay, sem, status: s.statuses[key] ?? 'not_completed', remark: itemRemarks[key] ?? null }
       return itemIds.has(item_id) && years.has(ay) ? [row] : []
     })
     parts.push(insert('item_status', statuses, ''))
     const remarks = Object.entries(s.remarks ?? {}).flatMap(([key, remark]) => {
-      const [file_id = '', ay = '', sem = ''] = key.split('|')
+      const [file_id, ay, sem] = splitKey(key)
       return fileIds.has(file_id) && years.has(ay) ? [{ file_id, ay, sem, remark }] : []
     })
     parts.push(insert('file_remarks', remarks, ''))

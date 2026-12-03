@@ -2,7 +2,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } 
 // Named import: the build keeps only this key, not the whole seed.
 import { domains } from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
-import { defaultFileYears, remarkKey, sortYears, statusKey } from '../lib/scoring'
+import { defaultFileYears, putSemesters, remarkKey, sortYears, statusKey, yearKey } from '../lib/scoring'
 import type {
   AppState,
   ChecklistItem,
@@ -381,11 +381,17 @@ export class SupabaseRepo implements Repo {
     const remarkMap: Record<string, string> = {}
     for (const r of remarks) remarkMap[remarkKey(r.file_id, { ay: r.ay, sem: r.sem })] = r.remark
     const fileYears: Record<string, string[]> = {}
-    for (const r of fileYearRows) (fileYears[r.file_id] ??= []).push(r.ay)
+    const fileYearSemesters: Record<string, Semester[]> = {}
+    for (const r of fileYearRows) {
+      ;(fileYears[r.file_id] ??= []).push(r.ay)
+      putSemesters(fileYearSemesters, r.file_id, r.ay, r.semesters)
+    }
+    for (const id in fileYears) fileYears[id] = sortYears(fileYears[id]!)
     return {
       version: STATE_VERSION,
-      academicYears: years.map((y) => y.ay),
+      academicYears: sortYears(years.map((y) => y.ay)),
       fileYears,
+      fileYearSemesters,
       domains: domains as Domain[],
       files: files.map(toFile),
       items: items.map(toItem),
@@ -519,6 +525,9 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
         itemRemarks: dropStatuses(s.itemRemarks, gone),
         remarks: row ? s.remarks : Object.fromEntries(Object.entries(s.remarks).filter(([k]) => !k.startsWith(`${id}|`))),
         fileYears: row ? s.fileYears : Object.fromEntries(Object.entries(s.fileYears).filter(([k]) => k !== id)),
+        fileYearSemesters: row
+          ? s.fileYearSemesters
+          : Object.fromEntries(Object.entries(s.fileYearSemesters).filter(([k]) => !k.startsWith(`${id}|`))),
       }
       break
     }
@@ -567,7 +576,10 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       const fileId = String(key.file_id)
       const ay = String(key.ay)
       const rest = (s.fileYears[fileId] ?? []).filter((y) => y !== ay)
-      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? sortYears([...rest, ay]) : rest } }
+      const fileYearSemesters = { ...s.fileYearSemesters }
+      if (row) putSemesters(fileYearSemesters, fileId, ay, (row as FileYearRow).semesters)
+      else delete fileYearSemesters[yearKey(fileId, ay)]
+      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? sortYears([...rest, ay]) : rest }, fileYearSemesters }
       break
     }
     case 'academic_years': {

@@ -1,7 +1,7 @@
 import seed from '../data/seed.json'
 import type { AppState, ChecklistItem, Criterion, DeptFile, Domain, Faculty } from '../types'
 
-export const STATE_VERSION = 6
+export const STATE_VERSION = 7
 
 /** Every file except containers starts with the seed's five years. */
 function seedFileYears(files: DeptFile[]): Record<string, string[]> {
@@ -15,6 +15,7 @@ export function initialState(): AppState {
     version: STATE_VERSION,
     academicYears: [...seed.academicYears],
     fileYears: seedFileYears(seed.files as DeptFile[]),
+    fileYearSemesters: {},
     domains: seed.domains as Domain[],
     files: seed.files as DeptFile[],
     items: seed.items as ChecklistItem[],
@@ -54,6 +55,10 @@ export function migrate(saved: AppState): AppState | null {
   if (s.version === 5) {
     // Checklist items gained their own remarks.
     s = { ...s, version: 6, itemRemarks: s.itemRemarks ?? {} }
+  }
+  if (s.version === 6) {
+    // A file year can track Odd, Even or both; every existing one keeps both.
+    s = { ...s, version: 7, fileYearSemesters: s.fileYearSemesters ?? {} }
   }
   return s.version === STATE_VERSION ? s : null
 }

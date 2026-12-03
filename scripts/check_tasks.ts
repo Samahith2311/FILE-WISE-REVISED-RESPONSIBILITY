@@ -11,7 +11,7 @@ const items = (fileId: string, n: number) => Array.from({ length: n }, (_, i) =>
 const period = { ay: '2026-27', sem: 'Odd' as const }
 const key = (item: string) => `${item}|2026-27|Odd`
 
-const state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'faculty'> = {
+const state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'fileYearSemesters' | 'faculty'> = {
   faculty: [
     { id: 'f1', name: 'Akshatha M', designation: '', active: true },
     { id: 'f2', name: 'Mr. Sharath', designation: '', active: true },
@@ -36,6 +36,7 @@ const state: Pick<AppState, 'files' | 'items' | 'statuses' | 'fileYears' | 'facu
     [key('NA-1')]: 'na',
   },
   fileYears: { A: ['2026-27'], B: ['2026-27'], DONE: ['2026-27'], NA: ['2026-27'], P: ['2026-27'], OLD: ['2025-26'], S: ['2026-27'] },
+  fileYearSemesters: {},
 }
 const scores = new Map([
   ['A', 50],

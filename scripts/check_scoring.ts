@@ -12,8 +12,11 @@ import {
   computeTotals,
   currentPeriod,
   defaultFileYears,
+  filePeriods,
+  hasPeriod,
   periodLabel,
-  periodsUpTo,
+  periodStarted,
+  putSemesters,
   scoreCache,
   sortYears,
   STATUS_LABELS,
@@ -24,7 +27,7 @@ import {
 import { initialState, migrate } from '../src/repo/initialState'
 import { applyYearToAll, checkItemRemark, checkYearLabel } from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
-import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
+import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../src/types'
 
 const ODD: Period = { ay: '2026-27', sem: 'Odd' }
 const EVEN: Period = { ay: '2026-27', sem: 'Even' }
@@ -72,6 +75,7 @@ function sample(spec: Array<[DeptFile, ItemStatus[]]>, period: Period = ODD): Ap
     version: 1,
     academicYears: ['2026-27'],
     fileYears: Object.fromEntries(spec.filter(([f]) => !f.container).map(([f]) => [f.id, ['2026-27']])),
+    fileYearSemesters: {},
     domains: [],
     files: spec.map(([f]) => f),
     items,
@@ -152,24 +156,43 @@ check('default file years run from 2022-23 to the current year', () => {
   assert.deepEqual(defaultFileYears(new Date(2023, 0, 5)), ['2022-23'])
 })
 
-check('periods newest first, stopping at the current period', () => {
-  const labels = (ps: Period[]) => ps.map(periodLabel)
-  const years = ['2025-26', '2026-27', '2024-25']
-  assert.deepEqual(labels(periodsUpTo(years, { ay: '2026-27', sem: 'Odd' })), [
+const labels = (ps: Period[]) => ps.map(periodLabel)
+/** fileYears and fileYearSemesters for one file F with these years (semesters: both unless given). */
+function yearsOf(years: string[], semesters: Record<string, Semester[]> = {}): Pick<AppState, 'fileYears' | 'fileYearSemesters'> {
+  const fileYearSemesters: Record<string, Semester[]> = {}
+  for (const [ay, sems] of Object.entries(semesters)) putSemesters(fileYearSemesters, 'F', ay, sems)
+  return { fileYears: { F: years }, fileYearSemesters }
+}
+
+check('a file\'s periods: newest first, Even before Odd, each year with its own semesters', () => {
+  assert.deepEqual(labels(filePeriods(yearsOf(['2025-26', '2026-27', '2024-25']), 'F')), [
+    '2026-27 Even',
     '2026-27 Odd',
     '2025-26 Even',
     '2025-26 Odd',
     '2024-25 Even',
     '2024-25 Odd',
   ])
-  assert.deepEqual(labels(periodsUpTo(years, { ay: '2026-27', sem: 'Even' })).slice(0, 2), ['2026-27 Even', '2026-27 Odd'])
+  const mixed = yearsOf(['2025-26', '2026-27', '2024-25'], { '2026-27': ['Odd'], '2024-25': ['Even'], '2025-26': ['Even', 'Odd'] })
+  assert.deepEqual(labels(filePeriods(mixed, 'F')), ['2026-27 Odd', '2025-26 Even', '2025-26 Odd', '2024-25 Even'])
+  assert.deepEqual(mixed.fileYearSemesters, { 'F|2026-27': ['Odd'], 'F|2024-25': ['Even'] }) // both is stored as no entry
+  assert.equal(hasPeriod(mixed, 'F', { ay: '2026-27', sem: 'Even' }), false)
+  assert.equal(hasPeriod(mixed, 'F', { ay: '2026-27', sem: 'Odd' }), true)
+  assert.equal(hasPeriod(mixed, 'G', { ay: '2026-27', sem: 'Odd' }), false)
+  assert.deepEqual(filePeriods(mixed, 'G'), [])
 })
 
-check('a future year in the list changes nothing up to the current period', () => {
-  const years = ['2025-26', '2026-27', '2024-25']
-  const odd: Period = { ay: '2026-27', sem: 'Odd' }
-  assert.deepEqual(periodsUpTo([...years, '2027-28'], odd), periodsUpTo(years, odd))
-  assert.deepEqual(periodsUpTo(['2027-28'], odd), [])
+check('a period has started once its semester begins; a label without a leading year has started', () => {
+  const started = (ay: string, sem: Semester, current: Period = ODD) => periodStarted({ ay, sem }, current)
+  assert.equal(started('2026-27', 'Odd'), true)
+  assert.equal(started('2026-27', 'Even'), false) // February 2027
+  assert.equal(started('2026-27', 'Even', EVEN), true)
+  assert.equal(started('2025-26', 'Even'), true)
+  assert.equal(started('2027-28', 'Odd', EVEN), false) // August 2027
+  assert.equal(started('2027', 'Odd'), false)
+  assert.equal(started('2202-22', 'Odd'), false)
+  assert.equal(started('2026', 'Odd'), true)
+  assert.equal(started('Summer 2028', 'Even'), true)
 })
 
 check('per-period file scores: each period scored on its own statuses', () => {
@@ -231,6 +254,8 @@ check('score cache computes each period once and returns the same result', () =>
   step((s) => (s.statuses[statusKey(item.id, ODD)] = 'na'), [item.fileId])
   step((s) => delete s.statuses[statusKey(item.id, ODD)], [item.fileId])
   step((s) => s.items.splice(0, 1), [item.fileId])
+  step((s) => putSemesters(s.fileYearSemesters, item.fileId, '2026-27', ['Even']), [item.fileId])
+  step((s) => putSemesters(s.fileYearSemesters, item.fileId, '2026-27', ['Odd', 'Even']), [item.fileId])
   step((s) => (s.fileYears[item.fileId] = []), [item.fileId])
   step((s) => s.items.push(item), [item.fileId])
 })
@@ -328,6 +353,24 @@ check('removing a year stops its statuses counting', () => {
   assert.equal(st.statuses[statusKey('A01-i1', Y25_EVEN)], 'completed') // the data is kept
 })
 
+check('Odd-only and Even-only years: only the chosen semester is scored and counted', () => {
+  const st = twoFiles(['2025-26', '2026-27'], ['2025-26', '2026-27'])
+  putSemesters(st.fileYearSemesters, 'A01', '2025-26', ['Odd'])
+  putSemesters(st.fileYearSemesters, 'A02', '2025-26', ['Even'])
+  setBoth(st, 'A01', Y25_ODD, 'completed') // counts
+  setBoth(st, 'A01', Y25_EVEN, 'completed') // not tracked: left out
+  setBoth(st, 'A02', Y25_ODD, 'completed') // not tracked: left out
+  setBoth(st, 'A02', Y25_EVEN, 'na') // all N/A: adds nothing
+  close(totalOf(st, 'A01'), (100 + 0) / 2) // 2025-26 Odd, 2026-27 Odd
+  close(totalOf(st, 'A02'), 0) // 2026-27 Odd only
+  close(computeScores(st, Y25_ODD).file.get('A01'), 100)
+  assert.equal(computeScores(st, Y25_EVEN).file.get('A01'), null)
+  assert.equal(computeScores(st, Y25_ODD).file.get('A02'), null)
+  assert.equal(computeScores(st, Y25_EVEN).file.get('A02'), null) // tracked, but all N/A
+  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2026-27 Even', '2026-27 Odd', '2025-26 Odd'])
+  assert.deepEqual(labels(filePeriods(st, 'A02')), ['2026-27 Even', '2026-27 Odd', '2025-26 Even'])
+})
+
 check('a single period has no score for a file without that year, and the file is left out of averages', () => {
   const st = twoFiles(['2026-27'], ['2025-26', '2026-27'])
   setBoth(st, 'A01', Y25_EVEN, 'completed')
@@ -421,9 +464,19 @@ check('v5 local data gains empty item remarks and keeps its statuses', () => {
   delete old.itemRemarks
   old.statuses['A08-i1|2026-27|Odd'] = 'partial'
   const migrated = migrate(old as unknown as AppState)!
-  assert.equal(migrated.version, 6)
+  assert.equal(migrated.version, initialState().version)
   assert.deepEqual(migrated.itemRemarks, {})
   assert.equal(migrated.statuses['A08-i1|2026-27|Odd'], 'partial')
+})
+check('v6 local data keeps its years, each with both semesters', () => {
+  const old = initialState() as unknown as { version: number; fileYearSemesters?: unknown }
+  old.version = 6
+  delete old.fileYearSemesters
+  const migrated = migrate(old as unknown as AppState)!
+  assert.equal(migrated.version, 7)
+  assert.deepEqual(migrated.fileYearSemesters, {})
+  assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
+  assert.equal(filePeriods(migrated, 'A08').length, 10)
 })
 check('item remarks: trimmed, at most 500 characters, empty removes', () => {
   assert.equal(checkItemRemark('  Signed copy pending '), 'Signed copy pending')
