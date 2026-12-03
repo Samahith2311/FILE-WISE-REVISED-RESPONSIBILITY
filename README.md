@@ -35,6 +35,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
 - **Change password** (Supabase mode): open the menu under your name in the header. It asks for the current password, needs at least 8 characters for the new one and keeps you signed in. The demo has no such menu.
+- **Forgot password** (Supabase mode): a one-time emailed link to set a new password. See [Forgot password](#forgot-password).
 
 ## Roles
 
@@ -287,6 +288,7 @@ npm run check:sql      # every migration, row-level security, triggers and seed 
 npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
 npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
 npm run check:people   # Manage people rules: who may do what, validation, roll-back
+npm run check:reset    # forgot password: link parsing, neutral message, cooldown, password rules
 npm run perf:scoring   # time spent computing scores on the full data set
 ```
 
