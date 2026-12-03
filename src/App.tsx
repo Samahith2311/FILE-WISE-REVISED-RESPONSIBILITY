@@ -3,12 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'
-import { ActivityLog, CriteriaView, FacultyView, Lazy, Notifications, SarReport } from './components/lazy'
+import { ActivityLog, CriteriaView, FacultyView, Lazy, ManagePeople, Notifications, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
+import { isSuperAdmin } from './lib/roles'
 import { useStore } from './store'
 import type { DeptFile } from './types'
 
-type View = 'files' | 'criteria' | 'faculty' | 'activity' | 'sar' | 'notifications'
+type View = 'files' | 'criteria' | 'faculty' | 'activity' | 'sar' | 'notifications' | 'accounts'
 
 /** Links between views: the file a link asked for, and how to ask. */
 interface Nav {
@@ -16,13 +17,14 @@ interface Nav {
   openFile: (file: DeptFile) => void
 }
 
-const VIEWS: Array<{ id: View; label: string; render: (nav: Nav) => ReactNode }> = [
+const VIEWS: Array<{ id: View; label: string; superOnly?: boolean; render: (nav: Nav) => ReactNode }> = [
   { id: 'files', label: 'Files', render: ({ target }) => <DomainBoxes initialFile={target} /> },
   { id: 'criteria', label: 'Criteria', render: () => <CriteriaView /> },
   { id: 'faculty', label: 'Faculty', render: () => <FacultyView /> },
   { id: 'activity', label: 'Activity log', render: () => <ActivityLog /> },
   { id: 'sar', label: 'SAR Report', render: () => <SarReport /> },
   { id: 'notifications', label: 'Notifications', render: ({ openFile }) => <Notifications onOpenFile={openFile} /> },
+  { id: 'accounts', label: 'Manage people', superOnly: true, render: () => <ManagePeople /> },
 ]
 
 /** Placeholder cards while the data or a view is on its way. */
@@ -59,14 +61,16 @@ export default function App() {
   }, [user])
 
   if (!user) {
-    const go = (login: boolean) => {
-      setShowLogin(login)
+    const signInClicked = () => {
+      setShowLogin(true)
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
-    return showLogin ? <LoginScreen onBack={() => go(false)} /> : <LandingPage onSignIn={() => go(true)} />
+    return showLogin ? <LoginScreen /> : <LandingPage onSignIn={signInClicked} />
   }
 
-  const current = VIEWS.find((v) => v.id === view) ?? VIEWS[0]!
+  // Route guard: a view the account may not see is neither listed nor rendered.
+  const views = VIEWS.filter((v) => !v.superOnly || isSuperAdmin(user.role))
+  const current = views.find((v) => v.id === view) ?? views[0]!
 
   return (
     <MotionConfig reducedMotion="user">
@@ -74,7 +78,7 @@ export default function App() {
         <Header onNotifications={() => show('notifications')}>
           {/* Padding keeps the focus outline inside the scroll area, which would otherwise clip it. */}
           <nav className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Views">
-            {VIEWS.map((v) => (
+            {views.map((v) => (
               <button
                 key={v.id}
                 type="button"

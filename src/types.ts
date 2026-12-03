@@ -101,7 +101,7 @@ export interface AppState {
   activity: ActivityEntry[]
 }
 
-export type Role = 'admin' | 'viewer'
+export type Role = 'super_admin' | 'admin' | 'viewer'
 
 export interface User {
   id: string

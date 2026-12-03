@@ -36,11 +36,117 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Role-based access:** enforced by the database, not only by the UI.
 - **Change password** (Supabase mode): open the menu under your name in the header. It asks for the current password, needs at least 8 characters for the new one and keeps you signed in. The demo has no such menu.
 
+## Roles
+
+`viewer` < `admin` < `super_admin`. The role is stored in `public.profiles` and enforced by the database.
+
+| Role | May do |
+|------|--------|
+| `viewer` | Read everything; upload and withdraw their own SAR evidence |
+| `admin` | Everything a viewer may, plus edit files, checklists, faculty and criteria, and approve or reject evidence |
+| `super_admin` | Everything an admin may, plus *Manage people* |
+
+Elsewhere in this README, "admin" includes super admins.
+
+`super_admin` is assigned only in the SQL Editor; the app can neither create nor change one:
+
+```sql
+update public.profiles set role = 'super_admin'
+where user_id = (select id from auth.users where email = '<their email>');
+```
+
+An open tab picks up a changed role after a page reload.
+
+## Manage people
+
+A tab shown to super admins only. It lists every account with a profile (name, email, role, linked faculty entry) and can:
+
+- add a person: name, email, initial password (8 characters or more), role viewer or admin, and either an existing faculty entry or a new one made from the name;
+- change a role between viewer and admin;
+- reset a password;
+- remove an account, after a confirmation. The faculty entry and the uploaded SAR evidence are kept.
+
+The server refuses to change or remove the caller or any super admin, and to give the super admin role. Every action is written to the activity log. The initial password is never emailed: hand it over yourself, and ask the person to change it from the menu under their name.
+
+With Supabase, the screen calls the Edge Function `supabase/functions/manage-users`, which checks the caller and holds the service-role key. The key never reaches the browser. Removing an account or resetting a password does not end a session that is already signed in at once: its access token works until it expires (one hour by default).
+
+In local mode the screen works on the demo accounts in memory; a refresh restores them.
+
+## Email notifications
+
+Events add rows to `public.email_outbox`. A job runs every minute and calls the Edge Function `send-emails`, which sends them through Gmail SMTP (port 465). Rows for the same person and kind are combined into one email. Nobody is emailed about their own action, and accounts in `public.email_opt_out` (the developer account is there) are never emailed. No email contains a password.
+
+| Event | Who is emailed |
+|-------|----------------|
+| A teacher is made maintainer or presenter of a file, or coordinator of a criterion; or is removed | That teacher |
+| A SAR upload is approved or rejected | The teacher who uploaded it, with the remarks |
+| A teacher uploads SAR evidence | All admins and super admins |
+| 08:00 IST daily, only when something is pending | Each viewer with file items left in the current semester or rejected uploads to replace; each admin with uploads waiting for review |
+
+Checklist items have no assignee, so they send no assignment email. An account receives assignment emails only when it is linked to a faculty entry. Changes made in the SQL Editor or by `seed.sql` send nothing. The *Notifications* tab is unchanged.
+
+A run sends at most 20 emails and a day at most 400, under Gmail's limit of about 500. A failed email is tried again after 10 minutes, 5 times in all. Local mode sends no email.
+
+### Set up (once)
+
+You need a Gmail account with 2-Step Verification and an [app password](https://myaccount.google.com/apppasswords). Do the steps in this order. Never put these values in a committed file or in `.env`.
+
+1. Apply the migrations:
+
+   ```bash
+   npx supabase db push --remote
+   ```
+
+2. Make a long random string. It is the function secret, used in steps 3 and 5:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+3. Give the functions their secrets (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided automatically):
+
+   ```bash
+   npx supabase secrets set GMAIL_USER="<gmail address>" GMAIL_APP_PASSWORD="<app password>" FUNCTION_SECRET="<random string from step 2>"
+   ```
+
+4. Deploy the functions:
+
+   ```bash
+   npx supabase functions deploy manage-users
+   npx supabase functions deploy send-emails --no-verify-jwt
+   ```
+
+5. In the SQL Editor, store the project URL and the same function secret in Vault, where the cron job reads them:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+   select vault.create_secret('<random string from step 2>', 'function_secret');
+   ```
+
+   To change one later: `select vault.update_secret((select id from vault.secrets where name = 'function_secret'), '<new value>');`
+
+Emails queue from the moment step 1 is done and go out once step 5 is done. To discard that backlog instead, run `delete from public.email_outbox;` before step 5.
+
+### Check and repair
+
+```sql
+-- waiting or failed emails
+select kind, to_email, attempts, last_error, created_at from public.email_outbox where sent_at is null order by created_at;
+-- recent job runs
+select jobid, status, return_message, start_time from cron.job_run_details order by start_time desc limit 10;
+-- try the failed ones again
+update public.email_outbox set attempts = 0, claimed_at = null where sent_at is null;
+-- stop emailing someone
+insert into public.email_opt_out (user_id) select id from auth.users where email = '<their email>';
+```
+
+The function's own errors are in the dashboard under Edge Functions, `send-emails`, Logs.
+
 ## SAR Report
 
 The *SAR Report* tab is a structured copy of the NBA Self-Assessment Report template for undergraduate engineering programs (Tier I, August 2024): the Criteria Summary, nine criteria and their numbered sections and items. Teachers upload evidence files against an item, and the admin approves or rejects them. No table of the template is reproduced: items that are only data or formula tables are shown with one line of information and take no upload.
 
-### Roles
+### Who can do what
 
 | | Teacher (viewer account) | Admin |
 |---|---|---|
@@ -153,6 +259,7 @@ src/
   types.ts        data model
 supabase/
   migrations/     database schema, security policies, triggers, functions
+  functions/      Edge Functions: manage-users, send-emails
   seed.sql        initial data
 scripts/          seed generation from the allocation .docx, automated checks
 docs/             architecture document, diagrams, setup guide
@@ -167,7 +274,7 @@ npm install
 npm run dev            # opens http://localhost:5173 in local (demo) mode
 ```
 
-Demo accounts in local mode: `admin` / `admin123` (admin), `viewer1` / `view123` and `viewer2` / `view123` (view only). To see live updates, sign in as admin in one tab and as a viewer in another.
+Demo accounts in local mode: `superadmin` / `super123` (super admin), `admin` / `admin123` (admin), `viewer1` / `view123` and `viewer2` / `view123` (view only). Type the name in the *Email* field. To see live updates, sign in as admin in one tab and as a viewer in another.
 
 To run against Supabase and deploy, follow the [setup and operations guide](docs/SETUP.md).
 
@@ -179,6 +286,7 @@ npm run check:scoring  # scoring rules, period totals, D13 container, seed count
 npm run check:sql      # every migration, row-level security, triggers and seed on an in-memory PostgreSQL
 npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
 npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
+npm run check:people   # Manage people rules: who may do what, validation, roll-back
 npm run perf:scoring   # time spent computing scores on the full data set
 ```
 
@@ -205,7 +313,7 @@ What changed:
 - The first load is shown as soon as it arrives. The reload that follows the realtime subscription runs after it instead of discarding it.
 - Each table takes one request (paged in steps of 1000 only when it holds more) and reads only the columns the app uses.
 - The header and a placeholder appear as soon as someone is signed in.
-- Reports and admin forms download when first opened. The seed data and the Supabase Functions client are left out of the Supabase build. (The Storage client was added back for SAR evidence after these measurements.)
+- Reports and admin forms download when first opened. The seed data and the Supabase Functions client are left out of the Supabase build. (The Storage client was added back for SAR evidence, and the Functions client for *Manage people*, after these measurements.)
 - Scores are recomputed only for files that changed.
 - Files under `/assets` are cached for a year (their names change with their content), brand images for a day.
 

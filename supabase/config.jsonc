@@ -449,6 +449,14 @@
     }
   },
 
+  "functions": {
+    // Called by pg_cron, not by a signed-in browser: guarded by the x-function-secret header.
+    "send-emails": {
+      "verify_jwt": false
+    }
+    // manage-users keeps the default (JWT required).
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

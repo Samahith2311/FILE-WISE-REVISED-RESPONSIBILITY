@@ -10,6 +10,7 @@ export const SettingsMenu = lazy(() => import('./AdminForms').then((m) => ({ def
 export const AddFileForm = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddFileForm })))
 export const AddYearDialog = lazy(() => import('./AdminForms').then((m) => ({ default: m.AddYearDialog })))
 export const DeleteFilesDialog = lazy(() => import('./AdminForms').then((m) => ({ default: m.DeleteFilesDialog })))
+export const ManagePeople = lazy(() => import('./ManagePeople').then((m) => ({ default: m.ManagePeople })))
 
 /** A download can fail (offline, or a tab left open across a new deployment): say so instead of going blank. */
 class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
