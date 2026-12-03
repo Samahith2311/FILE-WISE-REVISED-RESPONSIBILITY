@@ -96,12 +96,18 @@ begin
     group by r.to_user_id, r.kind
     order by min(r.created_at), r.to_user_id, r.kind
     limit v_budget
+  ), batch as (
+    -- The API returns at most 1000 rows: never take more than the sender receives.
+    select r.id
+    from ready r
+    join chosen c on c.to_user_id = r.to_user_id and c.kind = r.kind
+    order by r.created_at
+    limit 500
   )
   update public.email_outbox o
   set claimed_at = now(), attempts = o.attempts + 1
-  from ready r
-  join chosen c on c.to_user_id = r.to_user_id and c.kind = r.kind
-  where o.id = r.id
+  from batch b
+  where o.id = b.id
   returning o.*;
 end;
 $$;
