@@ -25,6 +25,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 
 ## Features
 
+- **Login first:** a signed-out visitor gets only the login screen (email, password, *Login*, and *Forgot password?* in Supabase mode). Signing out returns to it.
 - **Domain dashboard:** D, A and P cards with the all-years score, band, one coloured dot per file and counts of complete / in-progress / not-started files. Hovering or focusing a card opens a panel of file chips coloured by band, each with a preview card; clicking a chip opens that file.
 - **File tiles:** compact tile per file (code, title, one-line description, score) that expands to full details, the file's own academic years and a checklist per semester.
 - **Checklist statuses:** Completed, Not completed and N/A for each item in each period, with *All completed* / *All N/A* shortcuts. Older data may still hold Partial, shown read-only as *Partial (legacy)*.
@@ -126,7 +127,7 @@ The "1 hour" here and on the screen assumes *Email OTP Expiration* is 3600 secon
 
 Do this after the new code is deployed.
 
-1. Open the live site, choose *Sign in*, then *Forgot password?*, and enter the email of a test account.
+1. Open the live site, choose *Forgot password?* on the login screen, and enter the email of a test account.
 2. Open the email (check spam). Copy the link address before opening it, then open it. The address bar should show only the site address.
 3. Set a new password. The login screen should say "Password updated. Please log in with your new password."
 4. Log in with the old password: it must fail. Log in with the new one: it must work.
