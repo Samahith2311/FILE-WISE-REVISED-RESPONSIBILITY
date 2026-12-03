@@ -5,6 +5,9 @@ import { Footer, Header } from './components/Header'
 import { LandingPage } from './components/landing/LandingPage'
 import { ActivityLog, CriteriaView, FacultyView, Lazy, ManagePeople, Notifications, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
+import { ResetPassword, type ResetExit } from './components/ResetPassword'
+import type { Recovery } from './auth/passwordReset'
+import { UPDATED_MESSAGE } from './lib/reset'
 import { isSuperAdmin } from './lib/roles'
 import { useStore } from './store'
 import type { DeptFile } from './types'
@@ -39,8 +42,11 @@ function Skeleton() {
   )
 }
 
-export default function App() {
-  const { user, state, error, clearError } = useStore()
+export default function App({ recovery: opened }: { recovery: Recovery | null }) {
+  const { user, state, error, clearError, signOut } = useStore()
+  // Set while an emailed reset link is being handled; it comes before every other screen.
+  const [recovery, setRecovery] = useState(opened)
+  const [entry, setEntry] = useState<{ forgot?: boolean; notice?: string }>({})
   const [view, setView] = useState<View>('files')
   const [target, setTarget] = useState<DeptFile | null>(null)
   // A tab chosen by hand forgets the linked file.
@@ -57,15 +63,29 @@ export default function App() {
 
   // Reset after sign-in so signing out returns to the landing page instead of LoginScreen.
   useEffect(() => {
-    if (user) setShowLogin(false)
+    if (user) {
+      setShowLogin(false)
+      setEntry({})
+    }
   }, [user])
+
+  if (recovery) {
+    const leave = async (to: ResetExit) => {
+      // A session this tab already had ends too: the next screen is for signing in.
+      await signOut().catch(() => {})
+      setEntry({ forgot: to === 'forgot', notice: to === 'updated' ? UPDATED_MESSAGE : undefined })
+      setShowLogin(true)
+      setRecovery(null)
+    }
+    return <ResetPassword recovery={recovery} onExit={(to) => void leave(to)} />
+  }
 
   if (!user) {
     const signInClicked = () => {
       setShowLogin(true)
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
-    return showLogin ? <LoginScreen /> : <LandingPage onSignIn={signInClicked} />
+    return showLogin ? <LoginScreen {...entry} /> : <LandingPage onSignIn={signInClicked} />
   }
 
   // Route guard: a view the account may not see is neither listed nor rendered.
