@@ -556,12 +556,12 @@ check('fresh seed scores 0 everywhere (default not completed)', () => {
   close(r.file.get('D13'), 0)
 })
 
-check('year labels: any text, trimmed, at most 20 characters, no duplicate ignoring case', () => {
+check('year labels: any text, trimmed, at most 20 characters; an existing year keeps its spelling', () => {
   for (const ok of ['2202-22', '2027', 'Summer 2028', '2021-23', 'x'.repeat(20)]) assert.equal(checkYearLabel(` ${ok} `, FIVE_YEARS), ok)
   assert.throws(() => checkYearLabel('   ', []), { message: 'Enter a year.' })
   assert.throws(() => checkYearLabel('x'.repeat(21), []), { message: 'A year can be at most 20 characters.' })
-  assert.throws(() => checkYearLabel(' 2026-27 ', FIVE_YEARS), { message: '2026-27 already exists.' })
-  assert.throws(() => checkYearLabel('summer 2028', ['Summer 2028']), { message: 'Summer 2028 already exists.' })
+  assert.equal(checkYearLabel(' 2026-27 ', FIVE_YEARS), '2026-27')
+  assert.equal(checkYearLabel(' summer 2028 ', ['Summer 2028']), 'Summer 2028')
 })
 
 check('year sorting: by the leading four-digit year, labels without one after the others', () => {
@@ -576,7 +576,7 @@ check('year sorting: by the leading four-digit year, labels without one after th
   assert.deepEqual(years[0], 'Summer 2028') // not sorted in place
 })
 
-check('add a year to all files: skips containers and files that have it; an existing year is refused', () => {
+check('add a year to all files: skips containers and files that have it; an existing year fills gaps', () => {
   const st = initialState()
   const plain = st.files.filter((f) => !f.container).length
   st.fileYears['A08'] = [...st.fileYears['A08']!, '2027-28'] // a file that has a year the catalogue lacks
@@ -593,7 +593,17 @@ check('add a year to all files: skips containers and files that have it; an exis
   assert.ok(st.academicYears.includes('2027-28'))
   for (const f of st.files) if (!f.container) assert.ok(st.fileYears[f.id]!.includes('2027-28'), f.code)
   assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS, '2027-28'])
-  assert.throws(() => applyYearToAll(st, '2027-28', ['Odd']), { message: '2027-28 already exists.' })
+  // every file has it: nothing gains it, the catalogue is unchanged
+  const none = applyYearToAll(st, ' 2027-28 ', ['Odd'])
+  assert.deepEqual([none.codes, none.skipped], [[], plain])
+  assert.equal(st.academicYears.filter((y) => y === '2027-28').length, 1)
+  // one file lost it: only that file gains it, with the semesters chosen now, in the stored spelling
+  st.fileYears['A08'] = st.fileYears['A08']!.filter((y) => y !== '2027-28')
+  const gap = applyYearToAll(st, '2027-28', ['Odd'])
+  assert.deepEqual([gap.year, gap.codes, gap.skipped], ['2027-28', ['A08'], plain - 1])
+  assert.deepEqual(semestersOf(st, 'A08', '2027-28'), ['Odd'])
+  assert.deepEqual(semestersOf(st, 'A07', '2027-28'), ['Odd', 'Even'])
+  assert.ok(st.fileYears['A08']!.includes('2027-28'))
   const even = applyYearToAll(st, 'Summer 2028', ['Even'])
   assert.deepEqual([even.codes.length, even.skipped, even.semesters], [plain, 0, ['Even']])
   assert.deepEqual(st.academicYears, [...FIVE_YEARS, '2027-28', 'Summer 2028'])

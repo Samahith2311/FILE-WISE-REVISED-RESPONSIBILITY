@@ -353,24 +353,37 @@ await as(ADMIN, async () => {
   )
 
   // add a year to every file: any label up to 20 characters, Odd, Even or both, containers
-  // skipped, one log row; an empty, too long or existing year (ignoring case and spaces) is refused
+  // skipped, one log row; an empty or too long year is refused; an existing year (ignoring case
+  // and spaces) fills only the files that lack it, and changes nothing when every file has it
   const BOTH = `array['Odd', 'Even']`
   const addYear = (ay, sems = BOTH) => `select public.add_year_to_all_files('${ay}', ${sems})`
+  const semestersIn = async (ay) =>
+    (await db.query(`select distinct semesters from public.file_years where ay = '${ay}'`)).rows.map((r) => r.semesters)
   await rejects(`select public.add_year_to_all_files('2031-32')`, '42883') // the one-argument version is gone
   await rejects(addYear('  '), '22023')
   await rejects(addYear('x'.repeat(21)), '22023')
-  await rejects(addYear(' 2026-27 '), '23505')
   for (const bad of [`'{}'::text[]`, `array['Summer']`, `array['Odd', 'Summer']`, 'null']) await rejects(addYear('2031-32', bad), '22023')
   assert.deepEqual(
     await logged(addYear(' Summer 2028 ', `array['Even']`)),
     [entry('Added year Summer 2028 (Even only) to 4 files (0 already had it)', null, ['D03', 'D32', 'A13', 'A14'])],
   )
-  const semestersIn = async (ay) =>
-    (await db.query(`select distinct semesters from public.file_years where ay = '${ay}'`)).rows.map((r) => r.semesters)
   assert.deepEqual(await semestersIn('Summer 2028'), [['Even']])
   assert.equal((await one(`select count(*)::int c from public.file_years where ay = 'Summer 2028'`)).c, 4)
   assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'D13'`)).c, 0)
-  await rejects(addYear('SUMMER 2028'), '23505')
+  // every file has it: nothing changes, no log row
+  const yearsBefore = (await one(`select count(*)::int c from public.academic_years`)).c
+  assert.deepEqual(await logged(addYear(' summer 2028 ')), [])
+  assert.deepEqual((await one(`${addYear('Summer 2028', `array['Odd']`)} r`)).r, { added: 0, skipped: 4 })
+  assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, yearsBefore)
+  assert.deepEqual(await semestersIn('Summer 2028'), [['Even']])
+  // D32 loses the year; adding it again (any case) gives it back to D32 only, in the stored spelling
+  await db.exec(`delete from public.file_years where file_id = 'D32' and ay = 'Summer 2028'`)
+  assert.deepEqual(
+    await logged(addYear(' SUMMER 2028 ', `array['Odd']`)),
+    [entry('Added year Summer 2028 (Odd only) to 1 files (3 already had it)', null, ['D32'])],
+  )
+  assert.equal((await one(`select semesters from public.file_years where file_id = 'D32' and ay = 'Summer 2028'`)).semesters.join(), 'Odd')
+  assert.equal((await one(`select count(*)::int c from public.academic_years where lower(ay) = 'summer 2028'`)).c, 1)
   await rejects(`insert into public.academic_years (ay) values ('summer 2028')`, '23505')
   await rejects(`insert into public.academic_years (ay) values (' 2031-32')`, '23514')
   await rejects(`insert into public.academic_years (ay) values ('${'x'.repeat(21)}')`, '23514')

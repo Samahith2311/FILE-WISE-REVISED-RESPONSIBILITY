@@ -68,8 +68,9 @@ export interface Repo {
   deleteFiles(fileIds: string[], actor: User): Promise<number>
   /**
    * Adds one year, tracked in the given semesters (Odd, Even or both), to every file that has
-   * years (all but containers), in one atomic step with one log entry. The year must be new
-   * (checkYearLabel). Files that already have it are skipped. Returns how many gained it and
+   * years (all but containers), in one atomic step with one log entry. An existing year
+   * (checkYearLabel) fills only the files that lack it; files that have it are skipped. When
+   * none gains it, nothing changes and nothing is logged. Returns how many gained it and
    * were skipped.
    */
   addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult>

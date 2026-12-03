@@ -46,15 +46,14 @@ export const YEAR_LABEL_MAX = 20
 
 /**
  * Trims a typed year label ("2027-28", "2027", "Summer 2028") and checks it: not empty, at most
- * YEAR_LABEL_MAX characters, and not one of `existing` (ignoring case and surrounding spaces).
+ * YEAR_LABEL_MAX characters. A label matching one of `existing` (ignoring case and surrounding
+ * spaces) returns that year's own spelling, so the same year is never stored twice.
  */
 export function checkYearLabel(label: string, existing: string[]): string {
   const year = label.trim()
   if (!year) throw new Error('Enter a year.')
   if ([...year].length > YEAR_LABEL_MAX) throw new Error(`A year can be at most ${YEAR_LABEL_MAX} characters.`)
-  const same = existing.find((y) => y.trim().toLowerCase() === year.toLowerCase())
-  if (same !== undefined) throw new Error(`${same} already exists.`)
-  return year
+  return existing.find((y) => y.trim().toLowerCase() === year.toLowerCase()) ?? year
 }
 
 /** The longest remark on one checklist item (the database checks the same). */
@@ -83,7 +82,8 @@ export function checkSemesters(semesters: Semester[]): Semester[] {
 
 /**
  * Adds one year, with the chosen semesters, to every file that has years (all but containers
- * such as D13), skipping the files that already have it, and to the catalogue. Mutates `s`.
+ * such as D13), skipping the files that already have it, and to the catalogue if it is new.
+ * An existing year fills the files that lack it. Mutates `s`.
  * Returns the year, its semesters, the codes that gained it (D, A, P order, as the database
  * function lists them) and how many were skipped.
  */
@@ -101,11 +101,11 @@ export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fi
     putSemesters(s.fileYearSemesters, f.id, year, sems)
     codes.push(f.code)
   }
-  s.academicYears = sortYears([...s.academicYears, year])
+  if (!s.academicYears.includes(year)) s.academicYears = sortYears([...s.academicYears, year])
   return { year, semesters: sems, codes, skipped: files.length - codes.length }
 }
 
-/** Same wording as public.add_year_to_all_files() in the add_year_semesters migration. */
+/** Same wording as public.add_year_to_all_files() in the add_year_fill_gaps migration. */
 export function yearToAllText(year: string, semesters: Semester[], added: number, skipped: number): string {
   const only = semesters.length === 1 ? ` (${semesters[0]} only)` : ''
   return `Added year ${year}${only} to ${added} files (${skipped} already had it)`

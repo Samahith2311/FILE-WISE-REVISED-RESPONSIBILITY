@@ -547,7 +547,7 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
       {step.kind === 'done' && (
         <div className="mt-3 space-y-3">
           <p role="status" className="text-sm">
-            Added to {step.added} files, {step.skipped} already had it.
+            {step.added ? `Added to ${step.added} files, ${step.skipped} already had it.` : `Every file already has ${step.year}.`}
           </p>
           <div className="flex justify-end">
             <Button autoFocus variant="primary" onClick={() => ref.current?.close()}>
