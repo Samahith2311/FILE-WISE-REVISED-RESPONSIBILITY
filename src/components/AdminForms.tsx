@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { parseAcademicYear } from '../repo/shared'
 import { useStore } from '../store'
-import type { DomainId } from '../types'
+import type { DeptFile, DomainId } from '../types'
 import { StaffDatalist } from './FileDetails'
 import { Button, inputClass } from './ui'
 
@@ -164,22 +164,40 @@ function nextCode(codes: string[], domain: DomainId): string {
   return `${domain}${String(Math.max(0, ...nums) + 1).padStart(2, '0')}`
 }
 
-/** Domain panel action: add a file to the open domain. */
-export function AddFileForm({ domain, onDone }: { domain: DomainId; onDone: () => void }) {
+/** Settings > Add file: add a file to a chosen domain. `onDone` gets the new file, or nothing on cancel. */
+export function AddFileForm({ initialDomain, onDone }: { initialDomain: DomainId; onDone: (created?: DeptFile) => void }) {
   const { state, actions } = useStore()
-  const [code, setCode] = useState(() => nextCode(state?.files.filter((f) => f.domain === domain).map((f) => f.code) ?? [], domain))
+  const suggest = (d: DomainId) => nextCode(state?.files.filter((f) => f.domain === d).map((f) => f.code) ?? [], d)
+  const [domain, setDomain] = useState(initialDomain)
+  const [code, setCode] = useState(() => suggest(initialDomain))
   const [title, setTitle] = useState('')
   const [maintainer, setMaintainer] = useState('')
 
   async function add(e: FormEvent) {
     e.preventDefault()
     const created = await actions.addFile({ code, domain, title, maintainer })
-    if (created) onDone()
+    if (created) onDone(created)
   }
 
   return (
-    <form onSubmit={add} className="grid gap-2 border-b border-sand bg-cream-light px-4 py-3 sm:grid-cols-[7rem_1fr_1fr_auto]">
+    <form onSubmit={add} className="grid gap-2 rounded-2xl border border-sand bg-cream-light px-4 py-3 sm:grid-cols-2 lg:grid-cols-[11rem_7rem_1fr_1fr_auto]">
       <StaffDatalist />
+      <select
+        className={inputClass}
+        value={domain}
+        onChange={(e) => {
+          const next = e.target.value as DomainId
+          setDomain(next)
+          setCode(suggest(next))
+        }}
+        aria-label="Domain"
+      >
+        {state?.domains.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name} files
+          </option>
+        ))}
+      </select>
       <input className={inputClass} value={code} onChange={(e) => setCode(e.target.value)} aria-label="File code" required />
       <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" required />
       <input
@@ -194,7 +212,7 @@ export function AddFileForm({ domain, onDone }: { domain: DomainId; onDone: () =
         <Button type="submit" variant="primary">
           Add file
         </Button>
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" onClick={() => onDone()}>
           Cancel
         </Button>
       </div>

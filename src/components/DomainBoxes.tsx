@@ -28,7 +28,6 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   const toggle = (id: DomainId) => {
     setOpenDomain((cur) => (cur === id ? null : id))
     setQuery('')
-    setAdding(false)
     setFocus(null)
   }
 
@@ -41,7 +40,6 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
     if (openDomain !== domain) {
       setOpenDomain(domain)
       setQuery('')
-      setAdding(false)
     } else if (!matchesQuery(file, query)) {
       setQuery('')
     }
@@ -50,6 +48,45 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sand bg-white px-4 py-3">
+        <input
+          type="search"
+          className={`${inputClass} min-w-0 flex-1 basis-60 sm:max-w-md`}
+          placeholder="Search code, title or maintainer"
+          aria-label="Search files"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {isAdmin && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {canEdit && <Badge tone="dark">Edit on</Badge>}
+            <Lazy>
+              <SettingsMenu
+                items={[
+                  { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
+                  { label: 'Add year', onSelect: () => setAddingYear(true) },
+                  { label: 'Add file', onSelect: () => setAdding(true) },
+                ]}
+              />
+              {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
+            </Lazy>
+          </div>
+        )}
+      </div>
+
+      {isAdmin && adding && (
+        <Lazy>
+          <AddFileForm
+            initialDomain={openDomain ?? 'D'}
+            onDone={(created) => {
+              setAdding(false)
+              // Show the new file in its domain.
+              if (created) openFile(created.domain, created)
+            }}
+          />
+        </Lazy>
+      )}
+
       {/* A box opened in place by its Files toggle grows alone; its neighbours keep their height. */}
       <div className="grid gap-3 sm:grid-cols-3 has-[[data-inline-open]]:items-start">
         {state.domains.map((d) => (
@@ -68,41 +105,11 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
       <Collapse open={openDomain !== null}>
         {shown && (
           <section id="domain-panel" className="overflow-hidden rounded-2xl border border-sand bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand px-4 py-3">
+            <div className="border-b border-sand px-4 py-3">
               <h2 className="font-semibold text-midnight">
                 {state.domains.find((d) => d.id === shown)?.name} files
               </h2>
-              <div className="flex w-full gap-2 sm:w-auto">
-                <input
-                  type="search"
-                  className={`${inputClass} sm:w-72`}
-                  placeholder="Search code, title or maintainer"
-                  aria-label="Search files"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {isAdmin && (
-                  <div className="flex shrink-0 items-center gap-2">
-                    {canEdit && <Badge tone="dark">Edit on</Badge>}
-                    <Lazy>
-                      <SettingsMenu
-                        items={[
-                          { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
-                          { label: 'Add year', onSelect: () => setAddingYear(true) },
-                          { label: 'Add file', onSelect: () => setAdding(true) },
-                        ]}
-                      />
-                      {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
-                    </Lazy>
-                  </div>
-                )}
-              </div>
             </div>
-            {isAdmin && adding && (
-              <Lazy>
-                <AddFileForm key={shown} domain={shown} onDone={() => setAdding(false)} />
-              </Lazy>
-            )}
             <FileList files={filesIn.get(shown) ?? []} query={query} focus={focus} canEdit={canEdit} />
           </section>
         )}
