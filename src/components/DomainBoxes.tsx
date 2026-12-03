@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, searchMatches, type FileFocus } from './FileList'
-import { AddFileForm, AddYearDialog, DeleteFilesDialog, Lazy, SettingsMenu } from './lazy'
+import { AddFileForm, AddYearDialog, DeleteDialog, DeleteFilesDialog, DeleteYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
 /** `initialFile` opens its domain and tile when the view is entered from a link elsewhere. */
@@ -21,8 +21,9 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   const [editMode, setEditMode] = useState(false)
   const canEdit = isAdmin && editMode
   const [addingYear, setAddingYear] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  // A short result line after Delete files, cleared after a few seconds.
+  // Settings > Delete: the chooser, then the dialog picked in it.
+  const [deleting, setDeleting] = useState<'choose' | 'files' | 'year' | null>(null)
+  // A short result line after a delete, cleared after a few seconds.
   const [notice, setNotice] = useState<string | null>(null)
   useEffect(() => {
     if (!notice) return
@@ -104,15 +105,24 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
                   { label: 'Edit', checked: editMode, onSelect: () => setEditMode((on) => !on) },
                   { label: 'Add year', onSelect: () => setAddingYear(true) },
                   { label: 'Add file', onSelect: () => setAdding(true) },
-                  { label: 'Delete files', onSelect: () => setDeleting(true) },
+                  { label: 'Delete', onSelect: () => setDeleting('choose') },
                 ]}
               />
               {addingYear && <AddYearDialog onDone={() => setAddingYear(false)} />}
-              {deleting && (
+              {deleting === 'choose' && <DeleteDialog onPick={(choice) => setDeleting(choice ?? null)} />}
+              {deleting === 'files' && (
                 <DeleteFilesDialog
                   onDone={(n) => {
-                    setDeleting(false)
+                    setDeleting(null)
                     if (n !== undefined) setNotice(`Deleted ${n} ${n === 1 ? 'file' : 'files'}`)
+                  }}
+                />
+              )}
+              {deleting === 'year' && (
+                <DeleteYearDialog
+                  onDone={(done) => {
+                    setDeleting(null)
+                    if (done) setNotice(`Deleted year ${done.year} from ${done.files} ${done.files === 1 ? 'file' : 'files'}`)
                   }}
                 />
               )}

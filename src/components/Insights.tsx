@@ -44,8 +44,11 @@ export function FileLine({ file, score }: { file: DeptFile; score: number | null
 /** A view's own period, starting at All years, and the picker that changes it. */
 export function useViewPeriod(): [Period | 'all', ReactNode] {
   const { state, currentPeriod } = useStore()
-  const [period, setPeriod] = useState<Period | 'all'>('all')
-  return [period, <PeriodPicker years={state?.academicYears ?? []} value={period} currentSem={currentPeriod.sem} onChange={setPeriod} />]
+  const [chosen, setPeriod] = useState<Period | 'all'>('all')
+  const years = state?.academicYears ?? []
+  // A year deleted while it is chosen falls back to All years.
+  const period = chosen !== 'all' && !years.includes(chosen.ay) ? 'all' : chosen
+  return [period, <PeriodPicker years={years} value={period} currentSem={currentPeriod.sem} onChange={setPeriod} />]
 }
 
 /** Plain files only: containers (D13) repeat the A scores. */

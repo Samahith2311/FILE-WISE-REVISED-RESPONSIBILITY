@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { SEMESTERS } from '../lib/scoring'
-import { checkSemesters, checkYearLabel } from '../repo/shared'
+import { SEMESTERS, sortYears } from '../lib/scoring'
+import { checkSemesters, checkYearLabel, yearToDelete } from '../repo/shared'
 import { useStore } from '../store'
 import type { DeptFile, DomainId, Semester } from '../types'
 import { StaffDatalist } from './FileDetails'
@@ -162,6 +162,208 @@ export function SettingsMenu({ items }: { items: SettingsItem[] }) {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+export type DeleteChoice = 'files' | 'year'
+
+const DELETE_CHOICES: Array<{ choice: DeleteChoice; title: string; text: string }> = [
+  { choice: 'files', title: 'Delete files', text: 'Pick files and delete them with their checklists, statuses, remarks and years.' },
+  {
+    choice: 'year',
+    title: 'Delete a year from all files',
+    text: 'Remove one academic year, with its statuses and remarks, from every file at once.',
+  },
+]
+
+/** Settings > Delete: choose between Delete files and Delete a year from all files. `onPick` gets the choice, or nothing on cancel. */
+export function DeleteDialog({ onPick }: { onPick: (choice?: DeleteChoice) => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const picked = useRef<DeleteChoice | undefined>(undefined)
+  const titleId = useId()
+
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={() => onPick(picked.current)}
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-sand-strong bg-white p-5 text-midnight shadow-lg backdrop:bg-midnight/40"
+    >
+      <h2 id={titleId} className="font-semibold">
+        Delete
+      </h2>
+      <ul className="mt-3 space-y-2">
+        {DELETE_CHOICES.map((c, i) => (
+          <li key={c.choice}>
+            <button
+              type="button"
+              autoFocus={i === 0}
+              onClick={() => {
+                picked.current = c.choice
+                ref.current?.close()
+              }}
+              className="block w-full rounded-xl border border-sand px-3 py-2 text-left hover:bg-cream focus-ring-light"
+            >
+              <span className="block font-semibold">{c.title}</span>
+              <span className="block text-xs text-slate-ink">{c.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex justify-end">
+        <Button variant="ghost" onClick={() => ref.current?.close()}>
+          Cancel
+        </Button>
+      </div>
+    </dialog>
+  )
+}
+
+/**
+ * Settings > Delete > Delete a year from all files: pick one of the years that exist, see what
+ * goes with it, and confirm by typing the year. The year leaves every file and the year list in
+ * one step. `onDone` gets the year and how many files had it, or nothing when nothing was deleted.
+ */
+export function DeleteYearDialog({ onDone }: { onDone: (deleted?: { year: string; files: number }) => void }) {
+  const { state, actions, error } = useStore()
+  const ref = useRef<HTMLDialogElement>(null)
+  const years = sortYears(state?.academicYears ?? [], true)
+  const [year, setYear] = useState('')
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const deleted = useRef<{ year: string; files: number } | undefined>(undefined)
+  const titleId = useId()
+
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+
+  // The newest year until one is picked; a year deleted meanwhile (another tab) drops out.
+  const picked = years.includes(year) ? year : (years[0] ?? '')
+  // Counted from the live state, so the numbers follow changes made elsewhere.
+  const losses = state && confirming !== null && years.includes(confirming) ? yearToDelete(state, confirming) : null
+
+  async function remove(year: string) {
+    setBusy(true)
+    setFailed(false)
+    const n = await actions.deleteYearFromAllFiles(year)
+    setBusy(false)
+    if (n === undefined) {
+      setFailed(true)
+      return
+    }
+    deleted.current = { year, files: n }
+    ref.current?.close()
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={() => onDone(deleted.current)}
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-sand-strong bg-white p-5 text-midnight shadow-lg backdrop:bg-midnight/40"
+    >
+      <h2 id={titleId} className="font-semibold">
+        Delete a year from all files
+      </h2>
+      {confirming === null ? (
+        <form
+          className="mt-3 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setTyped('')
+            setFailed(false)
+            setConfirming(picked)
+          }}
+        >
+          {years.length === 0 ? (
+            <p className="rounded-xl border border-sand px-3 py-6 text-center text-sm text-slate-ink">No years to delete.</p>
+          ) : (
+            <label className="block text-sm">
+              Academic year
+              <select autoFocus className={`${inputClass} mt-1`} value={picked} onChange={(e) => setYear(e.target.value)}>
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => ref.current?.close()}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={!picked}>
+              Review {picked}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm font-semibold">Delete {confirming} from all files permanently?</p>
+          {losses ? (
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg border border-sand bg-cream-light px-3 py-2 text-sm">
+              <dt>Files that have {confirming}</dt>
+              <dd className="text-right font-semibold">{losses.codes.length}</dd>
+              <dt>Ticked checklist items</dt>
+              <dd className="text-right font-semibold">{losses.ticked}</dd>
+              <dt>Remarks</dt>
+              <dd className="text-right font-semibold">{losses.remarks}</dd>
+              <dt>File-year records</dt>
+              <dd className="text-right font-semibold">{losses.codes.length}</dd>
+            </dl>
+          ) : (
+            <p role="alert" className="text-sm text-band-red">
+              {confirming} no longer exists.
+            </p>
+          )}
+          {losses && losses.emptied > 0 && (
+            <p className="text-sm">
+              {plural(losses.emptied, 'file')} will be left with no years.
+            </p>
+          )}
+          <p className="text-sm">
+            Every status and remark recorded in {confirming} goes with it. This cannot be undone.
+          </p>
+          <label className="block text-sm">
+            Type {confirming} to confirm
+            <input
+              autoFocus
+              className={`${inputClass} mt-1`}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          {failed && error && (
+            <p role="alert" className="text-sm text-band-red">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirming(null)} disabled={busy}>
+              Back
+            </Button>
+            <Button
+              variant="danger"
+              className="bg-band-red! text-white! hover:bg-band-red/90! disabled:opacity-50"
+              disabled={typed.trim() !== confirming || busy || !losses}
+              onClick={() => void remove(confirming)}
+            >
+              {busy ? 'Deleting' : `Delete ${confirming}`}
+            </Button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  )
+}
 
 /**
  * Settings > Delete files: pick files by the toolbar's search rules and a domain filter, then
