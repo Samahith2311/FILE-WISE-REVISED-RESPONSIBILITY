@@ -25,7 +25,7 @@ function tables(statuses: number): Record<string, Row[]> {
     checklist_items: rows(460),
     item_status: rows(statuses, status),
     file_remarks: [],
-    file_years: rows(575, (i) => ({ file_id: `r${i % 115}`, ay: `202${Math.floor(i / 115)}-xx` })),
+    file_years: rows(575, (i) => ({ file_id: `r${i % 115}`, ay: `202${Math.floor(i / 115)}-xx`, semesters: ['Odd', 'Even'] })),
     activity_log: rows(500, (i) => ({ id: i, at: '2026-01-01', who: '', what: '' })),
   }
 }
