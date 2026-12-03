@@ -5,7 +5,7 @@ import type { Account } from '../repo/SarRepo'
 import { useSar } from '../sarStore'
 import { useStore } from '../store'
 import type { Faculty } from '../types'
-import { StaffDatalist } from './FileDetails'
+import { NotifyCheckbox, StaffDatalist } from './FileDetails'
 import { FileLine, Panel, useScoredFiles, useViewPeriod } from './Insights'
 import { Badge, Button, Chevron, Collapse, inputClass, Pct } from './ui'
 
@@ -198,6 +198,7 @@ function ReassignForm({ person, files }: { person: Faculty; files: Scored }) {
   const [ticked, setTicked] = useState<Set<string>>(() => new Set())
   const [to, setTo] = useState('')
   const [recordPrevious, setRecordPrevious] = useState(true)
+  const [notify, setNotify] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const toggle = (id: string) =>
@@ -212,9 +213,10 @@ function ReassignForm({ person, files }: { person: Faculty; files: Scored }) {
     e.preventDefault()
     setBusy(true)
     const changes = [...ticked].map((fileId) => ({ fileId, from: person.name, to }))
-    if (await actions.reassignFaculty(changes, recordPrevious)) {
+    if (await actions.reassignFaculty(changes, recordPrevious, notify)) {
       setTicked(new Set())
       setTo('')
+      setNotify(false)
     }
     setBusy(false)
   }
@@ -263,6 +265,7 @@ function ReassignForm({ person, files }: { person: Faculty; files: Scored }) {
           Reassign {ticked.size || ''} {ticked.size === 1 ? 'file' : 'files'}
         </Button>
       </div>
+      <NotifyCheckbox checked={notify} onChange={setNotify} />
     </form>
   )
 }

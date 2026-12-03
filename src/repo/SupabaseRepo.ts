@@ -299,27 +299,29 @@ export class SupabaseRepo implements Repo {
     await this.rpc(actor, 'rename_faculty', { p_faculty_id: facultyId, p_new_name: newName })
   }
 
-  async reassignFaculty(changes: ReassignChange[], recordPrevious: boolean, actor: User): Promise<void> {
-    await this.rpc(actor, 'reassign_faculty', { p_changes: changes, p_record_previous: recordPrevious })
+  async reassignFaculty(changes: ReassignChange[], recordPrevious: boolean, actor: User, notify: boolean): Promise<void> {
+    await this.rpc(actor, 'reassign_faculty', { p_changes: changes, p_record_previous: recordPrevious, p_notify: notify })
   }
 
-  async updateCriterion(criterionId: string, patch: CriterionPatch, actor: User): Promise<void> {
+  async updateCriterion(criterionId: string, patch: CriterionPatch, actor: User, notify: boolean): Promise<void> {
     this.guard(actor)
     const row = await this.one<CriterionRow>(
-      this.sb
-        .from('criteria')
-        .update({
-          ...(patch.title !== undefined && { title: patch.title.trim() }),
-          ...(patch.coordinator !== undefined && { coordinator: patch.coordinator.trim() }),
-        })
-        .eq('id', criterionId)
-        .select(),
+      notify
+        ? this.sb.rpc('update_criterion_notify', { p_criterion_id: criterionId, p_title: patch.title ?? null, p_coordinator: patch.coordinator ?? null })
+        : this.sb
+            .from('criteria')
+            .update({
+              ...(patch.title !== undefined && { title: patch.title.trim() }),
+              ...(patch.coordinator !== undefined && { coordinator: patch.coordinator.trim() }),
+            })
+            .eq('id', criterionId)
+            .select(),
     )
     this.apply('criteria', row)
   }
 
-  async bulkUpdateFileCriteria(fileIds: string[], patch: CriteriaBulkPatch, actor: User): Promise<void> {
-    await this.rpc(actor, 'bulk_update_file_criteria', { p_file_ids: fileIds, p_patch: patch })
+  async bulkUpdateFileCriteria(fileIds: string[], patch: CriteriaBulkPatch, actor: User, notify: boolean): Promise<void> {
+    await this.rpc(actor, 'bulk_update_file_criteria', { p_file_ids: fileIds, p_patch: patch, p_notify: notify })
   }
 
   // ---------------------------------------------------------------------------

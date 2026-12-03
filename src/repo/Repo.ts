@@ -87,7 +87,8 @@ export interface Repo {
   /** Renames the person in the faculty list and in every file and criterion that names them. */
   renameFaculty(facultyId: string, newName: string, actor: User): Promise<void>
   /** Applies the ticked changes. With recordPrevious, each old maintainer becomes the previous maintainer. */
-  reassignFaculty(changes: ReassignChange[], recordPrevious: boolean, actor: User): Promise<void>
-  updateCriterion(criterionId: string, patch: CriterionPatch, actor: User): Promise<void>
-  bulkUpdateFileCriteria(fileIds: string[], patch: CriteriaBulkPatch, actor: User): Promise<void>
+  /** `notify`: as on updateFile, here and on the two below. */
+  reassignFaculty(changes: ReassignChange[], recordPrevious: boolean, actor: User, notify: boolean): Promise<void>
+  updateCriterion(criterionId: string, patch: CriterionPatch, actor: User, notify: boolean): Promise<void>
+  bulkUpdateFileCriteria(fileIds: string[], patch: CriteriaBulkPatch, actor: User, notify: boolean): Promise<void>
 }

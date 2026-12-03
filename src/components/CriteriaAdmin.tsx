@@ -3,7 +3,7 @@ import { CRITERIA } from '../data/criteria'
 import { sortFiles } from '../lib/scoring'
 import { useStore } from '../store'
 import type { CriteriaBulkPatch, Criterion } from '../types'
-import { StaffDatalist } from './FileDetails'
+import { NotifyCheckbox, StaffDatalist } from './FileDetails'
 import { matchesQuery } from './FileList'
 import { Panel } from './Insights'
 import { Button, inputClass } from './ui'
@@ -13,10 +13,11 @@ export function CriterionForm({ criterion }: { criterion: Criterion }) {
   const { actions } = useStore()
   const [title, setTitle] = useState(criterion.title)
   const [coordinator, setCoordinator] = useState(criterion.coordinator)
+  const [notify, setNotify] = useState(false)
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    await actions.updateCriterion(criterion.id, { title, coordinator })
+    if (await actions.updateCriterion(criterion.id, { title, coordinator }, notify)) setNotify(false)
   }
 
   const changed = title.trim() !== criterion.title || coordinator.trim() !== criterion.coordinator
@@ -35,6 +36,9 @@ export function CriterionForm({ criterion }: { criterion: Criterion }) {
       <Button type="submit" variant="primary" disabled={!changed}>
         Save
       </Button>
+      <div className="sm:col-span-3">
+        <NotifyCheckbox checked={notify} onChange={setNotify} />
+      </div>
     </form>
   )
 }
@@ -51,6 +55,7 @@ export function BulkCriteriaEditor() {
   const [person, setPerson] = useState('')
   const [add, setAdd] = useState<string[]>([])
   const [remove, setRemove] = useState<string[]>([])
+  const [notify, setNotify] = useState(false)
   const [busy, setBusy] = useState(false)
   if (!state) return null
 
@@ -67,12 +72,13 @@ export function BulkCriteriaEditor() {
   async function apply(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    if (await actions.bulkUpdateFileCriteria([...ticked], patch)) {
+    if (await actions.bulkUpdateFileCriteria([...ticked], patch, notify)) {
       setTicked(new Set())
       setCriteria(NO_CHANGE)
       setPerson('')
       setAdd([])
       setRemove([])
+      setNotify(false)
     }
     setBusy(false)
   }
@@ -156,6 +162,7 @@ export function BulkCriteriaEditor() {
             </div>
           </fieldset>
         ))}
+        <NotifyCheckbox checked={notify} onChange={setNotify} />
         <Button type="submit" variant="primary" disabled={busy || ticked.size === 0 || !hasChange}>
           Apply to {ticked.size} {ticked.size === 1 ? 'file' : 'files'}
         </Button>
