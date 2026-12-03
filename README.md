@@ -47,7 +47,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 | `admin` | Everything a viewer may, plus edit files, checklists, faculty and criteria, and approve or reject evidence |
 | `super_admin` | Everything an admin may, plus *Manage people* |
 
-Elsewhere in this README, "admin" includes super admins.
+Elsewhere in this README, "admin" includes SuperSans.
 
 `super_admin` is assigned only in the SQL Editor; the app can neither create nor change one:
 
@@ -60,14 +60,14 @@ An open tab picks up a changed role after a page reload.
 
 ## Manage people
 
-A tab shown to super admins only. It lists every account with a profile (name, email, role, linked faculty entry) and can:
+A tab shown to SuperSans only. It lists every account with a profile (name, email, role, linked faculty entry) and can:
 
 - add a person: name, email, initial password (8 characters or more), role viewer or admin, and either an existing faculty entry or a new one made from the name;
 - change a role between viewer and admin;
 - reset a password;
 - remove an account, after a confirmation. The faculty entry and the uploaded SAR evidence are kept.
 
-The server refuses to change or remove the caller or any super admin, and to give the super admin role. Every action is written to the activity log. The initial password is never emailed: hand it over yourself, and ask the person to change it from the menu under their name.
+The server refuses to change or remove the caller or any SuperSan, and to give the SuperSan role. Every action is written to the activity log. The initial password is never emailed: hand it over yourself, and ask the person to change it from the menu under their name.
 
 With Supabase, the screen calls the Edge Function `supabase/functions/manage-users`, which checks the caller and holds the service-role key. The key never reaches the browser. Removing an account or resetting a password does not end a session that is already signed in at once: its access token works until it expires (one hour by default).
 
@@ -142,7 +142,7 @@ Events add rows to `public.email_outbox`. A job runs every minute and calls the 
 |-------|----------------|
 | A teacher is made maintainer or presenter of a file, or coordinator of a criterion; or is removed | That teacher |
 | A SAR upload is approved or rejected | The teacher who uploaded it, with the remarks |
-| A teacher uploads SAR evidence | All admins and super admins |
+| A teacher uploads SAR evidence | All admins and SuperSans |
 | 08:00 IST daily, only when something is pending | Each viewer with file items left in the current semester or rejected uploads to replace; each admin with uploads waiting for review |
 
 Checklist items have no assignee, so they send no assignment email. An account receives assignment emails only when it is linked to a faculty entry. Changes made in the SQL Editor or by `seed.sql` send nothing. The *Notifications* tab is unchanged.
@@ -336,7 +336,7 @@ npm install
 npm run dev            # opens http://localhost:5173 in local (demo) mode
 ```
 
-Demo accounts in local mode: `superadmin` / `super123` (super admin), `admin` / `admin123` (admin), `viewer1` / `view123` and `viewer2` / `view123` (view only). Type the name in the *Email* field. To see live updates, sign in as admin in one tab and as a viewer in another.
+Demo accounts in local mode: `superadmin` / `super123` (SuperSan), `admin` / `admin123` (admin), `viewer1` / `view123` and `viewer2` / `view123` (view only). Type the name in the *Email* field. To see live updates, sign in as admin in one tab and as a viewer in another.
 
 To run against Supabase and deploy, follow the [setup and operations guide](docs/SETUP.md).
 
