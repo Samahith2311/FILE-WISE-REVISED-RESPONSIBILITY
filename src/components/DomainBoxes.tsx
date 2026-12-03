@@ -3,7 +3,7 @@ import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
-import { FileList, matchesQuery, type FileFocus } from './FileList'
+import { FileList, searchMatches, type FileFocus } from './FileList'
 import { AddFileForm, AddYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
@@ -14,6 +14,8 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   const [adding, setAdding] = useState(false)
   const [openDomain, setOpenDomain] = useState<DomainId | null>(initialFile?.domain ?? null)
   const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const searching = query.trim() !== ''
   const [focus, setFocus] = useState<FileFocus | null>(initialFile ? { id: initialFile.id, n: 1 } : null)
   // Global Edit mode: open files become editable in place. Admin only; viewers never see Settings.
   const [editMode, setEditMode] = useState(false)
@@ -25,38 +27,63 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   const shown = openDomain ?? lastDomain.current
   if (!state || !scores) return null
 
-  const toggle = (id: DomainId) => {
-    setOpenDomain((cur) => (cur === id ? null : id))
-    setQuery('')
+  // A new query forgets the linked file, so its tile does not jump into view among the results.
+  const search = (value: string) => {
+    setQuery(value)
     setFocus(null)
+  }
+
+  // During a search a box leaves it and shows its domain, even if that domain was already open.
+  const toggle = (id: DomainId) => {
+    setOpenDomain((cur) => (cur === id && !searching ? null : id))
+    search('')
   }
 
   /**
    * A chip in a domain box's files panel: opens the domain (without closing it if it is open)
    * and asks that file's tile to open, scroll into view and take focus. The search is cleared
-   * when it would hide the file.
+   * when its results do not hold the file.
    */
   const openFile = (domain: DomainId, file: DeptFile) => {
-    if (openDomain !== domain) {
-      setOpenDomain(domain)
-      setQuery('')
-    } else if (!matchesQuery(file, query)) {
-      setQuery('')
-    }
+    setOpenDomain(domain)
+    if (searching && !searchMatches(file, query)) setQuery('')
     setFocus((f) => ({ id: file.id, n: (f?.n ?? 0) + 1 }))
   }
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sand bg-white px-4 py-3">
-        <input
-          type="search"
-          className={`${inputClass} min-w-0 flex-1 basis-60 sm:max-w-md`}
-          placeholder="Search code, title or maintainer"
-          aria-label="Search files"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="relative min-w-0 flex-1 basis-60 sm:max-w-md">
+          <input
+            ref={searchRef}
+            type="search"
+            className={`${inputClass} pr-9 [&::-webkit-search-cancel-button]:appearance-none`}
+            placeholder="Search all files by code, title or person"
+            aria-label="Search all files"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              e.preventDefault()
+              search('')
+            }}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                search('')
+                searchRef.current?.focus()
+              }}
+              aria-label="Clear search"
+              className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-lg text-slate-ink hover:text-midnight focus-ring-inset"
+            >
+              <span aria-hidden="true" className="text-lg leading-none">
+                &times;
+              </span>
+            </button>
+          )}
+        </div>
         {isAdmin && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {canEdit && <Badge tone="dark">Edit on</Badge>}
@@ -95,13 +122,17 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
             domain={d}
             files={filesIn.get(d.id) ?? []}
             scores={scores}
-            active={openDomain === d.id}
+            active={!searching && openDomain === d.id}
             onToggle={() => toggle(d.id)}
             onOpenFile={(file) => openFile(d.id, file)}
           />
         ))}
       </div>
 
+      {searching && <SearchResults query={query} focus={focus} canEdit={canEdit} />}
+
+      {/* Hidden, not removed, while searching: open tiles and unsaved edits are still there afterwards. */}
+      <div hidden={searching}>
       <Collapse open={openDomain !== null}>
         {shown && (
           <section id="domain-panel" className="overflow-hidden rounded-2xl border border-sand bg-white">
@@ -110,11 +141,26 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
                 {state.domains.find((d) => d.id === shown)?.name} files
               </h2>
             </div>
-            <FileList files={filesIn.get(shown) ?? []} query={query} focus={focus} canEdit={canEdit} />
+            <FileList files={filesIn.get(shown) ?? []} focus={searching ? null : focus} canEdit={canEdit} />
           </section>
         )}
       </Collapse>
+      </div>
     </div>
+  )
+}
+
+/** Every file in D, A and P that matches, as the usual tiles. A files held in D13 are results of their own. */
+function SearchResults({ query, focus, canEdit }: { query: string; focus: FileFocus | null; canEdit: boolean }) {
+  const { state } = useStore()
+  const matches = state?.files.filter((f) => searchMatches(f, query)) ?? []
+  return (
+    <section aria-label="Search results" className="overflow-hidden rounded-2xl border border-sand bg-white">
+      <p role="status" className="border-b border-sand px-4 py-3 text-sm font-semibold text-midnight">
+        {matches.length === 0 ? `No files match "${query.trim()}".` : `${matches.length} ${matches.length === 1 ? 'file matches' : 'files match'}`}
+      </p>
+      {matches.length > 0 && <FileList files={matches} focus={focus} canEdit={canEdit} />}
+    </section>
   )
 }
 

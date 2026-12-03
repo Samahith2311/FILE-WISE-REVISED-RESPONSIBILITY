@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
@@ -21,6 +21,17 @@ export function matchesQuery(file: DeptFile, query: string): boolean {
   return [file.code, file.title, file.maintainer].some((v) => v.toLowerCase().includes(q))
 }
 
+/**
+ * The Files view's search over every file: code, title, maintainer, presented-in person and
+ * description, ignoring case. Leading zeros in a code's number do not count, so "d1" finds D01.
+ */
+export function searchMatches(file: DeptFile, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  const bare = (s: string) => s.replace(/(^|[a-z])0+(?=\d)/g, '$1')
+  if (bare(file.code.toLowerCase()).includes(bare(q))) return true
+  return [file.code, file.title, file.maintainer, file.presentedIn.person, file.description].some((v) => v.toLowerCase().includes(q))
+}
+
 /** Asks one row to open and scroll into view; `n` changes on every request so a repeat works. */
 export interface FileFocus {
   id: string
@@ -33,13 +44,11 @@ export interface FileFocus {
  */
 export function FileList({
   files,
-  query = '',
   focus = null,
   nested = false,
   canEdit = false,
 }: {
   files: DeptFile[]
-  query?: string
   focus?: FileFocus | null
   nested?: boolean
   canEdit?: boolean
@@ -48,33 +57,19 @@ export function FileList({
   const [openId, setOpenId] = useState<string | null>(null)
   if (!state) return null
 
-  type Row = { file: DeptFile; children: DeptFile[] | null; forceOpen: boolean }
-  const rows = sortFiles(files).flatMap((file): Row[] => {
-    if (file.container) {
-      const children = filesIn.get(file.container) ?? []
-      const matching = children.filter((f) => matchesQuery(f, query))
-      const selfMatch = matchesQuery(file, query)
-      if (!selfMatch && matching.length === 0) return []
-      return [{ file, children: selfMatch ? children : matching, forceOpen: !!query.trim() && !selfMatch && matching.length > 0 }]
-    }
-    return matchesQuery(file, query) ? [{ file, children: null, forceOpen: false }] : []
-  })
-
-  if (rows.length === 0) {
-    return <p className="px-4 py-6 text-center text-sm text-slate-ink">No files match "{query}".</p>
+  if (files.length === 0) {
+    return <p className="px-4 py-6 text-center text-sm text-slate-ink">No files yet.</p>
   }
 
   return (
     <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${nested ? '' : 'bg-cream-light p-3 sm:p-4'}`}>
-      {rows.map(({ file, children, forceOpen }) => (
+      {sortFiles(files).map((file) => (
         <FileRow
           key={file.id}
           file={file}
-          childFiles={children}
-          forceOpen={forceOpen}
+          childFiles={file.container ? (filesIn.get(file.container) ?? []) : null}
           open={openId === file.id}
           setOpen={(v) => setOpenId((cur) => (v ? file.id : cur === file.id ? null : cur))}
-          query={query}
           focus={focus?.id === file.id ? focus.n : 0}
           canEdit={canEdit}
         />
@@ -96,20 +91,16 @@ interface Editing {
 function FileRow({
   file,
   childFiles,
-  forceOpen,
   open,
   setOpen,
-  query,
   focus,
   canEdit,
 }: {
   file: DeptFile
   childFiles: DeptFile[] | null
-  forceOpen: boolean
   /** True when this is the grid's open tile; the grid keeps only one. */
   open: boolean
   setOpen: (open: boolean) => void
-  query: string
   /** Non-zero when this row was asked to open and scroll into view. */
   focus: number
   /** Global Edit mode (admin only): an open tile is editable in place. */
@@ -130,17 +121,19 @@ function FileRow({
   const items = itemsOf.get(file.id) ?? NO_ITEMS
   const snapshot = (): Editing => ({ initial: file, items, draft: draftOf(file, items) })
   // An open tile is editable while Edit mode is on; turning it off drops unsaved drafts.
-  const editable = canEdit && (open || forceOpen)
+  const editable = canEdit && open
   if (editable !== (editing !== null)) {
     refocus.current = !!tileRef.current?.contains(document.activeElement)
     setEditing(editable ? snapshot() : null)
     setConfirmDelete(false)
   }
-  const expanded = open || forceOpen || editing !== null
+  const expanded = open || editing !== null
   if (expanded && !wide) setWide(true)
   const full = expanded || wide
-  const panelId = `file-panel-${file.id}`
-  const formId = `edit-${file.id}`
+  // Unique per tile: a file can be rendered twice (inside D13 and on its own in search results).
+  const uid = useId()
+  const panelId = `file-panel-${file.id}-${uid}`
+  const formId = `edit-${file.id}-${uid}`
   const update: UpdateDraft = (change) => setEditing((e) => e && { ...e, draft: { ...e.draft, ...change } })
 
   useEffect(() => {
@@ -295,7 +288,7 @@ function FileRow({
         <Collapse open={expanded} onExitComplete={() => setWide(false)}>
           <div id={panelId} className="space-y-4 border-t border-sand bg-cream-light px-4 py-4 sm:pl-11">
             {childFiles ? (
-              <FileList files={childFiles} query={query} nested canEdit={canEdit} />
+              <FileList files={childFiles} nested canEdit={canEdit} />
             ) : (
               <PeriodList file={file} items={items} edit={editing && { draft: editing.draft, update, formId }} />
             )}
