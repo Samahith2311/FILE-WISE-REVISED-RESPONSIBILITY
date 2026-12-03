@@ -496,6 +496,72 @@ await as(ADMIN, async () => {
 })
 ok('delete_files: security definer, admin only (viewer and anon refused), all or none (unknown id, container or failed log), cascades, one log row')
 
+// delete a year from all files: admin only, all or none, every row of the year goes (also one
+// left after a file lost the year by hand), D13 and the other year untouched, one log row, nothing queued
+await db.exec(`
+  insert into public.academic_years (ay) values ('2040-41'), ('2041-42'), ('Empty Year');
+  insert into public.files (id, code, domain, sort_order, title) values
+    ('A40', 'A40', 'A', 40000, 'Year test A'), ('D41', 'D41', 'D', 41000, 'Year test D'), ('P40', 'P40', 'P', 40000, 'Lost its year');
+  insert into public.checklist_items (id, file_id, sort_order, label) values ('A40-i1', 'A40', 1, 'One'), ('D41-i1', 'D41', 1, 'One'), ('P40-i1', 'P40', 1, 'One');
+  insert into public.file_years (file_id, ay) values ('A40', '2040-41'), ('A40', '2041-42'), ('D41', '2040-41');
+  insert into public.item_status (item_id, ay, sem, status, remark) values
+    ('A40-i1', '2040-41', 'Odd', 'completed', 'Done'), ('D41-i1', '2040-41', 'Even', 'na', null),
+    ('P40-i1', '2040-41', 'Odd', 'completed', null), ('A40-i1', '2041-42', 'Odd', 'completed', 'Kept');
+  insert into public.file_remarks (file_id, ay, sem, remark) values ('A40', '2040-41', 'Odd', 'Gone'), ('A40', '2041-42', 'Odd', 'Kept');
+`)
+const yearRows = () =>
+  one(`select
+    (select count(*)::int from public.academic_years where ay in ('2040-41', '2041-42')) years,
+    (select count(*)::int from public.file_years where ay = '2040-41') fy40, (select count(*)::int from public.file_years where ay = '2041-42') fy41,
+    (select count(*)::int from public.item_status where ay = '2040-41') st40, (select count(*)::int from public.item_status where ay = '2041-42') st41,
+    (select count(*)::int from public.file_remarks where ay = '2040-41') fr40, (select count(*)::int from public.file_remarks where ay = '2041-42') fr41,
+    (select count(*)::int from public.files) files, (select count(*)::int from public.checklist_items) items,
+    (select count(*)::int from public.email_outbox) emails, (select count(*)::int from public.sar_notifications) notifications,
+    (select count(*)::int from net.requests) requests`)
+const beforeYear = await yearRows()
+assert.deepEqual([beforeYear.years, beforeYear.fy40, beforeYear.fy41, beforeYear.st40, beforeYear.st41, beforeYear.fr40, beforeYear.fr41], [2, 2, 1, 3, 1, 1, 1])
+await as(VIEWER, async () => {
+  await rejects(`select public.delete_year_from_all_files('2040-41')`, '42501')
+})
+await db.exec(`set role anon;`)
+await rejects(`select public.delete_year_from_all_files('2040-41')`, '42501')
+await db.exec(`reset role;`)
+const yearDefiner = await one(`select prosecdef, proconfig from pg_proc where proname = 'delete_year_from_all_files'`)
+assert.deepEqual([yearDefiner.prosecdef, yearDefiner.proconfig], [true, ['search_path=""']])
+await as(ADMIN, async () => {
+  await rejects(`select public.delete_year_from_all_files('  ')`, '22023')
+  await rejects(`select public.delete_year_from_all_files(null)`, '22023')
+  assert.equal((await rejects(`select public.delete_year_from_all_files(' 2099-00 ')`, 'P0002')).message, 'Year 2099-00 does not exist.')
+  // if the log row cannot be written, nothing is deleted
+  await db.exec(`reset role; alter table public.activity_log add constraint log_fails check (false) not valid; set role authenticated;`)
+  await rejects(`select public.delete_year_from_all_files('2040-41')`, '23514')
+  await db.exec(`reset role; alter table public.activity_log drop constraint log_fails; set role authenticated;`)
+})
+assert.deepEqual(await yearRows(), beforeYear)
+await as(ADMIN, async () => {
+  assert.deepEqual(await logged(`select public.delete_year_from_all_files(' 2040-41 ')`), [entry('Deleted year 2040-41 from 2 files', null, ['D41', 'A40'])])
+  assert.equal((await one(`select public.delete_year_from_all_files('empty year') n`)).n, 0)
+  assert.equal((await one(`select what from public.activity_log order by id desc limit 1`)).what, 'Deleted year Empty Year from 0 files')
+})
+assert.deepEqual(await yearRows(), { ...beforeYear, years: 1, fy40: 0, st40: 0, fr40: 0 })
+const leftover = await one(`select
+  (select count(*)::int from public.file_years where file_id = 'D41') d41_years,
+  (select count(*)::int from public.files where id = 'D13' and container = 'A') d13,
+  (select count(*)::int from public.academic_years where ay = 'Empty Year') empty_year,
+  (select remark from public.item_status where item_id = 'A40-i1' and ay = '2041-42') kept_item_remark,
+  (select remark from public.file_remarks where file_id = 'A40' and ay = '2041-42') kept_file_remark`)
+assert.deepEqual(leftover, { d41_years: 0, d13: 1, empty_year: 0, kept_item_remark: 'Kept', kept_file_remark: 'Kept' })
+await as(ADMIN, async () => {
+  // app.bulk ends with the call: a later edit in the same transaction is logged
+  assert.deepEqual(
+    (await logged(`begin; select public.delete_year_from_all_files('2041-42'); update public.files set notes = 'after year' where id = 'D13'; commit;`)).map((r) => r.what),
+    ['Deleted year 2041-42 from 1 files', 'Edited notes of D13'],
+  )
+})
+const afterYears = await yearRows()
+assert.deepEqual([afterYears.emails, afterYears.notifications, afterYears.requests], [beforeYear.emails, beforeYear.notifications, beforeYear.requests])
+ok('delete_year_from_all_files: security definer, admin only (viewer and anon refused), clear message for a missing year, all or none, removes every row of the year, D13 and other years untouched, a file may end with no years, one log row, nothing queued')
+
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
 assert.equal(pub.rows.length, 11)
 for (const t of ['file_remarks', 'file_years', 'sar_submissions', 'sar_notifications']) assert.ok(pub.rows.some((r) => r.tablename === t), t)

@@ -26,7 +26,17 @@ import {
   yearStart,
 } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { applyYearToAll, checkItemRemark, checkYearLabel, deleteFilesText, filesToDelete, yearToAllText } from '../src/repo/shared'
+import {
+  applyYearToAll,
+  checkItemRemark,
+  checkYearLabel,
+  deleteFilesText,
+  deleteYearText,
+  filesToDelete,
+  keyInYear,
+  yearToAllText,
+  yearToDelete,
+} from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../src/types'
 
@@ -627,6 +637,34 @@ check('delete files: all or none, containers refused, D A P order, one log line'
   assert.equal(deleteFilesText(['D05', 'A02']), 'Deleted 2 files: D05, A02')
   const twelve = Array.from({ length: 12 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`)
   assert.equal(deleteFilesText(twelve), 'Deleted 12 files: A01, A02, A03, A04, A05 and 7 more')
+})
+
+check('delete a year: found ignoring case, counts what goes, containers never counted, one log line', () => {
+  const st = initialState()
+  const plain = st.files.filter((f) => !f.container).length
+  const [i1, i2, i3] = st.items
+  st.statuses[`${i1!.id}|2025-26|Odd`] = 'completed'
+  st.statuses[`${i2!.id}|2025-26|Even`] = 'completed'
+  st.statuses[`${i3!.id}|2025-26|Odd`] = 'na'
+  st.statuses[`${i1!.id}|2024-25|Odd`] = 'completed' // another year: not counted
+  st.itemRemarks[`${i2!.id}|2025-26|Even`] = 'Item remark'
+  st.remarks['D01|2025-26|Odd'] = 'File remark'
+  st.remarks['D01|2024-25|Odd'] = 'Other year'
+  st.fileYears['D33'] = ['2025-26'] // its only year
+  const d = yearToDelete(st, ' 2025-26 ')
+  assert.deepEqual([d.year, d.codes.length, d.ticked, d.remarks, d.emptied], ['2025-26', plain, 2, 2, 1])
+  assert.ok(!d.codes.includes('D13'))
+  assert.deepEqual([d.codes[0], d.codes.at(-1)], ['D01', 'P28'])
+  assert.equal(d.codes.indexOf('D33') + 1, d.codes.indexOf('A01'))
+  st.academicYears.push('Summer 2028')
+  assert.equal(yearToDelete(st, 'SUMMER 2028').year, 'Summer 2028')
+  assert.deepEqual(yearToDelete(st, 'Summer 2028').codes, [])
+  assert.throws(() => yearToDelete(st, '  '), { message: 'Pick a year.' })
+  assert.throws(() => yearToDelete(st, '2099-00'), { message: 'Year 2099-00 does not exist.' })
+  assert.ok(keyInYear('A01-i1|2025-26|Odd', '2025-26'))
+  assert.ok(!keyInYear('A01-i1|2025-26|Odd', '25-26'))
+  assert.ok(!keyInYear('A01-i1|2024-25|Odd', '2025-26'))
+  assert.equal(deleteYearText('2025-26', 115), 'Deleted year 2025-26 from 115 files')
 })
 
 console.log('Faculty and criteria')
