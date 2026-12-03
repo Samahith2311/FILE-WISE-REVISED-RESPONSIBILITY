@@ -372,6 +372,48 @@ check('Odd-only and Even-only years: only the chosen semester is scored and coun
   assert.deepEqual(labels(filePeriods(st, 'A02')), ['2026-27 Even', '2026-27 Odd', '2025-26 Even'])
 })
 
+check('a future year is shown with its periods but left out of totals until it starts', () => {
+  const st = twoFiles(['2026-27'], ['2026-27'])
+  setBoth(st, 'A01', ODD, 'completed')
+  const before = computeTotals(st, ODD)
+  st.fileYears.A01 = ['2026-27', '2027-28']
+  st.fileYears.A02 = ['2026-27', '2202-22']
+  putSemesters(st.fileYearSemesters, 'A02', '2202-22', ['Odd'])
+  const FAR: Period = { ay: '2202-22', sem: 'Odd' }
+  st.statuses[statusKey('A02-i1', FAR)] = 'completed' // set ahead of time: still not counted
+  assert.deepEqual(computeTotals(st, ODD), before) // existing scores do not change
+  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2027-28 Even', '2027-28 Odd', '2026-27 Even', '2026-27 Odd'])
+  assert.deepEqual(labels(filePeriods(st, 'A02')), ['2202-22 Odd', '2026-27 Even', '2026-27 Odd'])
+  assert.deepEqual(filePeriods(st, 'A01').map((p) => periodStarted(p, ODD)), [false, false, false, true])
+  close(computeScores(st, FAR).file.get('A02'), 50) // the period itself still has its own score
+  // once the year starts (August 2027), its Odd period counts
+  close(totalOf(st, 'A01', { ay: '2027-28', sem: 'Odd' }), (100 + 0 + 0) / 3) // 2026-27 Odd and Even, 2027-28 Odd
+})
+
+check('a year whose label has no leading year counts as started', () => {
+  const st = twoFiles(['2026-27'], ['2026-27'])
+  setBoth(st, 'A01', ODD, 'completed')
+  st.fileYears.A01 = ['2026-27', 'Summer 2028']
+  putSemesters(st.fileYearSemesters, 'A01', 'Summer 2028', ['Even'])
+  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2026-27 Even', '2026-27 Odd', 'Summer 2028 Even'])
+  close(totalOf(st, 'A01'), (100 + 0) / 2) // 2026-27 Odd, Summer 2028 Even
+  setBoth(st, 'A01', { ay: 'Summer 2028', sem: 'Even' }, 'completed')
+  close(totalOf(st, 'A01'), 100)
+})
+
+check('a year added to a file with no items: its periods are listed, the file still has no score', () => {
+  const st = sample([
+    [file('A01', 'A'), []],
+    [file('A02', 'A'), ['completed']],
+  ])
+  applyYearToAll(st, '2025-26', ['Odd'])
+  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2026-27 Even', '2026-27 Odd', '2025-26 Odd'])
+  assert.equal(computeTotals(st, ODD).file.get('A01'), null)
+  assert.equal(computeScores(st, Y25_ODD).file.get('A01'), null)
+  close(computeTotals(st, ODD).file.get('A02'), (100 + 0) / 2) // 2026-27 Odd, 2025-26 Odd
+  close(computeTotals(st, ODD).domain.A, 50) // A01 is left out of the average
+})
+
 check('a single period has no score for a file without that year, and the file is left out of averages', () => {
   const st = twoFiles(['2026-27'], ['2025-26', '2026-27'])
   setBoth(st, 'A01', Y25_EVEN, 'completed')

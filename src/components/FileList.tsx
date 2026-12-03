@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { filePeriods, periodLabel, remarkKey, sortFiles, sortYears } from '../lib/scoring'
+import { filePeriods, periodLabel, periodStarted, remarkKey, sortFiles, sortYears } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
@@ -452,6 +452,7 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
                   items={items}
                   edit={edit}
                   current={p.ay === currentPeriod.ay && p.sem === currentPeriod.sem}
+                  upcoming={!periodStarted(p, currentPeriod)}
                 />
               )),
           ])}
@@ -492,6 +493,7 @@ function PeriodRow({
   items,
   edit,
   current,
+  upcoming,
 }: {
   file: DeptFile
   period: Period
@@ -499,6 +501,8 @@ function PeriodRow({
   edit: ChecklistEdit | null
   /** The period today falls in: starts open and carries the Current badge. */
   current: boolean
+  /** Not started yet: carries the Upcoming badge and is left out of the all-years totals. */
+  upcoming: boolean
 }) {
   const { state, scoresFor, isAdmin, actions } = useStore()
   const [open, setOpen] = useState(current)
@@ -530,6 +534,7 @@ function PeriodRow({
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-midnight">
           {periodLabel(period)}
           {current && <Badge tone="outline">Current</Badge>}
+          {upcoming && <Badge tone="outline">Upcoming</Badge>}
           {remark && <RemarkMarker />}
         </span>
         <span className="hidden sm:block">
