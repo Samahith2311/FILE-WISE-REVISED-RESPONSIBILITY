@@ -5,13 +5,13 @@ import type { AppState, CriteriaBulkPatch, ReassignChange } from '../types'
  * These helpers match names ignoring honorifics, case and "(...)" notes, so "Mr. Sharath"
  * and "Sharath" are the same person. supabase/migrations mirror these rules in SQL.
  */
-export const HONORIFIC = /^(prof|mr|ms|mrs|dr)\.?\s+/i
+const HONORIFIC = /^(prof|mr|ms|mrs|dr)\.?\s+/i
 
 export function nameKey(name: string): string {
   return name.replace(/\([^)]*\)/g, '').trim().replace(HONORIFIC, '').trim().toLowerCase()
 }
 
-export function splitPeople(text: string): string[] {
+function splitPeople(text: string): string[] {
   return text
     .split(',')
     .map((p) => p.trim())
