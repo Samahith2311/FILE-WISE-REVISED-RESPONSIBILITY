@@ -1,4 +1,6 @@
+import { demoUsers } from '../auth/demoUsers'
 import { nodes } from '../data/sar_seed.json'
+import { isAdmin } from '../lib/roles'
 import { fileProblem, mimeOf, safeFileName, type SarNode, type SarNotification, type SarSubmission } from '../lib/sar'
 import type { User } from '../types'
 import { PermissionError } from './Repo'
@@ -15,16 +17,6 @@ interface Stored {
   /** User id to faculty id. */
   links: Record<string, string | null>
 }
-
-/**
- * The mock accounts of src/auth/mockAuth.ts, without passwords. Importing them from there
- * kept the passwords in the Supabase build.
- */
-const demoUsers = (): User[] => [
-  { id: 'u-admin', name: 'Department admin', role: 'admin' },
-  { id: 'u-viewer1', name: 'Viewer one', role: 'viewer' },
-  { id: 'u-viewer2', name: 'Viewer two', role: 'viewer' },
-]
 
 /**
  * The demo viewers' faculty links, until the admin changes them: Akshatha M and Bhavya H S
@@ -56,7 +48,7 @@ export class LocalSarRepo implements SarRepo {
   async load(): Promise<SarData> {
     const user = this.currentUser()
     const stored = this.read()
-    const admin = user?.role === 'admin'
+    const admin = isAdmin(user?.role)
     return {
       nodes: nodes.map((n) => ({ ...n }) as SarNode),
       submissions: stored.submissions.filter((s) => admin || s.uploadedBy === user?.id),
@@ -80,7 +72,7 @@ export class LocalSarRepo implements SarRepo {
       const id = crypto.randomUUID()
       const mime = mimeOf(file.name)!
       const blob = new Blob([file], { type: mime })
-      const admin = actor.role === 'admin'
+      const admin = isAdmin(actor.role)
       const now = new Date().toISOString()
       this.write((s) => {
         s.submissions.unshift({
@@ -99,7 +91,7 @@ export class LocalSarRepo implements SarRepo {
           createdAt: now,
         })
         if (!admin) {
-          for (const u of demoUsers().filter((u) => u.role === 'admin')) {
+          for (const u of demoUsers.filter((u) => isAdmin(u.role))) {
             s.notifications.unshift(note(u.id, id, 'submitted', `${actor.name} uploaded ${itemCode} - please review`))
           }
         }
@@ -163,7 +155,7 @@ export class LocalSarRepo implements SarRepo {
   async listAccounts(actor: User): Promise<Account[]> {
     this.guard(actor)
     const { links } = this.read()
-    return demoUsers().map((u) => ({ userId: u.id, name: u.name, facultyId: links[u.id] ?? null }))
+    return demoUsers.map((u) => ({ userId: u.id, name: u.name, facultyId: links[u.id] ?? null }))
   }
 
   async setAccountFaculty(userId: string, facultyId: string | null, actor: User): Promise<void> {
@@ -177,7 +169,7 @@ export class LocalSarRepo implements SarRepo {
   // ---------------------------------------------------------------------------
 
   private guard(actor: User): void {
-    if (actor.role !== 'admin') throw new PermissionError()
+    if (!isAdmin(actor.role)) throw new PermissionError()
   }
 
   private remove(id: string, allowed: (row: SarSubmission) => boolean, refused: string): void {

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { auth } from './auth'
+import { isAdmin } from './lib/roles'
 import { currentPeriod, filesByDomain, itemsByFile, scoreCache, type ScoreCache, type Scores } from './lib/scoring'
 import { repo, type YearToAllResult } from './repo'
 import type {
@@ -153,7 +154,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       user,
-      isAdmin: user?.role === 'admin',
+      isAdmin: isAdmin(user?.role),
       currentPeriod: current,
       scoresFor: (period) => cache?.(period) ?? null,
       filesIn,

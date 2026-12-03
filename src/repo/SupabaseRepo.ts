@@ -2,6 +2,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } 
 // Named import: the build keeps only this key, not the whole seed.
 import { domains } from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
+import { isAdmin } from '../lib/roles'
 import { defaultFileYears, remarkKey, statusKey } from '../lib/scoring'
 import type {
   AppState,
@@ -312,7 +313,7 @@ export class SupabaseRepo implements Repo {
   // ---------------------------------------------------------------------------
 
   private guard(actor: User): void {
-    if (actor.role !== 'admin') throw new PermissionError()
+    if (!isAdmin(actor.role)) throw new PermissionError()
   }
 
   private cached(): AppState {

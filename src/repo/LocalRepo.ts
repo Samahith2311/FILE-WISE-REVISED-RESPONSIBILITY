@@ -1,4 +1,5 @@
 import { applyBulkCriteria, applyReassign, applyRename, nameKey } from '../lib/faculty'
+import { isAdmin } from '../lib/roles'
 import { defaultFileYears, remarkKey, STATUS_LABELS, statusKey } from '../lib/scoring'
 import type {
   ActivityEntry,
@@ -265,6 +266,11 @@ export class LocalRepo implements Repo {
     })
   }
 
+  /** An activity row for something outside this state, such as "Manage people". Demo only. */
+  async logAction(what: string, actor: User): Promise<void> {
+    await this.commit(actor, () => ({ what }))
+  }
+
   // ---------------------------------------------------------------------------
 
   /** Serialises writes so two commits in the same tick cannot clone the same base state. */
@@ -275,7 +281,7 @@ export class LocalRepo implements Repo {
     /** Returns null when nothing changed: nothing is saved or logged. */
     mutate: (draft: AppState) => { what: string; fileId?: string; fileCodes?: string[] } | null,
   ): Promise<void> {
-    if (actor.role !== 'admin') return Promise.reject(new PermissionError())
+    if (!isAdmin(actor.role)) return Promise.reject(new PermissionError())
     const run = this.queue.then(async () => {
       await this.load()
       // Start from the latest saved state (another tab may have written since we last heard).

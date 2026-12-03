@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { passwordProblem } from '../lib/password'
+import { toRole } from '../lib/roles'
 import type { User } from '../types'
 import type { AuthService } from './AuthService'
 
@@ -80,7 +81,7 @@ export class SupabaseAuth implements AuthService {
     const { data, error } = await this.sb.from('profiles').select('user_id, display_name, role').eq('user_id', userId).maybeSingle()
     if (error) throw new Error(error.message)
     if (!data) return null
-    return { id: data.user_id as string, name: (data.display_name as string) || 'Unnamed user', role: data.role === 'admin' ? 'admin' : 'viewer' }
+    return { id: data.user_id as string, name: (data.display_name as string) || 'Unnamed user', role: toRole(data.role) }
   }
 
   private set(user: User | null): void {
