@@ -61,7 +61,7 @@ export function SarPanel({ code, onClose }: { code: string; onClose: () => void 
         </Button>
       </div>
       <div className="space-y-4 px-4 py-3">
-        {node.description && <p className="text-sm text-slate-ink">{node.description}</p>}
+        <p className="text-sm text-slate-ink">{node.description ?? node.info}</p>
         <DemoNotice />
         <DropZone code={code} picker={picker} />
         <section aria-label="Uploaded files">

@@ -214,18 +214,20 @@ function Node({ node, tree }: { node: SarNode; tree: Tree }) {
         </p>
         {node.uploadable && <StatusChip state={tree.state(node.code)} />}
       </div>
-      {node.uploadable ? (
-        <button
-          type="button"
-          onClick={() => tree.open(node.code)}
-          aria-label={`Upload evidence for ${node.code}`}
-          className="mt-1 rounded text-left text-sm text-link underline-offset-2 hover:underline focus-visible:underline focus-ring-light"
-        >
-          {node.description}
-        </button>
-      ) : (
-        <p className="mt-1 text-sm text-slate-ink">{node.info}</p>
-      )}
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        {node.uploadable && (
+          <button
+            type="button"
+            onClick={() => tree.open(node.code)}
+            aria-label={`Upload evidence for ${node.code}`}
+            className="rounded text-left text-link underline-offset-2 hover:underline focus-visible:underline focus-ring-light"
+          >
+            {/* The table sections have no instruction text of their own. */}
+            {node.description ?? 'Upload evidence'}
+          </button>
+        )}
+        {node.info && <p className="text-slate-ink">{node.info}</p>}
+      </div>
     </li>
   )
 }
