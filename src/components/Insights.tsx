@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { CRITERIA } from '../data/criteria'
-import { HONORIFIC, nameKey, splitPeople } from '../lib/faculty'
 import { BulkCriteriaEditor, CriterionForm } from './CriteriaAdmin'
 import { average } from '../lib/scoring'
 import { useStore } from '../store'
@@ -139,46 +138,5 @@ export function CriteriaView() {
       </ul>
     </Panel>
     </div>
-  )
-}
-
-/** Splits "Bhavya H S, Shalini M K" into people and folds "Mr. Sharath" with "Sharath". */
-export function peopleOf(maintainer: string): Array<{ key: string; name: string }> {
-  return splitPeople(maintainer).map((p) => ({ key: nameKey(p), name: p.replace(/\(.*?\)/g, '').trim().replace(HONORIFIC, '') }))
-}
-
-export function PeopleView() {
-  const [period, picker] = useViewPeriod()
-  const scored = useScoredFiles(period)
-  const people = useMemo(() => {
-    const map = new Map<string, { name: string; files: typeof scored }>()
-    for (const x of scored) {
-      for (const { key, name } of peopleOf(x.file.maintainer)) {
-        const entry = map.get(key) ?? { name, files: [] }
-        entry.files.push(x)
-        map.set(key, entry)
-      }
-    }
-    return [...map.values()].sort((a, b) => b.files.length - a.files.length || a.name.localeCompare(b.name))
-  }, [scored])
-
-  return (
-    <Panel
-      title="People"
-      subtitle="Each maintainer's files and average completion. Shared files count for every maintainer named."
-      aside={picker}
-    >
-      <ul className="divide-y divide-sand">
-        {people.map((p) => (
-          <Group
-            key={p.name}
-            title={p.name}
-            meta={`${p.files.length} ${p.files.length === 1 ? 'file' : 'files'}`}
-            score={average(p.files.map((x) => x.score))}
-            files={p.files}
-          />
-        ))}
-      </ul>
-    </Panel>
   )
 }

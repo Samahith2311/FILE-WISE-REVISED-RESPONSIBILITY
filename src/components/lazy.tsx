@@ -5,7 +5,6 @@ export const ActivityLog = lazy(() => import('./ActivityLog').then((m) => ({ def
 export const FacultyView = lazy(() => import('./FacultyView').then((m) => ({ default: m.FacultyView })))
 export const QarSheet = lazy(() => import('./QarSheet').then((m) => ({ default: m.QarSheet })))
 export const CriteriaView = lazy(() => import('./Insights').then((m) => ({ default: m.CriteriaView })))
-export const PeopleView = lazy(() => import('./Insights').then((m) => ({ default: m.PeopleView })))
 export const SarReport = lazy(() => import('./SarReport').then((m) => ({ default: m.SarReport })))
 export const Notifications = lazy(() => import('./Notifications').then((m) => ({ default: m.Notifications })))
 export const SettingsMenu = lazy(() => import('./AdminForms').then((m) => ({ default: m.SettingsMenu })))
