@@ -207,7 +207,9 @@ The function's own errors are in the dashboard under Edge Functions, `send-email
 
 ## SAR Report
 
-The *SAR Report* tab is a structured copy of the NBA Self-Assessment Report template for undergraduate engineering programs (Tier I, August 2024): the Criteria Summary, nine criteria and their numbered sections and items. Teachers upload evidence files against an item, and the admin approves or rejects them. No table of the template is reproduced: items that are only data or formula tables are shown with one line of information and take no upload.
+The *SAR Report* tab is a structured copy of the NBA Self-Assessment Report template for undergraduate engineering programs (Tier I, August 2024): the Criteria Summary, nine criteria and their numbered sections and items. Teachers upload evidence files against an item, and the admin approves or rejects them.
+
+Every section or item without sub-items takes uploads, 87 in all; criteria and headings that group sub-items do not. No table of the template is reproduced: the ten sections that are only data or formula tables (1.5, 4.1 to 4.6, 5.2, 5.3 and 5.5) show a one-line hint on what to attach.
 
 ### Who can do what
 
@@ -236,6 +238,8 @@ The status is worked out from the files the account can read. A teacher reads on
 
 1. Apply the new migrations: `npx supabase db push --remote`.
 2. In the SQL Editor, paste and run `supabase/sar_seed.sql`. It fills the template and is safe to run again. `db push` does not run it. Do not use `--include-seed` for this: it runs `supabase/seed.sql`.
+
+A project seeded before the ten table sections took uploads needs only step 1: a migration updates those ten rows.
 
 The migrations create the private storage bucket `sar-evidence`. Files are reached only through signed links that last 60 seconds.
 
