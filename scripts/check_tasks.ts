@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { passwordProblem } from '../src/lib/password.ts'
 import { fileProblem, itemState, safeFileName, type SarSubmission } from '../src/lib/sar.ts'
+import { computeTotals } from '../src/lib/scoring.ts'
 import { facultyTasks, needsReupload, pendingFiles } from '../src/lib/tasks.ts'
 import type { AppState, DeptFile } from '../src/types.ts'
 
@@ -56,6 +57,17 @@ assert.deepEqual(mine.map((t) => [t.file.id, t.left, t.maintaining, t.presenting
 assert.deepEqual(facultyTasks(state, 'f2', period, scores)!.map((t) => t.file.id), ['S'])
 assert.equal(facultyTasks(state, null, period, scores), null)
 assert.equal(facultyTasks(state, 'gone', period, scores), null)
+
+// Totals in 2026-27 Odd: a past year counts; a future year and a label without a leading year
+// are left out, even when complete. Their periods still list work to do.
+const later = structuredClone(state)
+later.fileYears.A = ['2025-26', '2026-27', '2027-28', 'Summer 2028']
+for (const ay of ['2027-28', 'Summer 2028']) for (const sem of ['Odd', 'Even']) for (const i of ['A-0', 'A-1', 'A-2']) later.statuses[`${i}|${ay}|${sem}`] = 'completed'
+// 2025-26 Odd 0, 2025-26 Even 0, 2026-27 Odd 50 (one completed, one N/A, one left)
+assert.equal(computeTotals(later, period).file.get('A')?.toFixed(6), (50 / 3).toFixed(6))
+const summer = { ay: 'Summer 2028', sem: 'Even' as const }
+delete later.statuses['A-2|Summer 2028|Even']
+assert.deepEqual(facultyTasks(later, 'f1', summer, scores)!.map((t) => [t.file.id, t.left]), [['A', 1]])
 
 const sub = (id: string, itemCode: string, status: SarSubmission['status'], createdAt: string, uploadedBy = 'me', reviewedAt: string | null = null) =>
   ({ id, itemCode, status, createdAt, uploadedBy, reviewedAt }) as SarSubmission

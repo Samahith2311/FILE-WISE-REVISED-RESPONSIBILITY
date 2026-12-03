@@ -61,13 +61,13 @@ export function sortYears(years: string[], newestFirst = false): string[] {
 
 /**
  * Whether `period` has started by `current`: Odd starts in August of the year a label starts
- * with, Even in the February after (SEMESTER_MONTHS). A label without a leading year counts
- * as started.
+ * with, Even in the February after (SEMESTER_MONTHS). A label without a leading year has no
+ * start date, so it stays upcoming.
  */
 export function periodStarted(period: Period, current: Period): boolean {
   const y = yearStart(period.ay)
   const now = yearStart(current.ay)
-  if (y === null || now === null) return true
+  if (y === null || now === null) return false
   return y < now || (y === now && (period.sem === 'Odd' || current.sem === 'Even'))
 }
 

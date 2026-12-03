@@ -183,7 +183,7 @@ check('a file\'s periods: newest first, Even before Odd, each year with its own 
   assert.deepEqual(filePeriods(mixed, 'G'), [])
 })
 
-check('a period has started once its semester begins; a label without a leading year has started', () => {
+check('a period has started once its semester begins; a label without a leading year never has', () => {
   const started = (ay: string, sem: Semester, current: Period = ODD) => periodStarted({ ay, sem }, current)
   assert.equal(started('2026-27', 'Odd'), true)
   assert.equal(started('2026-27', 'Even'), false) // February 2027
@@ -193,7 +193,8 @@ check('a period has started once its semester begins; a label without a leading 
   assert.equal(started('2027', 'Odd'), false)
   assert.equal(started('2202-22', 'Odd'), false)
   assert.equal(started('2026', 'Odd'), true)
-  assert.equal(started('Summer 2028', 'Even'), true)
+  assert.equal(started('Summer 2028', 'Even'), false)
+  assert.equal(started('Summer 2028', 'Odd', EVEN), false)
 })
 
 check('per-period file scores: each period scored on its own statuses', () => {
@@ -390,15 +391,22 @@ check('a future year is shown with its periods but left out of totals until it s
   close(totalOf(st, 'A01', { ay: '2027-28', sem: 'Odd' }), (100 + 0 + 0) / 3) // 2026-27 Odd and Even, 2027-28 Odd
 })
 
-check('a year whose label has no leading year counts as started', () => {
-  const st = twoFiles(['2026-27'], ['2026-27'])
+check('a year whose label has no leading year is shown but stays upcoming, out of totals', () => {
+  const st = twoFiles(['2025-26', '2026-27'], ['2026-27'])
   setBoth(st, 'A01', ODD, 'completed')
-  st.fileYears.A01 = ['2026-27', 'Summer 2028']
+  const before = computeTotals(st, ODD)
+  close(totalOf(st, 'A01'), 100 / 3) // a past year counts: 2025-26 Odd and Even, 2026-27 Odd
+  st.fileYears.A01 = ['2025-26', '2026-27', 'Summer 2028']
+  st.fileYears.A02 = ['2026-27', 'Summer 2028']
   putSemesters(st.fileYearSemesters, 'A01', 'Summer 2028', ['Even'])
-  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2026-27 Even', '2026-27 Odd', 'Summer 2028 Even'])
-  close(totalOf(st, 'A01'), (100 + 0) / 2) // 2026-27 Odd, Summer 2028 Even
-  setBoth(st, 'A01', { ay: 'Summer 2028', sem: 'Even' }, 'completed')
-  close(totalOf(st, 'A01'), 100)
+  assert.deepEqual(labels(filePeriods(st, 'A01')), ['2026-27 Even', '2026-27 Odd', '2025-26 Even', '2025-26 Odd', 'Summer 2028 Even'])
+  assert.deepEqual(computeTotals(st, ODD), before) // file, domain and overall totals do not change
+  const SUMMER: Period = { ay: 'Summer 2028', sem: 'Even' }
+  setBoth(st, 'A01', SUMMER, 'completed') // still editable
+  close(computeScores(st, SUMMER).file.get('A01'), 100) // and the period has its own score
+  assert.deepEqual(computeTotals(st, ODD), before)
+  // it never starts: long after 2028, only the four dated periods count (2026-27 Odd is 100%)
+  close(totalOf(st, 'A01', { ay: '2202-22', sem: 'Even' }), 100 / 4)
 })
 
 check('a year added to a file with no items: its periods are listed, the file still has no score', () => {
