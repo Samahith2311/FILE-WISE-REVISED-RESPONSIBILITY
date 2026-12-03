@@ -35,6 +35,7 @@ The department maintains 112 accreditation files (D, A and P files) listed in th
 - **Live updates:** viewers see the admin's changes within about a second, with no refresh.
 - **Role-based access:** enforced by the database, not only by the UI.
 - **Change password** (Supabase mode): open the menu under your name in the header. It asks for the current password, needs at least 8 characters for the new one and keeps you signed in. The demo has no such menu.
+- **Forgot password** (Supabase mode): a one-time emailed link to set a new password. See [Forgot password](#forgot-password).
 
 ## Roles
 
@@ -71,6 +72,67 @@ The server refuses to change or remove the caller or any super admin, and to giv
 With Supabase, the screen calls the Edge Function `supabase/functions/manage-users`, which checks the caller and holds the service-role key. The key never reaches the browser. Removing an account or resetting a password does not end a session that is already signed in at once: its access token works until it expires (one hour by default).
 
 In local mode the screen works on the demo accounts in memory; a refresh restores them.
+
+## Forgot password
+
+Supabase mode only; the demo shows no link.
+
+On the login screen, *Forgot password?* asks for an email and answers "If this email has an account, a reset link has been sent. It is valid for 1 hour.", whether or not the account exists. The button can be used again after 60 seconds. The emailed link opens the app with a one-time token. The app removes it from the address bar, checks it and asks for a new password (8 to 72 characters, not the first part of the email). The person is then signed out and logs in with the new password. The token is spent only when the page runs in a browser, so a mail scanner that only fetches the link does not use it up. Reloading the page after that loses the reset: ask for a new link.
+
+### Set up (once, in the Supabase dashboard)
+
+Do the steps in this order: on a new free-plan project the templates can be edited only after custom SMTP is on.
+
+**a. Custom SMTP.** *Authentication → Emails → SMTP Settings*: turn on custom SMTP.
+
+| Field | Value |
+|---|---|
+| Host | `smtp.gmail.com` |
+| Port | `465` |
+| Username | the department Gmail address |
+| Password | that account's Gmail app password (the same one `send-emails` uses) |
+| Sender name | `MIT Mysore CSE Department Files` |
+| Sender email | the same Gmail address |
+
+Type the app password only into the dashboard. Never put it in a file in this repository.
+
+**b. Email template.** *Authentication → Emails → Templates → Reset Password*.
+
+Subject:
+
+```text
+Reset your password
+```
+
+Body (replace everything):
+
+```html
+<h2>Reset your password</h2>
+<p>Someone asked to reset the password of your Department Files account. The link below works once and is valid for 1 hour.</p>
+<p><a href="{{ .SiteURL }}/?reset=1&token_hash={{ .TokenHash }}&type=recovery">Set a new password</a></p>
+<p>If you did not ask for this, ignore this email. Your password stays the same.</p>
+```
+
+The "1 hour" here and on the screen assumes *Email OTP Expiration* is 3600 seconds (*Authentication → Sign In / Providers → Email*). Check it, and set it to 3600.
+
+**c. URLs.** *Authentication → URL Configuration*:
+
+- *Site URL*: `https://file-tracking-dashboard.vercel.app` (no slash at the end, or the link gets two)
+- *Redirect URLs*: add `https://file-tracking-dashboard.vercel.app/**`
+
+**d. Rate limit.** *Authentication → Rate Limits*: set the email sending limit to 30 per hour. Reset emails share Gmail's limit of about 500 a day with the notification emails, which use up to 400.
+
+### Test
+
+Do this after the new code is deployed.
+
+1. Open the live site, choose *Sign in*, then *Forgot password?*, and enter the email of a test account.
+2. Open the email (check spam). Copy the link address before opening it, then open it. The address bar should show only the site address.
+3. Set a new password. The login screen should say "Password updated. Please log in with your new password."
+4. Log in with the old password: it must fail. Log in with the new one: it must work.
+5. Open the copied link again: it must say "This reset link is invalid or has expired".
+
+If no email arrives, the screen still shows the same message by design. Look in *Logs → Auth* in the dashboard for the SMTP error.
 
 ## Email notifications
 
@@ -287,6 +349,7 @@ npm run check:sql      # every migration, row-level security, triggers and seed 
 npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
 npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
 npm run check:people   # Manage people rules: who may do what, validation, roll-back
+npm run check:reset    # forgot password: link parsing, neutral message, cooldown, password rules
 npm run perf:scoring   # time spent computing scores on the full data set
 ```
 

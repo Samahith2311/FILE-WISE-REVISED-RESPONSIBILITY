@@ -5,23 +5,31 @@ export const BACKEND: 'local' | 'supabase' = import.meta.env.VITE_DATA_BACKEND =
 
 let client: SupabaseClient | null = null
 
-/** The shared Supabase client. Created on first use, so local mode never needs the keys. */
-export function getSupabase(): SupabaseClient {
-  if (client) return client
+function connect(auth: NonNullable<Parameters<typeof createClient>[2]>['auth']): SupabaseClient {
   const url = import.meta.env.VITE_SUPABASE_URL
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (!url || !key) {
     throw new Error('VITE_DATA_BACKEND=supabase needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.')
   }
-  client = createClient(url, key, {
-    auth: {
-      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-    },
-  })
-  return client
+  return createClient(url, key, { auth })
+}
+
+/** The shared Supabase client. Created on first use, so local mode never needs the keys. */
+export function getSupabase(): SupabaseClient {
+  return (client ??= connect({
+    storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false,
+  }))
+}
+
+/**
+ * A throwaway client for a password-reset link. Its session is held in memory only and no other
+ * client or tab hears of it, so a recovery session can never sign the app in.
+ */
+export function createRecoveryClient(): SupabaseClient {
+  return connect({ storageKey: 'sb-recovery', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false })
 }
 
 /**
