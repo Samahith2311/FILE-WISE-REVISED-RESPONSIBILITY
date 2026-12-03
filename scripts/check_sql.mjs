@@ -7,12 +7,14 @@
  * Run: npm run check:sql
  */
 import { PGlite } from '@electric-sql/pglite'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { COLUMNS } from '../src/repo/supabaseMap.ts'
 import { SAR_COLUMNS } from '../src/repo/SupabaseSarRepo.ts'
+import { combine } from '../supabase/functions/_shared/email.ts'
 import { linkSql, matchAccounts, personKey } from './link_profiles_faculty.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -22,7 +24,18 @@ const db = new PGlite()
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
+  -- Stand-ins for pg_cron, pg_net and Vault: jobs and requests are only recorded.
+  create schema cron;
+  create table cron.job (jobname text primary key, schedule text, command text);
+  create function cron.schedule(p_name text, p_schedule text, p_command text) returns void language sql
+    as $$ insert into cron.job values (p_name, p_schedule, p_command) $$;
+  create schema net;
+  create table net.requests (url text, headers jsonb);
+  create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns void language sql
+    as $$ insert into net.requests values (url, headers) $$;
+  create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
@@ -45,7 +58,8 @@ await db.exec(`
 
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
   try {
-    await db.exec(readFileSync(join(dir, f), 'utf8'))
+    // PGlite has neither extension; the stand-ins above take their place.
+    await db.exec(readFileSync(join(dir, f), 'utf8').replace(/^create extension if not exists pg_(cron|net)\b.*$/gm, ''))
     console.log('applied', f)
   } catch (e) {
     console.error('FAILED', f, e.message)
@@ -687,5 +701,210 @@ await db.exec(`insert into storage.objects (bucket_id, name, owner_id) values ('
 await db.exec(`set role service_role; select public.release_storage_objects('${TEACHER2}'); reset role;`)
 assert.equal((await one(`select owner_id from storage.objects where name = '${path(21)}'`)).owner_id, null)
 ok('is_admin covers super_admin; is_super_admin is exact; no client changes a role; only the service role releases storage ownership')
+
+// ---------------------------------------------------------------------------
+// Email outbox: privileges, what queues an email, the daily reminder, sending order.
+const DEV = '57eea028-994b-40bf-9663-9744b79d91b5'
+await db.exec(`
+  insert into auth.users values ('${DEV}', 'dev@example.test');
+  insert into public.profiles values ('${DEV}', 'Developer', 'admin');
+  update auth.users set email = left(id::text, 8) || right(id::text, 2) || '@example.test';
+  update public.profiles set faculty_id = null;
+  delete from public.sar_submissions;
+  delete from public.email_outbox;
+  insert into public.faculty (name) values ('Mail Teacher'), ('Mail Other'), ('Mail Admin');
+`)
+for (const [user, name] of [[VIEWER, 'Mail Teacher'], [TEACHER2, 'Mail Other'], [ADMIN, 'Mail Admin'], [DEV, null]]) {
+  if (name) await db.exec(`update public.profiles set faculty_id = '${await facultyId(name)}' where user_id = '${user}'`)
+}
+const who = { [ADMIN]: 'admin', [ADMIN2]: 'admin2', [SUPER]: 'super', [VIEWER]: 'teacher', [TEACHER2]: 'other', [DEV]: 'developer' }
+/** The queued emails as "recipient kind", sorted; then empties the outbox. */
+async function queued() {
+  const { rows } = await db.query(`select to_user_id, kind, subject, body_text, body_html from public.email_outbox`)
+  await db.exec(`delete from public.email_outbox`)
+  return rows.map((r) => ({ ...r, tag: `${who[r.to_user_id]} ${r.kind}` })).sort((a, b) => a.tag.localeCompare(b.tag))
+}
+const tags = async () => (await queued()).map((r) => r.tag)
+
+assert.deepEqual(
+  (await db.query(`select relname, relrowsecurity from pg_class where relname in ('email_outbox', 'email_opt_out') order by 1`)).rows,
+  [{ relname: 'email_opt_out', relrowsecurity: true }, { relname: 'email_outbox', relrowsecurity: true }],
+)
+assert.equal((await one(`select count(*)::int c from pg_policies where tablename in ('email_outbox', 'email_opt_out')`)).c, 0)
+assert.deepEqual((await db.query(`select user_id from public.email_opt_out`)).rows, [{ user_id: DEV }])
+const CLOSED = [
+  `select * from public.email_outbox`,
+  `insert into public.email_outbox (to_user_id, to_email, subject, body_text, body_html, kind) values ('${VIEWER}', 'x@y.z', 's', 't', 'h', 'assigned')`,
+  `select * from public.email_opt_out`,
+  `delete from public.email_opt_out`,
+  `select * from public.claim_emails()`,
+  `select public.finish_emails('{}', null)`,
+  `select private.enqueue_email('${VIEWER}', 'assigned', 'forged', 'forged')`,
+  `select private.enqueue_daily_reminders()`,
+]
+for (const user of [VIEWER, ADMIN, SUPER]) await as(user, async () => { for (const q of CLOSED) await rejects(q, '42501') })
+await db.exec(`set role anon;`)
+for (const q of CLOSED) await rejects(q, '42501')
+await db.exec(`reset role;`)
+ok('email_outbox and email_opt_out: row-level security on, no policies, closed to anon and every signed-in role; the developer is opted out')
+
+await as(ADMIN2, async () => {
+  await db.exec(`insert into public.files (id, code, domain, sort_order, title, maintainer) values ('A90', 'A90', 'A', 90000, 'Mail file', 'Mail Teacher')`)
+})
+let mail = await queued()
+assert.deepEqual(mail.map((r) => [r.tag, r.subject, r.body_text]), [
+  ['teacher assigned', 'New work assigned: A90 Mail file', 'You are now the maintainer of file A90 "Mail file".'],
+])
+await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mail Other (proposed)' where id = 'A90'`))
+assert.deepEqual(await tags(), ['other assigned', 'teacher unassigned'])
+await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mrs. Mail Other', notes = 'x' where id = 'A90'`))
+assert.deepEqual(await tags(), []) // the same person, written differently
+await as(ADMIN2, () => db.exec(`update public.files set presented_person = 'Mail Teacher' where id = 'A90'`))
+assert.deepEqual(await tags(), ['teacher assigned'])
+await as(ADMIN2, () => db.exec(`update public.criteria set coordinator = 'Mail Teacher' where id = (select min(id) from public.criteria)`))
+assert.deepEqual(await tags(), ['teacher assigned'])
+const otherId = await facultyId('Mail Other')
+await as(ADMIN2, () => db.exec(`select public.rename_faculty('${otherId}', 'Mail Other R')`))
+assert.deepEqual(await tags(), []) // a rename reassigns nothing
+await as(ADMIN2, () => db.exec(`select public.reassign_faculty('[{"fileId":"A90","from":"Mail Other R","to":"Mail Teacher"}]', false)`))
+assert.deepEqual(await tags(), ['other unassigned', 'teacher assigned'])
+await as(ADMIN, () => db.exec(`update public.files set maintainer = 'Mail Teacher, Mail Admin' where id = 'A90'`))
+assert.deepEqual(await tags(), []) // never the person who did it
+await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mail Teacher' where id = 'A90'`))
+assert.deepEqual(await tags(), ['admin unassigned'])
+await db.exec(`update public.files set maintainer = 'Mail Other R' where id = 'A90'`) // nobody signed in
+assert.deepEqual(await tags(), [])
+await db.exec(`update public.files set maintainer = 'Mail Teacher', presented_person = '' where id = 'A90'`)
+ok('assignment and removal email the teacher; not on renames, the same name rewritten, the actor, or changes made outside the app')
+
+await as(VIEWER, () => db.exec(upload(30)))
+mail = await queued()
+assert.deepEqual(mail.map((r) => r.tag), ['admin uploaded', 'admin2 uploaded', 'super uploaded']) // not the developer
+assert.ok(mail[0].subject.startsWith('Waiting for your review: Viewer') || mail[0].subject.startsWith('Waiting for your review: Mrs.'), mail[0].subject)
+assert.ok(mail[0].subject.includes('uploaded 1.1.1 '), mail[0].subject)
+await as(ADMIN, () => db.exec(`select public.review_submission('${sid(30)}', false, 'Wrong <year>')`))
+mail = await queued()
+assert.deepEqual(mail.map((r) => r.tag), ['teacher rejected'])
+assert.ok(mail[0].subject.startsWith('Your upload was rejected: 1.1.1 '), mail[0].subject)
+assert.ok(mail[0].body_text.includes('Remarks: Wrong <year>') && mail[0].body_text.includes('upload a corrected file'))
+assert.ok(mail[0].body_html.includes('Wrong &lt;year&gt;') && !mail[0].body_html.includes('<year>'))
+await as(VIEWER, () => db.exec(upload(31, { item: '1.1.2', file: path(31, '1.1.2') })))
+await db.exec(`delete from public.email_outbox`)
+await as(ADMIN, () => db.exec(`select public.review_submission('${sid(31)}', true, null)`))
+mail = await queued()
+assert.deepEqual(mail.map((r) => [r.tag, r.subject.split(':')[0]]), [['teacher approved', 'Your upload was approved']])
+await as(ADMIN, () => db.exec(upload(32))) // an admin's own upload is approved at once
+assert.deepEqual(await tags(), [])
+ok('an upload emails admins and super admins, a review emails the uploader with the remarks; opted-out accounts get nothing')
+
+await db.exec(`
+  insert into public.checklist_items (id, file_id, sort_order, label) values ('A90-i1', 'A90', 1, 'One'), ('A90-i2', 'A90', 2, 'Two');
+  insert into public.file_years (file_id, ay) values ('A90', '2026-27');
+  insert into public.item_status (item_id, ay, sem, status) values ('A90-i2', '2026-27', 'Odd', 'completed');
+  delete from public.sar_submissions where id <> '${sid(30)}';
+`)
+await as(TEACHER2, () => db.exec(upload(33, { item: '1.1.2', file: path(33, '1.1.2') })))
+await db.exec(`delete from public.email_outbox`)
+const remind = (date) => db.exec(`select private.enqueue_daily_reminders('${date}')`)
+await remind('2026-10-15')
+await remind('2026-10-15') // replaces what is still unsent
+mail = await queued()
+assert.deepEqual(mail.map((r) => r.tag), ['admin reminder', 'admin2 reminder', 'super reminder', 'teacher reminder'])
+assert.equal(mail[0].body_text, 'SAR uploads waiting for your review: 1.')
+const reminder = mail[3].body_text
+assert.ok(reminder.includes('(2026-27 Odd semester)') && reminder.includes('- A90 Mail file: 1 item left'), reminder)
+assert.ok(/rejected, please upload again:\n- 1\.1\.1 /.test(reminder), reminder)
+await remind('2027-02-10')
+assert.ok((await queued()).some((r) => r.body_text.includes('(2026-27 Even semester):\n- A90 Mail file: 2 items left')))
+await db.exec(`
+  update public.item_status set status = 'na' where item_id = 'A90-i2';
+  insert into public.item_status (item_id, ay, sem, status) values ('A90-i1', '2026-27', 'Odd', 'completed');
+  delete from public.sar_submissions;
+  delete from public.email_outbox;
+`)
+await remind('2026-10-15')
+assert.deepEqual(await tags(), [])
+ok('the daily reminder lists items left and rejected uploads, counts waiting reviews for admins, and sends nothing when nothing is pending')
+
+const enqueue = (user, kind, item) => db.exec(`select private.enqueue_email('${user}', '${kind}', 'New work assigned: ${item}', 'About ${item}.')`)
+await enqueue(VIEWER, 'assigned', 'one')
+await enqueue(VIEWER, 'assigned', 'two')
+await enqueue(TEACHER2, 'assigned', 'three')
+await enqueue(VIEWER, 'approved', 'four')
+await enqueue(VIEWER, 'assigned', 'five')
+await enqueue(DEV, 'assigned', 'never')
+assert.equal((await one(`select count(*)::int c from public.email_outbox`)).c, 5)
+// PGlite's clock can give two statements the same time: space them out in enqueue order.
+await db.exec(`update public.email_outbox set created_at = now() - interval '1 minute' + interval '1 second' *
+  array_position(array['one', 'two', 'three', 'four', 'five'], split_part(subject, ': ', 2))`)
+const claim = async (run = 20, day = 400) => {
+  await db.exec(`set role service_role`)
+  try {
+    return (await db.query(`select *, created_at::text created_at from public.claim_emails(${run}, ${day})`)).rows
+  } finally {
+    await db.exec(`reset role`)
+  }
+}
+const emails = combine(await claim(2))
+assert.deepEqual(emails.map((e) => [e.subject, e.ids.length]), [['New work assigned: 3 items', 3], ['New work assigned: three', 1]])
+assert.ok(emails[0].text.startsWith('About one.\n\nAbout two.\n\nAbout five.\n\n--\n'), emails[0].text)
+for (const part of ['https://file-tracking-dashboard.vercel.app', 'Computer Science and Engineering', 'Mysore']) {
+  assert.ok(emails[0].text.includes(part) && emails[0].html.includes(part), part)
+}
+assert.ok(!/<img|src=/.test(emails[0].html))
+assert.equal((await claim()).length, 1) // the group left over
+assert.equal((await claim()).length, 0) // just taken: nothing is due
+const ids = `'{${emails[0].ids.join(',')}}'`
+await db.exec(`select public.finish_emails(${ids}, 'timed out'); select public.finish_emails('{${emails[1].ids}}', null)`)
+assert.deepEqual(
+  await one(`select count(*) filter (where sent_at is not null)::int sent, count(*) filter (where last_error = 'timed out')::int failed from public.email_outbox`),
+  { sent: 1, failed: 3 },
+)
+const later = () => db.exec(`update public.email_outbox set claimed_at = now() - interval '11 minutes' where sent_at is null`)
+await later()
+assert.equal((await claim(20, 1)).length, 0) // the daily limit is used up
+assert.equal((await claim(20, 2)).length > 0, true)
+for (let attempt = 0; attempt < 10; attempt++) {
+  await later()
+  await claim()
+}
+assert.deepEqual((await db.query(`select distinct attempts from public.email_outbox where sent_at is null`)).rows, [{ attempts: 5 }])
+await db.exec(`delete from public.email_outbox`)
+ok('claim_emails: one email per recipient and kind, capped per run and per day, retried after 10 minutes, given up after 5 attempts')
+
+const jobs = (await db.query(`select jobname, schedule, command from cron.job order by jobname`)).rows
+assert.deepEqual(jobs.map((j) => [j.jobname, j.schedule]), [['daily-reminder-emails', '30 2 * * *'], ['send-emails', '* * * * *']])
+await db.exec(jobs[0].command)
+const send = jobs[1].command
+await enqueue(VIEWER, 'assigned', 'one')
+await db.exec(send) // no vault secrets yet: calls nothing
+assert.equal((await one(`select count(*)::int c from net.requests`)).c, 0)
+await db.exec(`insert into vault.decrypted_secrets values ('project_url', 'https://ref.supabase.co/'), ('function_secret', 'test-value')`)
+await db.exec(send)
+await db.exec(`delete from public.email_outbox`)
+await db.exec(send) // nothing waiting: calls nothing
+assert.deepEqual((await db.query(`select url, headers->>'x-function-secret' secret from net.requests`)).rows, [
+  { url: 'https://ref.supabase.co/functions/v1/send-emails', secret: 'test-value' },
+])
+ok('cron: send-emails every minute with the vault URL and secret, only when mail waits; reminders at 02:30 UTC')
+
+// No server secret in the app or in anything committed.
+const secretsIn = (text) => [
+  ...(text.match(/sb_secret_[A-Za-z0-9_-]{16,}/g) ?? []),
+  ...(text.match(/\b(GMAIL_APP_PASSWORD|FUNCTION_SECRET|SUPABASE_SERVICE_ROLE_KEY)\b[ \t]*[=:][ \t]*["']?[A-Za-z0-9+/_-]{8,}/g) ?? []),
+  ...[...text.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]{10,}/g)].filter((m) => Buffer.from(m[1], 'base64url').toString().includes('service_role')).map((m) => m[0]),
+]
+const jwt = ['{"alg":"HS256"}', '{"role":"service_role"}'].map((s) => Buffer.from(s).toString('base64url')).join('.') + '.0123456789abcdef'
+assert.equal(secretsIn(`sb_${'secret'}_${'a'.repeat(20)} GMAIL_APP_${'PASSWORD'}=abcdabcdabcdabcd ${jwt}`).length, 3)
+const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src', 'supabase', 'scripts', 'docs', 'public', '*.md', '*.json', '*.ts', '*.html', '.env.example'], { cwd: root, encoding: 'utf8' })
+  .split('\n')
+  // The untracked task prompt and chat export are never committed.
+  .filter((f) => f && !/\.(png|jpe?g|svg|pdf|docx|ico)$/i.test(f) && !/^Claude|^CLAUDE_CODE_PROMPT/.test(f))
+for (const f of tracked) {
+  const text = readFileSync(join(root, f), 'utf8')
+  assert.equal(secretsIn(text).length, 0, `a secret in ${f}`)
+  if (f.startsWith('src/')) assert.ok(!/SERVICE_ROLE|GMAIL_|FUNCTION_SECRET/.test(text), `${f} names a server-only secret`)
+}
+ok(`no service-role key or SMTP secret in src/ or ${tracked.length} other files; src/ does not read server secrets`)
 
 console.log('All SQL checks passed.')
