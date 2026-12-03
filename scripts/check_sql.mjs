@@ -148,6 +148,10 @@ await as(VIEWER, async () => {
   await rejects(`select public.rename_faculty((select id from public.faculty where name='Gagan P'), 'X')`, '42501')
   await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true)`, '42501')
   await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}')`, '42501')
+  await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true, true)`, '42501')
+  await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}', true)`, '42501')
+  await rejects(`select public.update_file_notify('A13', '{"maintainer":"X"}')`, '42501')
+  await rejects(`select public.update_criterion_notify('C7', null, 'X')`, '42501')
   await rejects(`select public.add_academic_year('2027-28')`, '42501')
   await rejects(`select public.add_year_to_all_files('2027-28', array['Odd', 'Even'])`, '42501')
   const del = await db.query(`delete from public.files returning id`)
@@ -855,34 +859,83 @@ for (const q of CLOSED) await rejects(q, '42501')
 await db.exec(`reset role;`)
 ok('email_outbox and email_opt_out: row-level security on, no policies, closed to anon and every signed-in role; the developer is opted out')
 
+// Notify off (a plain write, the default for every path): nothing is queued.
+const CRITERION = `(select min(id) from public.criteria)`
 await as(ADMIN2, async () => {
   await db.exec(`insert into public.files (id, code, domain, sort_order, title, maintainer) values ('A90', 'A90', 'A', 90000, 'Mail file', 'Mail Teacher')`)
+  await db.exec(`update public.files set maintainer = 'Mail Other' where id = 'A90'`)
+  await db.exec(`update public.files set maintainer = 'Mail Teacher', presented_person = 'Mail Other' where id = 'A90'`)
+  await db.exec(`update public.criteria set coordinator = 'Mail Teacher' where id = ${CRITERION}`)
 })
+assert.deepEqual(await tags(), [])
+await db.exec(`update public.files set presented_person = '' where id = 'A90'; update public.criteria set coordinator = '' where id = ${CRITERION}`)
+
+// Notify on: the same emails as before Notify existed.
+const fileNotify = (patch) => db.exec(`select public.update_file_notify('A90', '${JSON.stringify(patch)}')`)
+await as(ADMIN2, () => fileNotify({ maintainer: 'Mail Other (proposed)' }))
 let mail = await queued()
 assert.deepEqual(mail.map((r) => [r.tag, r.subject, r.body_text]), [
-  ['teacher assigned', 'New work assigned: A90 Mail file', 'You are now the maintainer of file A90 "Mail file".'],
+  ['other assigned', 'New work assigned: A90 Mail file', 'You are now the maintainer of file A90 "Mail file".'],
+  ['teacher unassigned', 'No longer assigned to you: A90 Mail file', 'You are no longer the maintainer of file A90 "Mail file".'],
 ])
-await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mail Other (proposed)' where id = 'A90'`))
-assert.deepEqual(await tags(), ['other assigned', 'teacher unassigned'])
-await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mrs. Mail Other', notes = 'x' where id = 'A90'`))
+await as(ADMIN2, () => fileNotify({ maintainer: 'Mrs. Mail Other', notes: 'x' }))
 assert.deepEqual(await tags(), []) // the same person, written differently
-await as(ADMIN2, () => db.exec(`update public.files set presented_person = 'Mail Teacher' where id = 'A90'`))
+assert.deepEqual(await one(`select maintainer, notes, title from public.files where id = 'A90'`), { maintainer: 'Mrs. Mail Other', notes: 'x', title: 'Mail file' })
+await as(ADMIN2, () => fileNotify({ presented_criteria: 'C3', presented_person: 'Mail Teacher', presented_proposed: false }))
 assert.deepEqual(await tags(), ['teacher assigned'])
-await as(ADMIN2, () => db.exec(`update public.criteria set coordinator = 'Mail Teacher' where id = (select min(id) from public.criteria)`))
+await as(ADMIN2, () => db.exec(`select public.update_criterion_notify(${CRITERION}, null, ' Mail Teacher ')`))
 assert.deepEqual(await tags(), ['teacher assigned'])
+assert.equal((await one(`select coordinator from public.criteria where id = ${CRITERION}`)).coordinator, 'Mail Teacher')
 const otherId = await facultyId('Mail Other')
-await as(ADMIN2, () => db.exec(`select public.rename_faculty('${otherId}', 'Mail Other R')`))
-assert.deepEqual(await tags(), []) // a rename reassigns nothing
-await as(ADMIN2, () => db.exec(`select public.reassign_faculty('[{"fileId":"A90","from":"Mail Other R","to":"Mail Teacher"}]', false)`))
+await as(ADMIN2, () => db.exec(`select set_config('app.notify', 'on', true); select public.rename_faculty('${otherId}', 'Mail Other R')`))
+assert.deepEqual(await tags(), []) // a rename reassigns nothing, even with notify on
+const reassign = (from, to, notify) =>
+  db.exec(`select public.reassign_faculty('[{"fileId":"A90","from":"${from}","to":"${to}"}]', false${notify === undefined ? '' : `, ${notify}`})`)
+await as(ADMIN2, () => reassign('Mail Other R', 'Mail Teacher'))
+await as(ADMIN2, () => reassign('Mail Teacher', 'Mail Other R', false))
+assert.deepEqual(await tags(), [])
+await as(ADMIN2, () => reassign('Mail Other R', 'Mail Teacher', true))
 assert.deepEqual(await tags(), ['other unassigned', 'teacher assigned'])
-await as(ADMIN, () => db.exec(`update public.files set maintainer = 'Mail Teacher, Mail Admin' where id = 'A90'`))
+const bulk = (person, notify) =>
+  db.exec(`select public.bulk_update_file_criteria(array['A90'], '{"person":"${person}"}'${notify === undefined ? '' : `, ${notify}`})`)
+await as(ADMIN2, () => bulk('Mail Other R'))
+await as(ADMIN2, () => bulk('Mail Teacher', false))
+assert.deepEqual(await tags(), [])
+await as(ADMIN2, () => bulk('Mail Other R', true))
+assert.deepEqual(await tags(), ['other assigned', 'teacher unassigned']) // the presenter
+await as(ADMIN, () => fileNotify({ maintainer: 'Mail Teacher, Mail Admin' }))
 assert.deepEqual(await tags(), []) // never the person who did it
-await as(ADMIN2, () => db.exec(`update public.files set maintainer = 'Mail Teacher' where id = 'A90'`))
+await as(ADMIN2, () => fileNotify({ maintainer: 'Mail Teacher' }))
 assert.deepEqual(await tags(), ['admin unassigned'])
-await db.exec(`update public.files set maintainer = 'Mail Other R' where id = 'A90'`) // nobody signed in
+await db.exec(`insert into public.faculty (name) values ('Mail Dev')`)
+await db.exec(`update public.profiles set faculty_id = '${await facultyId('Mail Dev')}' where user_id = '${DEV}'`)
+await as(ADMIN2, () => fileNotify({ maintainer: 'Mail Teacher, Mail Dev' }))
+assert.deepEqual(await tags(), []) // opted out
+await db.exec(`update public.profiles set faculty_id = null where user_id = '${DEV}'; delete from public.faculty where name = 'Mail Dev'`)
+// app.notify ends with the call: a later write in the same transaction is silent.
+await as(ADMIN2, () => db.exec(`select public.update_file_notify('A90', '{"maintainer":"Mail Teacher"}'); update public.files set maintainer = 'Mail Other R' where id = 'A90'`))
+assert.deepEqual(await tags(), [])
+await as(ADMIN2, () => db.exec(`select public.bulk_update_file_criteria(array['A90'], '{"person":"Mail Teacher"}', true); update public.files set maintainer = 'Mail Teacher' where id = 'A90'`))
+assert.deepEqual(await tags(), ['other unassigned', 'teacher assigned']) // the presenter only
+await db.exec(`select set_config('app.notify', 'on', true); update public.files set maintainer = 'Mail Other R' where id = 'A90'`) // nobody signed in
+assert.deepEqual(await tags(), [])
+// A viewer cannot turn notification on, by function or by setting app.notify.
+await as(VIEWER, async () => {
+  await rejects(`select public.update_file_notify('A90', '{"maintainer":"Mail Teacher"}')`, '42501')
+  await rejects(`select public.update_criterion_notify(${CRITERION}, null, 'Mail Other R')`, '42501')
+  await rejects(`select public.bulk_update_file_criteria(array['A90'], '{"person":"Mail Other R"}', true)`, '42501')
+  await rejects(`select public.reassign_faculty('[{"fileId":"A90","from":"Mail Other R","to":"Mail Teacher"}]', false, true)`, '42501')
+  await db.exec(`select set_config('app.notify', 'on', false)`)
+  assert.equal(await count(`update public.files set maintainer = 'Mail Teacher' where id = 'A90' returning id`), 0)
+  await db.exec(`select set_config('app.notify', '', false)`)
+})
+await db.exec(`set role anon;`)
+await rejects(`select public.update_file_notify('A90', '{}')`, '42501')
+await rejects(`select public.update_criterion_notify('C7', null, null)`, '42501')
+await db.exec(`reset role;`)
 assert.deepEqual(await tags(), [])
 await db.exec(`update public.files set maintainer = 'Mail Teacher', presented_person = '' where id = 'A90'`)
-ok('assignment and removal email the teacher; not on renames, the same name rewritten, the actor, or changes made outside the app')
+ok('Notify off queues nothing; Notify on (file edit, criterion, reassign, bulk) emails who was added or removed as before; never on renames, the same name rewritten, the actor, opted-out accounts, outside the app, or after the call; viewers and anon are refused')
 
 await as(VIEWER, () => db.exec(upload(30)))
 mail = await queued()
