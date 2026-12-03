@@ -11,17 +11,10 @@ export interface DemoUser extends User {
   email: string
 }
 
-const demo = (id: string, username: string, name: string, role: User['role']): DemoUser => ({
-  id,
-  username,
-  email: `${username}@example.test`,
-  name,
-  role,
-})
-
+// A plain literal: a helper call here would keep the list in the Supabase build.
 export const demoUsers: DemoUser[] = [
-  demo('u-super', 'superadmin', 'Department head', 'super_admin'),
-  demo('u-admin', 'admin', 'Department admin', 'admin'),
-  demo('u-viewer1', 'viewer1', 'Viewer one', 'viewer'),
-  demo('u-viewer2', 'viewer2', 'Viewer two', 'viewer'),
+  { id: 'u-super', username: 'superadmin', email: 'superadmin@example.test', name: 'Department head', role: 'super_admin' },
+  { id: 'u-admin', username: 'admin', email: 'admin@example.test', name: 'Department admin', role: 'admin' },
+  { id: 'u-viewer1', username: 'viewer1', email: 'viewer1@example.test', name: 'Viewer one', role: 'viewer' },
+  { id: 'u-viewer2', username: 'viewer2', email: 'viewer2@example.test', name: 'Viewer two', role: 'viewer' },
 ]

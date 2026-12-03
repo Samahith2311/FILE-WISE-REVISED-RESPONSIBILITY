@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { DEMO_ACCOUNTS } from '../auth/mockAuth'
+import { demoLogins } from '../auth/mockAuth'
 import { BACKEND } from '../lib/supabase'
 import { useStore } from '../store'
 
@@ -73,7 +73,7 @@ export function LoginScreen() {
 
         {import.meta.env.DEV && BACKEND === 'local' && (
           <p className="mt-4 text-center font-mono text-xs text-slate-ink">
-            {DEMO_ACCOUNTS.map((a) => `${a.username} / ${a.password}`).join(' · ')}
+            {demoLogins().join(' · ')}
           </p>
         )}
       </div>

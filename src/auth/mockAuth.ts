@@ -21,7 +21,7 @@ export const PASSWORDS: Record<string, string> = {
 }
 
 /** Shown on the login screen in development builds only. */
-export const DEMO_ACCOUNTS = /* @__PURE__ */ demoUsers.map(({ id, username }) => ({ username, password: PASSWORDS[id]! }))
+export const demoLogins = () => demoUsers.map(({ id, username }) => `${username} / ${PASSWORDS[id]}`)
 
 const SESSION_KEY = 'dept-files:session'
 

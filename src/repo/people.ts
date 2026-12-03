@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { managePeople, type PeopleRequest, type PeopleResult } from '../../supabase/functions/_shared/people.ts'
-import { BACKEND, getSupabase } from '../lib/supabase'
+import { getSupabase } from '../lib/supabase'
 import type { User } from '../types'
 import { localPeople } from './LocalPeople'
 
@@ -9,7 +9,9 @@ import { localPeople } from './LocalPeople'
  * which checks the caller; the service-role key stays there.
  */
 export async function callPeople(request: PeopleRequest, actor: User): Promise<PeopleResult> {
-  if (BACKEND !== 'supabase') return managePeople(localPeople(actor), actor.id, request)
+  // Spelled out, not BACKEND: the bundler drops this branch, and with it the demo passwords,
+  // only when it can see the build-time value here.
+  if (import.meta.env.VITE_DATA_BACKEND !== 'supabase') return managePeople(localPeople(actor), actor.id, request)
   const { data, error } = await getSupabase().functions.invoke<PeopleResult>('manage-users', { body: request })
   if (!error) return data ?? {}
   if (error instanceof FunctionsHttpError) {
