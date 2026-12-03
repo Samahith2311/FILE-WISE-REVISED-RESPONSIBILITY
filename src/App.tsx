@@ -2,7 +2,6 @@ import { MotionConfig } from 'framer-motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DomainBoxes } from './components/DomainBoxes'
 import { Footer, Header } from './components/Header'
-import { LandingPage } from './components/landing/LandingPage'
 import { ActivityLog, CriteriaView, FacultyView, Lazy, ManagePeople, Notifications, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
 import { ResetPassword, type ResetExit } from './components/ResetPassword'
@@ -58,15 +57,9 @@ export default function App({ recovery: opened }: { recovery: Recovery | null })
     setTarget(file)
     setView('files')
   }
-  // Signed-out visitors see the landing page; any "Sign in" there opens the login screen.
-  const [showLogin, setShowLogin] = useState(false)
-
-  // Reset after sign-in so signing out returns to the landing page instead of LoginScreen.
+  // Cleared on sign-in, so a later sign-out shows a plain login screen.
   useEffect(() => {
-    if (user) {
-      setShowLogin(false)
-      setEntry({})
-    }
+    if (user) setEntry({})
   }, [user])
 
   if (recovery) {
@@ -74,19 +67,12 @@ export default function App({ recovery: opened }: { recovery: Recovery | null })
       // A session this tab already had ends too: the next screen is for signing in.
       await signOut().catch(() => {})
       setEntry({ forgot: to === 'forgot', notice: to === 'updated' ? UPDATED_MESSAGE : undefined })
-      setShowLogin(true)
       setRecovery(null)
     }
     return <ResetPassword recovery={recovery} onExit={(to) => void leave(to)} />
   }
 
-  if (!user) {
-    const signInClicked = () => {
-      setShowLogin(true)
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    }
-    return showLogin ? <LoginScreen {...entry} /> : <LandingPage onSignIn={signInClicked} />
-  }
+  if (!user) return <LoginScreen {...entry} />
 
   // Route guard: a view the account may not see is neither listed nor rendered.
   const views = VIEWS.filter((v) => !v.superOnly || isSuperAdmin(user.role))
