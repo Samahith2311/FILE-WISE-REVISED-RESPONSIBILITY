@@ -15,12 +15,14 @@ import {
   periodLabel,
   periodsUpTo,
   scoreCache,
+  sortYears,
   STATUS_LABELS,
   STATUS_ORDER,
   statusKey,
+  yearStart,
 } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { applyYearToAll, checkItemRemark, parseAcademicYear } from '../src/repo/shared'
+import { applyYearToAll, checkItemRemark, checkYearLabel } from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period } from '../src/types'
 
@@ -450,17 +452,30 @@ check('fresh seed scores 0 everywhere (default not completed)', () => {
   close(r.file.get('D13'), 0)
 })
 
-check('academic years: trimmed, second part is the next year', () => {
-  assert.equal(parseAcademicYear(' 2021-22 '), '2021-22')
-  assert.equal(parseAcademicYear('1999-00'), '1999-00')
-  const wrong = { message: 'Year must look like 2021-22, with the second part the year after.' }
-  for (const bad of ['2021-23', '2021-2', '21-22', '2021/22', '', '2021-22x']) assert.throws(() => parseAcademicYear(bad), wrong, bad)
+check('year labels: any text, trimmed, at most 20 characters, no duplicate ignoring case', () => {
+  for (const ok of ['2202-22', '2027', 'Summer 2028', '2021-23', 'x'.repeat(20)]) assert.equal(checkYearLabel(` ${ok} `, FIVE_YEARS), ok)
+  assert.throws(() => checkYearLabel('   ', []), { message: 'Enter a year.' })
+  assert.throws(() => checkYearLabel('x'.repeat(21), []), { message: 'A year can be at most 20 characters.' })
+  assert.throws(() => checkYearLabel(' 2026-27 ', FIVE_YEARS), { message: '2026-27 already exists.' })
+  assert.throws(() => checkYearLabel('summer 2028', ['Summer 2028']), { message: 'Summer 2028 already exists.' })
 })
 
-check('add a year to all files: skips containers and files that have it; repeat adds nothing', () => {
+check('year sorting: by the leading four-digit year, labels without one after the others', () => {
+  assert.equal(yearStart('2027-28'), 2027)
+  assert.equal(yearStart(' 2027'), 2027)
+  assert.equal(yearStart('2202-22'), 2202)
+  assert.equal(yearStart('Summer 2028'), null)
+  assert.equal(yearStart('27-28'), null)
+  const years = ['Summer 2028', '2202-22', '2026-27', 'Autumn', '2027', '2022-23']
+  assert.deepEqual(sortYears(years), ['2022-23', '2026-27', '2027', '2202-22', 'Autumn', 'Summer 2028'])
+  assert.deepEqual(sortYears(years, true), ['2202-22', '2027', '2026-27', '2022-23', 'Autumn', 'Summer 2028'])
+  assert.deepEqual(years[0], 'Summer 2028') // not sorted in place
+})
+
+check('add a year to all files: skips containers and files that have it; an existing year is refused', () => {
   const st = initialState()
   const plain = st.files.filter((f) => !f.container).length
-  st.fileYears['A08'] = [...st.fileYears['A08']!, '2027-28']
+  st.fileYears['A08'] = [...st.fileYears['A08']!, '2027-28'] // a file that has a year the catalogue lacks
   const first = applyYearToAll(st, ' 2027-28 ')
   assert.equal(first.year, '2027-28')
   assert.equal(first.codes.length, plain - 1)
@@ -472,10 +487,13 @@ check('add a year to all files: skips containers and files that have it; repeat 
   assert.ok(st.academicYears.includes('2027-28'))
   for (const f of st.files) if (!f.container) assert.ok(st.fileYears[f.id]!.includes('2027-28'), f.code)
   assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS, '2027-28'])
-  const again = applyYearToAll(st, '2027-28')
-  assert.deepEqual([again.codes.length, again.skipped], [0, plain])
-  const wrong = { message: 'Year must look like 2021-22, with the second part the year after.' }
-  for (const bad of ['2027-29', '27-28', '']) assert.throws(() => applyYearToAll(initialState(), bad), wrong, bad)
+  assert.throws(() => applyYearToAll(st, '2027-28'), { message: '2027-28 already exists.' })
+  const odd = applyYearToAll(st, 'Summer 2028')
+  assert.deepEqual([odd.codes.length, odd.skipped], [plain, 0])
+  assert.deepEqual(st.academicYears, [...FIVE_YEARS, '2027-28', 'Summer 2028'])
+  assert.deepEqual(applyYearToAll(st, '2026').year, '2026')
+  assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS.slice(0, 4), '2026', '2026-27', '2027-28', 'Summer 2028'])
+  for (const bad of ['', 'x'.repeat(21)]) assert.throws(() => applyYearToAll(initialState(), bad), Error, bad)
 })
 
 console.log('Faculty and criteria')

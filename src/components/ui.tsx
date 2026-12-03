@@ -1,6 +1,6 @@
 import { AnimatePresence, m } from 'framer-motion'
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { bandColor, bandFor, roundScore, type BandColor } from '../lib/scoring'
+import { bandColor, bandFor, roundScore, sortYears, type BandColor } from '../lib/scoring'
 import type { Period, Semester } from '../types'
 
 // Band colours: Excellence green, Compliant blue, Moderate gaps amber, Intensive intervention crimson, no data grey.
@@ -149,7 +149,7 @@ export function PeriodPicker({
         }}
       >
         {allowAll && <option value="all">All years</option>}
-        {[...years].sort().reverse().map((ay) => (
+        {sortYears(years, true).map((ay) => (
           <option key={ay} value={ay}>
             AY {ay}
           </option>

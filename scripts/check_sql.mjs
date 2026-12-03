@@ -335,24 +335,31 @@ await as(ADMIN, async () => {
   assert.deepEqual(await logged(`select public.add_academic_year('2027-28')`), [entry('Added academic year 2027-28 (checklists kept, statuses reset)')])
   assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, 7) // 5 backfilled, 2021-22 and 2027-28
   await rejects(`select public.add_academic_year('2027-28')`, '23505')
-  await rejects(`select public.add_academic_year('27-28')`, '22023')
+  await rejects(`select public.add_academic_year('  ')`, '22023')
+  await rejects(`select public.add_academic_year('${'x'.repeat(21)}')`, '22023')
   // app.bulk ends with the bulk function: a later edit in the same transaction is logged
   assert.deepEqual(
     (await logged(`begin; select public.add_academic_year('2028-29'); update public.files set notes = 'after' where id = 'A14'; commit;`)).map((r) => r.what),
     ['Added academic year 2028-29 (checklists kept, statuses reset)', 'Edited notes of A14'],
   )
 
-  // add a year to every file: containers skipped, files that have it skipped, one log row
-  await rejects(`select public.add_year_to_all_files('2026-28')`, '22023')
-  await rejects(`select public.add_year_to_all_files('26-27')`, '22023')
+  // add a year to every file: any label up to 20 characters, containers skipped, one log row;
+  // an empty, too long or existing year (ignoring case and spaces) is refused
+  await rejects(`select public.add_year_to_all_files('  ')`, '22023')
+  await rejects(`select public.add_year_to_all_files('${'x'.repeat(21)}')`, '22023')
+  await rejects(`select public.add_year_to_all_files(' 2026-27 ')`, '23505')
   assert.deepEqual(
-    await logged(`select public.add_year_to_all_files(' 2026-27 ')`),
-    [entry('Added year 2026-27 to 3 files (1 already had it)', null, ['D03', 'D32', 'A14'])],
+    await logged(`select public.add_year_to_all_files(' Summer 2028 ')`),
+    [entry('Added year Summer 2028 to 4 files (0 already had it)', null, ['D03', 'D32', 'A13', 'A14'])],
   )
-  assert.equal((await one(`select count(*)::int c from public.file_years where ay = '2026-27'`)).c, 4)
+  assert.equal((await one(`select count(*)::int c from public.file_years where ay = 'Summer 2028'`)).c, 4)
   assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'D13'`)).c, 0)
-  assert.deepEqual(await logged(`select public.add_year_to_all_files('2026-27')`), [])
-  assert.deepEqual((await one(`select public.add_year_to_all_files('2026-27') r`)).r, { added: 0, skipped: 4 })
+  await rejects(`select public.add_year_to_all_files('SUMMER 2028')`, '23505')
+  await rejects(`insert into public.academic_years (ay) values ('summer 2028')`, '23505')
+  await rejects(`insert into public.academic_years (ay) values (' 2031-32')`, '23514')
+  await rejects(`insert into public.academic_years (ay) values ('${'x'.repeat(21)}')`, '23514')
+  assert.deepEqual((await one(`select public.add_year_to_all_files('2202-22') r`)).r, { added: 4, skipped: 0 })
+  assert.deepEqual((await one(`select public.add_year_to_all_files('${'y'.repeat(20)}') r`)).r, { added: 4, skipped: 0 })
   assert.deepEqual((await one(`select public.add_year_to_all_files('2029-30') r`)).r, { added: 4, skipped: 0 })
   assert.equal((await one(`select count(*)::int c from public.academic_years where ay = '2029-30'`)).c, 1)
   assert.deepEqual(
@@ -369,7 +376,7 @@ await as(ADMIN, async () => {
   const a13log = await one(`select count(*) filter (where file_id = 'A13')::int linked, count(*) filter (where what like '% in A13 as %')::int kept from public.activity_log`)
   assert.deepEqual(a13log, { linked: 0, kept: 3 })
 })
-ok('admin upsert, item remarks, rename, reassign, bulk criteria (atomic), add year, add year to all files, cascades; one log row each')
+ok('admin upsert, item remarks, rename, reassign, bulk criteria (atomic), add year, add year to all files (any label), cascades; one log row each')
 
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
 assert.equal(pub.rows.length, 11)

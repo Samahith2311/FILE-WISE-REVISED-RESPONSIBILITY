@@ -2,7 +2,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } 
 // Named import: the build keeps only this key, not the whole seed.
 import { domains } from '../data/seed.json'
 import { nameKey } from '../lib/faculty'
-import { defaultFileYears, remarkKey, statusKey } from '../lib/scoring'
+import { defaultFileYears, remarkKey, sortYears, statusKey } from '../lib/scoring'
 import type {
   AppState,
   ChecklistItem,
@@ -23,7 +23,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { checkItemRemark, newFile, parseAcademicYear } from './shared'
+import { checkItemRemark, checkYearLabel, newFile } from './shared'
 import {
   COLUMNS,
   fileToRow,
@@ -253,7 +253,7 @@ export class SupabaseRepo implements Repo {
 
   async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {
     this.guard(actor)
-    const year = parseAcademicYear(ay)
+    const year = checkYearLabel(ay, this.cached().academicYears)
     const { data, error } = await this.sb.rpc('add_year_to_all_files', { p_ay: year })
     if (error) fail(error)
     await this.reload()
@@ -567,13 +567,13 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       const fileId = String(key.file_id)
       const ay = String(key.ay)
       const rest = (s.fileYears[fileId] ?? []).filter((y) => y !== ay)
-      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? [...rest, ay].sort() : rest } }
+      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? sortYears([...rest, ay]) : rest } }
       break
     }
     case 'academic_years': {
       const ay = String(key.ay)
       const rest = s.academicYears.filter((y) => y !== ay)
-      next = { ...s, academicYears: row ? [...rest, ay].sort() : rest }
+      next = { ...s, academicYears: row ? sortYears([...rest, ay]) : rest }
       break
     }
     case 'activity_log': {

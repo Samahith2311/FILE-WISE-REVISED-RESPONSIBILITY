@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { periodLabel, periodsUpTo, remarkKey, sortFiles } from '../lib/scoring'
+import { periodLabel, periodsUpTo, remarkKey, sortFiles, sortYears } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
@@ -427,7 +427,7 @@ function CurrentScore({ file }: { file: DeptFile }) {
 function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistItem[]; edit: ChecklistEdit | null }) {
   const { state, currentPeriod } = useStore()
   if (!state) return null
-  const years = [...(state.fileYears[file.id] ?? [])].sort().reverse()
+  const years = sortYears(state.fileYears[file.id] ?? [], true)
 
   return (
     <section>

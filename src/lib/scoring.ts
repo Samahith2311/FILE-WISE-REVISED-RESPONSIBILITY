@@ -36,11 +36,32 @@ export function defaultFileYears(today = new Date()): string[] {
   return years
 }
 
+/**
+ * The four-digit year a year label starts with: 2027 for "2027-28" or "2027", null for a
+ * label without one, such as "Summer 2028".
+ */
+export function yearStart(ay: string): number | null {
+  const m = /^(\d{4})/.exec(ay.trim())
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * Year labels oldest first (newest first with `newestFirst`), by the year they start with,
+ * then by label. Labels that do not start with a year come after all the others, by label.
+ */
+export function sortYears(years: string[], newestFirst = false): string[] {
+  const dir = newestFirst ? -1 : 1
+  return [...years].sort((a, b) => {
+    const ya = yearStart(a)
+    const yb = yearStart(b)
+    if (ya === null || yb === null) return ya === yb ? a.localeCompare(b) : ya === null ? 1 : -1
+    return dir * (ya - yb || a.localeCompare(b))
+  })
+}
+
 /** Every year times Odd and Even, newest first, leaving out periods after `current`. */
 export function periodsUpTo(academicYears: string[], current: Period): Period[] {
-  return [...academicYears]
-    .sort()
-    .reverse()
+  return sortYears(academicYears, true)
     .flatMap((ay): Period[] => [
       { ay, sem: 'Even' },
       { ay, sem: 'Odd' },

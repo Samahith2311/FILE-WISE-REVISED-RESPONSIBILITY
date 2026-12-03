@@ -1,4 +1,5 @@
 /** Validation and activity-log wording shared by LocalRepo and SupabaseRepo. */
+import { sortYears } from '../lib/scoring'
 import type { AppState, ChecklistItem, Period, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
@@ -40,11 +41,19 @@ export function newFile(input: NewFileInput, existing: DeptFile[]): DeptFile {
   }
 }
 
-/** Trims and validates a typed academic year, e.g. 2021-22. Returns the clean year. */
-export function parseAcademicYear(ay: string): string {
-  const year = ay.trim()
-  const m = /^(\d{4})-(\d{2})$/.exec(year)
-  if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) throw new Error('Year must look like 2021-22, with the second part the year after.')
+/** The longest year label (the database checks the same). */
+export const YEAR_LABEL_MAX = 20
+
+/**
+ * Trims a typed year label ("2027-28", "2027", "Summer 2028") and checks it: not empty, at most
+ * YEAR_LABEL_MAX characters, and not one of `existing` (ignoring case and surrounding spaces).
+ */
+export function checkYearLabel(label: string, existing: string[]): string {
+  const year = label.trim()
+  if (!year) throw new Error('Enter a year.')
+  if ([...year].length > YEAR_LABEL_MAX) throw new Error(`A year can be at most ${YEAR_LABEL_MAX} characters.`)
+  const same = existing.find((y) => y.trim().toLowerCase() === year.toLowerCase())
+  if (same !== undefined) throw new Error(`${same} already exists.`)
   return year
 }
 
@@ -71,7 +80,7 @@ const DOMAIN_ORDER = ['D', 'A', 'P']
  * that gained it (D, A, P order, as the database function lists them) and how many were skipped.
  */
 export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fileYears'>, ay: string) {
-  const year = parseAcademicYear(ay)
+  const year = checkYearLabel(ay, s.academicYears)
   const files = s.files
     .filter((f) => !f.container)
     .sort((a, b) => DOMAIN_ORDER.indexOf(a.domain) - DOMAIN_ORDER.indexOf(b.domain) || a.order - b.order)
@@ -79,10 +88,10 @@ export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fi
   for (const f of files) {
     const years = s.fileYears[f.id] ?? []
     if (years.includes(year)) continue
-    s.fileYears[f.id] = [...years, year].sort()
+    s.fileYears[f.id] = sortYears([...years, year])
     codes.push(f.code)
   }
-  if (!s.academicYears.includes(year)) s.academicYears = [...s.academicYears, year].sort()
+  s.academicYears = sortYears([...s.academicYears, year])
   return { year, codes, skipped: files.length - codes.length }
 }
 

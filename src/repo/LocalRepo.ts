@@ -1,5 +1,5 @@
 import { applyBulkCriteria, applyReassign, applyRename, nameKey } from '../lib/faculty'
-import { defaultFileYears, remarkKey, STATUS_LABELS, statusKey } from '../lib/scoring'
+import { defaultFileYears, remarkKey, sortYears, STATUS_LABELS, statusKey } from '../lib/scoring'
 import type {
   ActivityEntry,
   AppState,
@@ -162,7 +162,7 @@ export class LocalRepo implements Repo {
       created = newFile(input, s.files)
       s.files.push(created)
       s.fileYears[created.id] = defaultFileYears()
-      s.academicYears = [...new Set([...s.academicYears, ...s.fileYears[created.id]!])].sort()
+      s.academicYears = sortYears([...new Set([...s.academicYears, ...s.fileYears[created.id]!])])
       renumber(s, input.domain)
       return { what: `Added file ${created.code} "${created.title}"`, fileId: created.id }
     })

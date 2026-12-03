@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { parseAcademicYear } from '../repo/shared'
+import { checkYearLabel } from '../repo/shared'
 import { useStore } from '../store'
 import type { DeptFile, DomainId } from '../types'
 import { StaffDatalist } from './FileDetails'
@@ -246,7 +246,7 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
   function check(e: FormEvent) {
     e.preventDefault()
     try {
-      setStep({ kind: 'confirm', year: parseAcademicYear(value) })
+      setStep({ kind: 'confirm', year: checkYearLabel(value, state?.academicYears ?? []) })
       setInvalid('')
     } catch (err) {
       setInvalid((err as Error).message)
