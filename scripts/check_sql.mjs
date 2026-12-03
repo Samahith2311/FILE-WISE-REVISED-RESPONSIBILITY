@@ -20,7 +20,7 @@ const dir = process.argv[2] ?? join(root, 'supabase/migrations')
 const db = new PGlite()
 
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -35,7 +35,7 @@ await db.exec(`
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (
-    bucket_id text, name text, owner_id text default nullif(current_setting('request.jwt.claim.sub', true), ''),
+    bucket_id text, name text, owner uuid, owner_id text default nullif(current_setting('request.jwt.claim.sub', true), ''),
     primary key (bucket_id, name)
   );
   alter table storage.objects enable row level security;
@@ -653,4 +653,39 @@ await db.exec(sql)
 assert.deepEqual([await linkOf(VIEWER), await linkOf(TEACHER2)], [linkA, null])
 await db.exec(readFileSync(join(root, 'supabase/link_profiles_faculty.sql'), 'utf8'))
 ok('the matching script reports unmatched and ambiguous names, writes no SQL for them, and its SQL links matched accounts and is re-runnable')
+// ---------------------------------------------------------------------------
+// super_admin
+const SUPER = '00000000-0000-0000-0000-00000000000f'
+await db.exec(`insert into auth.users values ('${SUPER}'); insert into public.profiles values ('${SUPER}', 'Head', 'super_admin');`)
+const flags = (user) => as(user, () => one(`select public.is_admin() a, public.is_super_admin() s`))
+assert.deepEqual(await flags(SUPER), { a: true, s: true })
+assert.deepEqual(await flags(ADMIN), { a: true, s: false })
+assert.deepEqual(await flags(TEACHER2), { a: false, s: false })
+await rejects(`update public.profiles set role = 'owner' where user_id = '${SUPER}'`, '23514')
+const rolesBefore = await profiles()
+for (const user of [ADMIN, SUPER]) {
+  await as(user, async () => {
+    assert.equal(await count(`update public.profiles set role = 'viewer' returning user_id`), 0)
+    assert.equal(await count(`update public.profiles set role = 'super_admin' returning user_id`), 0)
+    assert.equal(await count(`delete from public.profiles returning user_id`), 0)
+    await rejects(`select public.release_storage_objects('${VIEWER}')`, '42501')
+  })
+}
+assert.deepEqual(await profiles(), rolesBefore)
+assert.equal(
+  (await one(`select count(*)::int c from pg_policies where schemaname = 'public' and tablename = 'profiles' and cmd <> 'SELECT'`)).c,
+  0,
+)
+await db.exec(`set role anon;`)
+await rejects(`select public.is_super_admin()`, '42501')
+await db.exec(`reset role;`)
+// a super admin passes the admin policies and is told of uploads
+await as(SUPER, async () => assert.equal(await count(`update public.files set notes = 'by head' where id = 'D03' returning id`), 1))
+await as(TEACHER2, async () => db.exec(upload(20)))
+assert.equal(await count(`select 1 from public.sar_notifications where user_id = '${SUPER}' and submission_id = '${sid(20)}'`), 1)
+await db.exec(`insert into storage.objects (bucket_id, name, owner_id) values ('sar-evidence', '${path(21)}', '${TEACHER2}')`)
+await db.exec(`set role service_role; select public.release_storage_objects('${TEACHER2}'); reset role;`)
+assert.equal((await one(`select owner_id from storage.objects where name = '${path(21)}'`)).owner_id, null)
+ok('is_admin covers super_admin; is_super_admin is exact; no client changes a role; only the service role releases storage ownership')
+
 console.log('All SQL checks passed.')
