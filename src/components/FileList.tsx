@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { filePeriods, periodLabel, periodStarted, remarkKey, sortFiles, sortYears } from '../lib/scoring'
+import { filePeriods, periodLabel, remarkKey, sortFiles, sortYears } from '../lib/scoring'
 import { useStore, type Actions } from '../store'
 import type { ChecklistItem, DeptFile, ItemPatch, ItemStatus, Period } from '../types'
 import { Checklist, RemarkBox, type ChecklistEdit } from './Checklist'
@@ -423,12 +423,16 @@ function CurrentScore({ file }: { file: DeptFile }) {
   )
 }
 
-/** The file's own years, newest first, each with a row per period that opens into its checklist and remark. */
+/**
+ * The file's own years, newest first, each with a row per period (the semesters chosen for the
+ * year) that opens into its checklist and remark. A period that has not started yet is shown
+ * and editable like any other.
+ */
 function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistItem[]; edit: ChecklistEdit | null }) {
   const { state, currentPeriod } = useStore()
   if (!state) return null
   const years = sortYears(state.fileYears[file.id] ?? [], true)
-  const all = filePeriods(state, file.id)
+  const periods = filePeriods(state, file.id)
 
   return (
     <section>
@@ -436,29 +440,21 @@ function PeriodList({ file, items, edit }: { file: DeptFile; items: ChecklistIte
         <p className="text-sm text-slate-ink">No years yet.</p>
       ) : (
         <ul className="divide-y divide-sand overflow-hidden rounded-xl border border-sand bg-white">
-          {years.flatMap((ay) => {
-            // A year that has not started yet has no periods, but still shows so it can be removed.
-            const periods = all.filter((p) => p.ay === ay && periodStarted(p, currentPeriod))
-            return [
-              <YearHeading key={ay} fileId={file.id} ay={ay} canRemove={edit !== null} />,
-              ...(periods.length === 0
-                ? [
-                    <li key={`${ay}-none`} className="px-3 py-2 text-sm text-slate-ink">
-                      No periods yet
-                    </li>,
-                  ]
-                : periods.map((p) => (
-                    <PeriodRow
-                      key={periodLabel(p)}
-                      file={file}
-                      period={p}
-                      items={items}
-                      edit={edit}
-                      current={p.ay === currentPeriod.ay && p.sem === currentPeriod.sem}
-                    />
-                  ))),
-            ]
-          })}
+          {years.flatMap((ay) => [
+            <YearHeading key={ay} fileId={file.id} ay={ay} canRemove={edit !== null} />,
+            ...periods
+              .filter((p) => p.ay === ay)
+              .map((p) => (
+                <PeriodRow
+                  key={periodLabel(p)}
+                  file={file}
+                  period={p}
+                  items={items}
+                  edit={edit}
+                  current={p.ay === currentPeriod.ay && p.sem === currentPeriod.sem}
+                />
+              )),
+          ])}
         </ul>
       )}
     </section>
