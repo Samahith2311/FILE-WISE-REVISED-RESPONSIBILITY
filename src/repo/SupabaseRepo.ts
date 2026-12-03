@@ -24,7 +24,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { checkItemRemark, checkSemesters, checkYearLabel, filesToDelete, newFile } from './shared'
+import { checkItemRemark, checkSemesters, checkYearLabel, filesToDelete, newFile, yearToDelete } from './shared'
 import {
   COLUMNS,
   fileToRow,
@@ -271,6 +271,15 @@ export class SupabaseRepo implements Repo {
     if (error) fail(error)
     await this.reload()
     return data as YearToAllResult
+  }
+
+  async deleteYearFromAllFiles(ay: string, actor: User): Promise<number> {
+    this.guard(actor)
+    const { year } = yearToDelete(this.cached(), ay) // the same refusals as the database, before the request
+    const { data, error } = await this.sb.rpc('delete_year_from_all_files', { p_ay: year })
+    if (error) fail(error)
+    await this.reload()
+    return data as number
   }
 
   async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {

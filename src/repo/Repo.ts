@@ -78,6 +78,12 @@ export interface Repo {
    * were skipped.
    */
   addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult>
+  /**
+   * Deletes one year (yearToDelete) from the catalogue and every file, with its statuses, item
+   * remarks and file remarks, in one atomic step with one log entry. Containers are untouched;
+   * a file may be left with no years. Returns how many files had the year.
+   */
+  deleteYearFromAllFiles(ay: string, actor: User): Promise<number>
   /** Removes a year from one file's list. Its statuses and remarks are kept but no longer count. */
   removeFileYear(fileId: string, ay: string, actor: User): Promise<void>
 

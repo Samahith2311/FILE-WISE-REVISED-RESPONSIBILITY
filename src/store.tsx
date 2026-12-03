@@ -43,6 +43,8 @@ export interface Actions {
   removeFileYear(fileId: string, ay: string): Promise<boolean>
   /** Adds the year, with the chosen semesters, to every file that has years; undefined if it failed (the error is shown). */
   addYearToAllFiles(ay: string, semesters: Semester[]): Promise<YearToAllResult | undefined>
+  /** Deletes the year from every file; resolves to how many files had it, or undefined if it failed (the error is shown). */
+  deleteYearFromAllFiles(ay: string): Promise<number | undefined>
   addFaculty(name: string, designation: string): Promise<Faculty | undefined>
   updateFaculty(facultyId: string, patch: FacultyPatch): Promise<boolean>
   renameFaculty(facultyId: string, newName: string): Promise<boolean>
@@ -142,6 +144,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteFiles: (ids) => run((u) => repo.deleteFiles(ids, u)),
       removeFileYear: async (fileId, ay) => (await run((u) => repo.removeFileYear(fileId, ay, u).then(() => true))) ?? false,
       addYearToAllFiles: (ay, semesters) => run((u) => repo.addYearToAllFiles(ay, semesters, u)),
+      deleteYearFromAllFiles: (ay) => run((u) => repo.deleteYearFromAllFiles(ay, u)),
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),
       updateFaculty: async (id, patch) => (await run((u) => repo.updateFaculty(id, patch, u).then(() => true))) ?? false,
       renameFaculty: async (id, name) => (await run((u) => repo.renameFaculty(id, name, u).then(() => true))) ?? false,

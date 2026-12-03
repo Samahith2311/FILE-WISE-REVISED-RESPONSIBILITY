@@ -26,12 +26,15 @@ import {
   applyYearToAll,
   checkItemRemark,
   deleteFilesText,
+  deleteYearText,
   facultyChangeText,
   filesToDelete,
   itemRemarkText,
   itemChangeText,
+  keyInYear,
   newFile,
   yearToAllText,
+  yearToDelete,
 } from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
@@ -212,6 +215,22 @@ export class LocalRepo implements Repo {
       return codes.length ? { what: yearToAllText(year, sems, codes.length, skipped), fileCodes: codes } : null
     })
     return result
+  }
+
+  async deleteYearFromAllFiles(ay: string, actor: User): Promise<number> {
+    let count = 0
+    await this.commit(actor, (s) => {
+      const { year, codes } = yearToDelete(s, ay)
+      for (const id of Object.keys(s.fileYears)) {
+        s.fileYears[id] = s.fileYears[id]!.filter((y) => y !== year)
+        delete s.fileYearSemesters[yearKey(id, year)]
+      }
+      for (const map of [s.statuses, s.itemRemarks, s.remarks]) for (const key of Object.keys(map)) if (keyInYear(key, year)) delete map[key]
+      s.academicYears = s.academicYears.filter((y) => y !== year)
+      count = codes.length
+      return { what: deleteYearText(year, codes.length), fileCodes: codes }
+    })
+    return count
   }
 
   async removeFileYear(fileId: string, ay: string, actor: User): Promise<void> {

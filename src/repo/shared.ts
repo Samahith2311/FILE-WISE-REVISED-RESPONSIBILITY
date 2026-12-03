@@ -132,6 +132,42 @@ export function deleteFilesText(codes: string[]): string {
   return `Deleted ${codes.length} files: ${list}`
 }
 
+/** Whether a `statuses`, `itemRemarks` or `remarks` key (`${id}|${ay}|${sem}`) belongs to `year`. */
+export function keyInYear(key: string, year: string): boolean {
+  return key.endsWith(`|${year}|Odd`) || key.endsWith(`|${year}|Even`)
+}
+
+/**
+ * What Delete a year from all files removes, counted before anything changes. The year is found
+ * in the catalogue ignoring case and surrounding spaces, as the database function does.
+ * Containers (D13) have no years, so they are never among `codes`. `emptied` is how many files
+ * are left with no years.
+ */
+export function yearToDelete(
+  s: Pick<AppState, 'files' | 'academicYears' | 'fileYears' | 'statuses' | 'remarks' | 'itemRemarks'>,
+  ay: string,
+) {
+  const label = ay.trim()
+  if (!label) throw new Error('Pick a year.')
+  const year = s.academicYears.find((y) => y.trim().toLowerCase() === label.toLowerCase())
+  if (year === undefined) throw new Error(`Year ${label} does not exist.`)
+  const files = s.files
+    .filter((f) => s.fileYears[f.id]?.includes(year))
+    .sort((a, b) => DOMAIN_ORDER.indexOf(a.domain) - DOMAIN_ORDER.indexOf(b.domain) || a.order - b.order)
+  return {
+    year,
+    codes: files.map((f) => f.code),
+    ticked: Object.entries(s.statuses).filter(([k, v]) => v === 'completed' && keyInYear(k, year)).length,
+    remarks: [...Object.keys(s.remarks), ...Object.keys(s.itemRemarks)].filter((k) => keyInYear(k, year)).length,
+    emptied: files.filter((f) => s.fileYears[f.id]?.length === 1).length,
+  }
+}
+
+/** Same wording as public.delete_year_from_all_files() in the delete_year_from_all_files migration. */
+export function deleteYearText(year: string, files: number): string {
+  return `Deleted year ${year} from ${files} files`
+}
+
 export function itemChangeText(before: ChecklistItem, patch: ItemPatch, fileCode: string): string {
   const label = patch.label ?? before.label
   const parts: string[] = []
