@@ -15,6 +15,7 @@ import type {
   NewFileInput,
   Period,
   ReassignChange,
+  Semester,
   User,
 } from '../types'
 import { initialState, migrate } from './initialState'
@@ -184,13 +185,13 @@ export class LocalRepo implements Repo {
     })
   }
 
-  async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {
+  async addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult> {
     let result: YearToAllResult = { added: 0, skipped: 0 }
     await this.commit(actor, (s) => {
-      const { year, codes, skipped } = applyYearToAll(s, ay)
+      const { year, semesters: sems, codes, skipped } = applyYearToAll(s, ay, semesters)
       result = { added: codes.length, skipped }
       // Nothing gained the year: save nothing and log nothing, as the database function does.
-      return codes.length ? { what: yearToAllText(year, codes.length, skipped), fileCodes: codes } : null
+      return codes.length ? { what: yearToAllText(year, sems, codes.length, skipped), fileCodes: codes } : null
     })
     return result
   }

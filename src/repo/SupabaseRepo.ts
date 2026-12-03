@@ -23,7 +23,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { checkItemRemark, checkYearLabel, newFile } from './shared'
+import { checkItemRemark, checkSemesters, checkYearLabel, newFile } from './shared'
 import {
   COLUMNS,
   fileToRow,
@@ -251,10 +251,10 @@ export class SupabaseRepo implements Repo {
     this.apply('files', null, row)
   }
 
-  async addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult> {
+  async addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult> {
     this.guard(actor)
     const year = checkYearLabel(ay, this.cached().academicYears)
-    const { data, error } = await this.sb.rpc('add_year_to_all_files', { p_ay: year })
+    const { data, error } = await this.sb.rpc('add_year_to_all_files', { p_ay: year, p_semesters: checkSemesters(semesters) })
     if (error) fail(error)
     await this.reload()
     return data as YearToAllResult

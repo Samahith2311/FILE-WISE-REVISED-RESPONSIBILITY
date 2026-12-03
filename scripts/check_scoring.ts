@@ -18,6 +18,7 @@ import {
   periodStarted,
   putSemesters,
   scoreCache,
+  semestersOf,
   sortYears,
   STATUS_LABELS,
   STATUS_ORDER,
@@ -25,7 +26,7 @@ import {
   yearStart,
 } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { applyYearToAll, checkItemRemark, checkYearLabel } from '../src/repo/shared'
+import { applyYearToAll, checkItemRemark, checkYearLabel, yearToAllText } from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../src/types'
 
@@ -529,8 +530,10 @@ check('add a year to all files: skips containers and files that have it; an exis
   const st = initialState()
   const plain = st.files.filter((f) => !f.container).length
   st.fileYears['A08'] = [...st.fileYears['A08']!, '2027-28'] // a file that has a year the catalogue lacks
-  const first = applyYearToAll(st, ' 2027-28 ')
+  const first = applyYearToAll(st, ' 2027-28 ', ['Even', 'Odd'])
   assert.equal(first.year, '2027-28')
+  assert.deepEqual(first.semesters, ['Odd', 'Even'])
+  assert.deepEqual(st.fileYearSemesters, {}) // both is the default: nothing stored
   assert.equal(first.codes.length, plain - 1)
   assert.equal(first.skipped, 1)
   assert.ok(!first.codes.includes('A08') && !first.codes.includes('D13'))
@@ -540,13 +543,19 @@ check('add a year to all files: skips containers and files that have it; an exis
   assert.ok(st.academicYears.includes('2027-28'))
   for (const f of st.files) if (!f.container) assert.ok(st.fileYears[f.id]!.includes('2027-28'), f.code)
   assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS, '2027-28'])
-  assert.throws(() => applyYearToAll(st, '2027-28'), { message: '2027-28 already exists.' })
-  const odd = applyYearToAll(st, 'Summer 2028')
-  assert.deepEqual([odd.codes.length, odd.skipped], [plain, 0])
+  assert.throws(() => applyYearToAll(st, '2027-28', ['Odd']), { message: '2027-28 already exists.' })
+  const even = applyYearToAll(st, 'Summer 2028', ['Even'])
+  assert.deepEqual([even.codes.length, even.skipped, even.semesters], [plain, 0, ['Even']])
   assert.deepEqual(st.academicYears, [...FIVE_YEARS, '2027-28', 'Summer 2028'])
-  assert.deepEqual(applyYearToAll(st, '2026').year, '2026')
+  assert.deepEqual(semestersOf(st, 'P01', 'Summer 2028'), ['Even'])
+  assert.deepEqual(semestersOf(st, 'P01', '2027-28'), ['Odd', 'Even'])
+  assert.equal(st.fileYearSemesters['D13|Summer 2028'], undefined)
+  assert.deepEqual(applyYearToAll(st, '2026', ['Odd']).year, '2026')
   assert.deepEqual(st.fileYears['P01'], [...FIVE_YEARS.slice(0, 4), '2026', '2026-27', '2027-28', 'Summer 2028'])
-  for (const bad of ['', 'x'.repeat(21)]) assert.throws(() => applyYearToAll(initialState(), bad), Error, bad)
+  for (const bad of ['', 'x'.repeat(21)]) assert.throws(() => applyYearToAll(initialState(), bad, ['Odd']), Error, bad)
+  assert.throws(() => applyYearToAll(initialState(), '2031-32', []), { message: 'Tick Odd, Even or both.' })
+  assert.equal(yearToAllText('2202-22', ['Odd'], 115, 0), 'Added year 2202-22 (Odd only) to 115 files (0 already had it)')
+  assert.equal(yearToAllText('2027-28', ['Odd', 'Even'], 115, 0), 'Added year 2027-28 to 115 files (0 already had it)')
 })
 
 console.log('Faculty and criteria')

@@ -12,6 +12,7 @@ import type {
   NewFileInput,
   Period,
   ReassignChange,
+  Semester,
   User,
 } from '../types'
 
@@ -61,10 +62,12 @@ export interface Repo {
   addFile(input: NewFileInput, actor: User): Promise<DeptFile>
   deleteFile(fileId: string, actor: User): Promise<void>
   /**
-   * Adds one year to every file that has years (all but containers), in one atomic step with one
-   * log entry. Files that already have it are skipped. Returns how many gained it and were skipped.
+   * Adds one year, tracked in the given semesters (Odd, Even or both), to every file that has
+   * years (all but containers), in one atomic step with one log entry. The year must be new
+   * (checkYearLabel). Files that already have it are skipped. Returns how many gained it and
+   * were skipped.
    */
-  addYearToAllFiles(ay: string, actor: User): Promise<YearToAllResult>
+  addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult>
   /** Removes a year from one file's list. Its statuses and remarks are kept but no longer count. */
   removeFileYear(fileId: string, ay: string, actor: User): Promise<void>
 

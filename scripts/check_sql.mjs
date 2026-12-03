@@ -135,7 +135,7 @@ await as(VIEWER, async () => {
   await rejects(`select public.reassign_faculty('[{"fileId":"A13","from":"Akshatha M","to":"X"}]', true)`, '42501')
   await rejects(`select public.bulk_update_file_criteria(array['A13'], '{"criteria":"C1"}')`, '42501')
   await rejects(`select public.add_academic_year('2027-28')`, '42501')
-  await rejects(`select public.add_year_to_all_files('2027-28')`, '42501')
+  await rejects(`select public.add_year_to_all_files('2027-28', array['Odd', 'Even'])`, '42501')
   const del = await db.query(`delete from public.files returning id`)
   assert.equal(del.rows.length, 0)
   const prof = await db.query(`select * from public.profiles`)
@@ -352,29 +352,47 @@ await as(ADMIN, async () => {
     ['Added academic year 2028-29 (checklists kept, statuses reset)', 'Edited notes of A14'],
   )
 
-  // add a year to every file: any label up to 20 characters, containers skipped, one log row;
-  // an empty, too long or existing year (ignoring case and spaces) is refused
-  await rejects(`select public.add_year_to_all_files('  ')`, '22023')
-  await rejects(`select public.add_year_to_all_files('${'x'.repeat(21)}')`, '22023')
-  await rejects(`select public.add_year_to_all_files(' 2026-27 ')`, '23505')
+  // add a year to every file: any label up to 20 characters, Odd, Even or both, containers
+  // skipped, one log row; an empty, too long or existing year (ignoring case and spaces) is refused
+  const BOTH = `array['Odd', 'Even']`
+  const addYear = (ay, sems = BOTH) => `select public.add_year_to_all_files('${ay}', ${sems})`
+  await rejects(`select public.add_year_to_all_files('2031-32')`, '42883') // the one-argument version is gone
+  await rejects(addYear('  '), '22023')
+  await rejects(addYear('x'.repeat(21)), '22023')
+  await rejects(addYear(' 2026-27 '), '23505')
+  for (const bad of [`'{}'::text[]`, `array['Summer']`, `array['Odd', 'Summer']`, 'null']) await rejects(addYear('2031-32', bad), '22023')
   assert.deepEqual(
-    await logged(`select public.add_year_to_all_files(' Summer 2028 ')`),
-    [entry('Added year Summer 2028 to 4 files (0 already had it)', null, ['D03', 'D32', 'A13', 'A14'])],
+    await logged(addYear(' Summer 2028 ', `array['Even']`)),
+    [entry('Added year Summer 2028 (Even only) to 4 files (0 already had it)', null, ['D03', 'D32', 'A13', 'A14'])],
   )
+  const semestersIn = async (ay) =>
+    (await db.query(`select distinct semesters from public.file_years where ay = '${ay}'`)).rows.map((r) => r.semesters)
+  assert.deepEqual(await semestersIn('Summer 2028'), [['Even']])
   assert.equal((await one(`select count(*)::int c from public.file_years where ay = 'Summer 2028'`)).c, 4)
   assert.equal((await one(`select count(*)::int c from public.file_years where file_id = 'D13'`)).c, 0)
-  await rejects(`select public.add_year_to_all_files('SUMMER 2028')`, '23505')
+  await rejects(addYear('SUMMER 2028'), '23505')
   await rejects(`insert into public.academic_years (ay) values ('summer 2028')`, '23505')
   await rejects(`insert into public.academic_years (ay) values (' 2031-32')`, '23514')
   await rejects(`insert into public.academic_years (ay) values ('${'x'.repeat(21)}')`, '23514')
-  assert.deepEqual((await one(`select public.add_year_to_all_files('2202-22') r`)).r, { added: 4, skipped: 0 })
-  assert.deepEqual((await one(`select public.add_year_to_all_files('${'y'.repeat(20)}') r`)).r, { added: 4, skipped: 0 })
-  assert.deepEqual((await one(`select public.add_year_to_all_files('2029-30') r`)).r, { added: 4, skipped: 0 })
+  assert.deepEqual(
+    await logged(addYear('2202-22', `array['Odd', 'Odd']`)),
+    [entry('Added year 2202-22 (Odd only) to 4 files (0 already had it)', null, ['D03', 'D32', 'A13', 'A14'])],
+  )
+  assert.deepEqual(await semestersIn('2202-22'), [['Odd']])
+  assert.deepEqual((await one(`${addYear('y'.repeat(20), `array['Even', 'Odd']`)} r`)).r, { added: 4, skipped: 0 })
+  assert.deepEqual(await semestersIn('y'.repeat(20)), [['Odd', 'Even']])
+  assert.deepEqual((await one(`${addYear('2029-30')} r`)).r, { added: 4, skipped: 0 })
   assert.equal((await one(`select count(*)::int c from public.academic_years where ay = '2029-30'`)).c, 1)
   assert.deepEqual(
-    (await logged(`begin; select public.add_year_to_all_files('2030-31'); update public.files set notes = 'after all files' where id = 'A14'; commit;`)).map((r) => r.what),
+    (await logged(`begin; ${addYear('2030-31')}; update public.files set notes = 'after all files' where id = 'A14'; commit;`)).map((r) => r.what),
     ['Added year 2030-31 to 4 files (0 already had it)', 'Edited notes of A14'],
   )
+  // all or nothing: if the log row cannot be written, neither the year nor any file year is kept
+  await db.exec(`reset role; alter table public.activity_log add constraint log_fails check (false) not valid; set role authenticated;`)
+  await rejects(addYear('2032-33'), '23514')
+  await db.exec(`reset role; alter table public.activity_log drop constraint log_fails; set role authenticated;`)
+  assert.equal((await one(`select count(*)::int c from public.academic_years where ay = '2032-33'`)).c, 0)
+  assert.equal((await one(`select count(*)::int c from public.file_years where ay = '2032-33'`)).c, 0)
 
   // cascade: deleting a file removes its items, statuses, remarks and years, and logs one row
   assert.deepEqual(await logged(`delete from public.files where id='A13'`), [entry('Deleted file A13 "Internal assessment records"')])

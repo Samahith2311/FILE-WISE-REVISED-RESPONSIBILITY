@@ -1,6 +1,6 @@
 /** Validation and activity-log wording shared by LocalRepo and SupabaseRepo. */
-import { sortYears } from '../lib/scoring'
-import type { AppState, ChecklistItem, Period, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput } from '../types'
+import { putSemesters, SEMESTERS, sortYears } from '../lib/scoring'
+import type { AppState, ChecklistItem, Period, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput, Semester } from '../types'
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
   title: 'title',
@@ -74,13 +74,22 @@ export function itemRemarkText(text: string, label: string, fileCode: string, pe
 
 const DOMAIN_ORDER = ['D', 'A', 'P']
 
+/** The semesters ticked for a new year, Odd first; at least one. */
+export function checkSemesters(semesters: Semester[]): Semester[] {
+  const chosen = SEMESTERS.filter((s) => semesters.includes(s))
+  if (chosen.length === 0) throw new Error('Tick Odd, Even or both.')
+  return chosen
+}
+
 /**
- * Adds one year to every file that has years (all but containers such as D13), skipping the
- * files that already have it, and to the catalogue. Mutates `s`. Returns the year, the codes
- * that gained it (D, A, P order, as the database function lists them) and how many were skipped.
+ * Adds one year, with the chosen semesters, to every file that has years (all but containers
+ * such as D13), skipping the files that already have it, and to the catalogue. Mutates `s`.
+ * Returns the year, its semesters, the codes that gained it (D, A, P order, as the database
+ * function lists them) and how many were skipped.
  */
-export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fileYears'>, ay: string) {
+export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fileYears' | 'fileYearSemesters'>, ay: string, semesters: Semester[]) {
   const year = checkYearLabel(ay, s.academicYears)
+  const sems = checkSemesters(semesters)
   const files = s.files
     .filter((f) => !f.container)
     .sort((a, b) => DOMAIN_ORDER.indexOf(a.domain) - DOMAIN_ORDER.indexOf(b.domain) || a.order - b.order)
@@ -89,14 +98,17 @@ export function applyYearToAll(s: Pick<AppState, 'files' | 'academicYears' | 'fi
     const years = s.fileYears[f.id] ?? []
     if (years.includes(year)) continue
     s.fileYears[f.id] = sortYears([...years, year])
+    putSemesters(s.fileYearSemesters, f.id, year, sems)
     codes.push(f.code)
   }
   s.academicYears = sortYears([...s.academicYears, year])
-  return { year, codes, skipped: files.length - codes.length }
+  return { year, semesters: sems, codes, skipped: files.length - codes.length }
 }
 
-export function yearToAllText(year: string, added: number, skipped: number): string {
-  return `Added year ${year} to ${added} files (${skipped} already had it)`
+/** Same wording as public.add_year_to_all_files() in the add_year_semesters migration. */
+export function yearToAllText(year: string, semesters: Semester[], added: number, skipped: number): string {
+  const only = semesters.length === 1 ? ` (${semesters[0]} only)` : ''
+  return `Added year ${year}${only} to ${added} files (${skipped} already had it)`
 }
 
 export function itemChangeText(before: ChecklistItem, patch: ItemPatch, fileCode: string): string {

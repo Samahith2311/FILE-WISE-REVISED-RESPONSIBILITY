@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { checkYearLabel } from '../repo/shared'
+import { SEMESTERS } from '../lib/scoring'
+import { checkSemesters, checkYearLabel } from '../repo/shared'
 import { useStore } from '../store'
-import type { DeptFile, DomainId } from '../types'
+import type { DeptFile, DomainId, Semester } from '../types'
 import { StaffDatalist } from './FileDetails'
 import { Button, inputClass } from './ui'
 
@@ -220,18 +221,27 @@ export function AddFileForm({ initialDomain, onDone }: { initialDomain: DomainId
   )
 }
 
-type YearStep = { kind: 'input' } | { kind: 'confirm'; year: string } | { kind: 'done'; year: string; added: number; skipped: number }
+type YearStep =
+  | { kind: 'input' }
+  | { kind: 'confirm'; year: string; semesters: Semester[] }
+  | { kind: 'done'; year: string; added: number; skipped: number }
+
+/** "Odd only", "Even only" or "Odd and Even". */
+function semestersText(semesters: Semester[]): string {
+  return semesters.length === 1 ? `${semesters[0]} only` : 'Odd and Even'
+}
 
 /**
- * Settings > Add year: adds one academic year to every file at once (containers such as D13
- * have no years; their files are counted). Three steps in one modal dialog: type the year,
- * confirm, see what changed. The native dialog traps focus, closes on Escape and hands focus
- * back to the Settings button.
+ * Settings > Add year: adds one academic year, with Odd, Even or both, to every file at once
+ * (containers such as D13 have no years; their files are counted). Three steps in one modal
+ * dialog: type the year and tick its semesters, confirm, see what changed. The native dialog
+ * traps focus, closes on Escape and hands focus back to the Settings button.
  */
 export function AddYearDialog({ onDone }: { onDone: () => void }) {
   const { state, actions, error } = useStore()
   const ref = useRef<HTMLDialogElement>(null)
   const [value, setValue] = useState('')
+  const [semesters, setSemesters] = useState<Semester[]>(SEMESTERS)
   const [invalid, setInvalid] = useState('')
   const [step, setStep] = useState<YearStep>({ kind: 'input' })
   const [busy, setBusy] = useState(false)
@@ -246,17 +256,17 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
   function check(e: FormEvent) {
     e.preventDefault()
     try {
-      setStep({ kind: 'confirm', year: checkYearLabel(value, state?.academicYears ?? []) })
+      setStep({ kind: 'confirm', year: checkYearLabel(value, state?.academicYears ?? []), semesters: checkSemesters(semesters) })
       setInvalid('')
     } catch (err) {
       setInvalid((err as Error).message)
     }
   }
 
-  async function add(year: string) {
+  async function add(year: string, semesters: Semester[]) {
     setBusy(true)
     setFailed(false)
-    const result = await actions.addYearToAllFiles(year)
+    const result = await actions.addYearToAllFiles(year, semesters)
     setBusy(false)
     if (result) setStep({ kind: 'done', year, ...result })
     else setFailed(true)
@@ -286,6 +296,21 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
               aria-describedby={invalid ? `${titleId}-error` : undefined}
             />
           </label>
+          <fieldset className="text-sm">
+            <legend>Semesters</legend>
+            <div className="mt-1 flex gap-4">
+              {SEMESTERS.map((sem) => (
+                <label key={sem} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={semesters.includes(sem)}
+                    onChange={(e) => setSemesters((cur) => (e.target.checked ? [...cur, sem] : cur.filter((s) => s !== sem)))}
+                  />
+                  {sem}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {invalid && (
             <p id={`${titleId}-error`} className="text-sm text-band-red">
               {invalid}
@@ -304,7 +329,7 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
       {step.kind === 'confirm' && (
         <div className="mt-3 space-y-3">
           <p className="text-sm">
-            Add {step.year} to all {total} files?
+            Add {step.year} ({semestersText(step.semesters)}) to all {total} files?
           </p>
           <p className="text-xs text-slate-ink">Files that already have {step.year} are skipped. Every item starts as Not completed in {step.year}.</p>
           {failed && error && (
@@ -316,7 +341,7 @@ export function AddYearDialog({ onDone }: { onDone: () => void }) {
             <Button variant="ghost" onClick={() => setStep({ kind: 'input' })} disabled={busy}>
               Back
             </Button>
-            <Button autoFocus variant="primary" onClick={() => void add(step.year)} disabled={busy}>
+            <Button autoFocus variant="primary" onClick={() => void add(step.year, step.semesters)} disabled={busy}>
               {busy ? 'Adding' : `Add ${step.year}`}
             </Button>
           </div>
