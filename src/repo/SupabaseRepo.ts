@@ -23,7 +23,7 @@ import type {
 } from '../types'
 import { STATE_VERSION } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { checkItemRemark, checkSemesters, checkYearLabel, newFile } from './shared'
+import { checkItemRemark, checkSemesters, checkYearLabel, filesToDelete, newFile } from './shared'
 import {
   COLUMNS,
   fileToRow,
@@ -249,6 +249,15 @@ export class SupabaseRepo implements Repo {
     if (file.container) throw new Error(`${file.code} holds the ${file.container} files and cannot be deleted.`)
     const row = await this.one<FileRow>(this.sb.from('files').delete().eq('id', fileId).select())
     this.apply('files', null, row)
+  }
+
+  async deleteFiles(fileIds: string[], actor: User): Promise<number> {
+    this.guard(actor)
+    filesToDelete(this.cached().files, fileIds) // the same refusals as the database, before the request
+    const { data, error } = await this.sb.rpc('delete_files', { p_file_ids: fileIds })
+    if (error) fail(error)
+    await this.reload()
+    return data as number
   }
 
   async addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult> {

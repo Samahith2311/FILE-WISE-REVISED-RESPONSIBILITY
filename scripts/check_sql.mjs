@@ -405,6 +405,66 @@ await as(ADMIN, async () => {
 })
 ok('admin upsert, item remarks, rename, reassign, bulk criteria (atomic), add year, add year to all files (any label), cascades; one log row each')
 
+// delete files: admin only, all or none, cascades like one delete, one log row
+const fileRows = () =>
+  one(`select
+    (select count(*)::int from public.files) files, (select count(*)::int from public.checklist_items) items,
+    (select count(*)::int from public.item_status) statuses, (select count(*)::int from public.file_remarks) remarks,
+    (select count(*)::int from public.file_years) years`)
+await db.exec(`
+  insert into public.checklist_items (id, file_id, sort_order, label) values ('D03-i1', 'D03', 1, 'Register kept'), ('A14-i9', 'A14', 1, 'Marks kept');
+  insert into public.item_status (item_id, ay, sem, status, remark) values ('D03-i1', '2026-27', 'Odd', 'completed', 'Signed'), ('A14-i9', '2026-27', 'Even', 'na', null);
+  insert into public.file_remarks (file_id, ay, sem, remark) values ('D03', '2026-27', 'Odd', 'Fine');
+`)
+const beforeDelete = await fileRows()
+await as(VIEWER, async () => {
+  await rejects(`select public.delete_files(array['A14'])`, '42501')
+})
+await db.exec(`set role anon;`)
+await rejects(`select public.delete_files(array['A14'])`, '42501')
+await db.exec(`reset role;`)
+const definer = await one(`select prosecdef, proconfig from pg_proc where proname = 'delete_files'`)
+assert.deepEqual([definer.prosecdef, definer.proconfig], [true, ['search_path=""']])
+await as(ADMIN, async () => {
+  const refused = [
+    [`'{}'::text[]`, '22023'],
+    ['null', '22023'],
+    [`array['NOPE']`, 'P0002'],
+    [`array['A14', 'NOPE']`, 'P0002'],
+    [`array['D13']`, '22023'],
+    [`array['A14', 'D13']`, '22023'],
+  ]
+  for (const [ids, code] of refused) await rejects(`select public.delete_files(${ids})`, code)
+  assert.equal((await rejects(`select public.delete_files(array['A14', 'D13'])`)).message, 'D13 holds the A files and cannot be deleted.')
+  // if the log row cannot be written, nothing is deleted
+  await db.exec(`reset role; alter table public.activity_log add constraint log_fails check (false) not valid; set role authenticated;`)
+  await rejects(`select public.delete_files(array['D03', 'A14'])`, '23514')
+  await db.exec(`reset role; alter table public.activity_log drop constraint log_fails; set role authenticated;`)
+})
+assert.deepEqual(await fileRows(), beforeDelete)
+await as(ADMIN, async () => {
+  assert.deepEqual(await logged(`select public.delete_files(array['A14', 'D03', 'A14'])`), [entry('Deleted 2 files: D03, A14', null, ['D03', 'A14'])])
+  const gone = await one(`select
+    (select count(*)::int from public.files where id in ('D03', 'A14')) files,
+    (select count(*)::int from public.checklist_items where file_id in ('D03', 'A14')) items,
+    (select count(*)::int from public.item_status where item_id in ('D03-i1', 'A14-i9')) statuses,
+    (select count(*)::int from public.file_remarks where file_id in ('D03', 'A14')) remarks,
+    (select count(*)::int from public.file_years where file_id in ('D03', 'A14')) years`)
+  assert.deepEqual(gone, { files: 0, items: 0, statuses: 0, remarks: 0, years: 0 })
+  assert.equal((await fileRows()).files, beforeDelete.files - 2)
+  // app.bulk ends with the call: a later edit in the same transaction is logged
+  assert.deepEqual(
+    (await logged(`begin; select public.delete_files(array['D32']); update public.files set notes = 'after delete' where id = 'D13'; commit;`)).map((r) => r.what),
+    ['Deleted 1 files: D32', 'Edited notes of D13'],
+  )
+  await db.exec(`insert into public.files (id, code, domain, sort_order, title)
+    select 'P' || lpad(n::text, 2, '0'), 'P' || lpad(n::text, 2, '0'), 'P', n * 1000, 'Temp ' || n from generate_series(12, 1, -1) n`)
+  const many = await logged(`select public.delete_files(array(select id from public.files where domain = 'P'))`)
+  assert.deepEqual(many.map((r) => r.what), ['Deleted 12 files: P01, P02, P03, P04, P05 and 7 more'])
+  assert.equal(many[0].file_codes.length, 12)
+})
+ok('delete_files: security definer, admin only (viewer and anon refused), all or none (unknown id, container or failed log), cascades, one log row')
+
 const pub = await db.query(`select tablename from pg_publication_tables where pubname='supabase_realtime' order by 1`)
 assert.equal(pub.rows.length, 11)
 for (const t of ['file_remarks', 'file_years', 'sar_submissions', 'sar_notifications']) assert.ok(pub.rows.some((r) => r.tablename === t), t)

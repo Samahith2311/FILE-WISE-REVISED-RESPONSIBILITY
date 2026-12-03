@@ -111,6 +111,27 @@ export function yearToAllText(year: string, semesters: Semester[], added: number
   return `Added year ${year}${only} to ${added} files (${skipped} already had it)`
 }
 
+/**
+ * The files Delete files removes, in D, A, P order. All or none: no selection, an unknown id or
+ * a container (D13 holds the A files) refuses the whole delete, as the database function does.
+ */
+export function filesToDelete(files: DeptFile[], fileIds: string[]): DeptFile[] {
+  const ids = new Set(fileIds)
+  if (ids.size === 0) throw new Error('Select at least one file.')
+  const found = files.filter((f) => ids.has(f.id))
+  const missing = [...ids].find((id) => !found.some((f) => f.id === id))
+  if (missing !== undefined) throw new Error(`File ${missing} not found.`)
+  const container = found.find((f) => f.container)
+  if (container) throw new Error(`${container.code} holds the ${container.container} files and cannot be deleted.`)
+  return found.sort((a, b) => DOMAIN_ORDER.indexOf(a.domain) - DOMAIN_ORDER.indexOf(b.domain) || a.order - b.order)
+}
+
+/** Same wording as public.delete_files() in the delete_files migration: every code up to 10, else the first 5 and a count. */
+export function deleteFilesText(codes: string[]): string {
+  const list = codes.length <= 10 ? codes.join(', ') : `${codes.slice(0, 5).join(', ')} and ${codes.length - 5} more`
+  return `Deleted ${codes.length} files: ${list}`
+}
+
 export function itemChangeText(before: ChecklistItem, patch: ItemPatch, fileCode: string): string {
   const label = patch.label ?? before.label
   const parts: string[] = []

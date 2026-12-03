@@ -62,6 +62,11 @@ export interface Repo {
   addFile(input: NewFileInput, actor: User): Promise<DeptFile>
   deleteFile(fileId: string, actor: User): Promise<void>
   /**
+   * Deletes the files with their items, statuses, remarks and years, all or none, with one log
+   * entry. Refused if any is a container (D13) or not found. Returns how many were deleted.
+   */
+  deleteFiles(fileIds: string[], actor: User): Promise<number>
+  /**
    * Adds one year, tracked in the given semesters (Odd, Even or both), to every file that has
    * years (all but containers), in one atomic step with one log entry. The year must be new
    * (checkYearLabel). Files that already have it are skipped. Returns how many gained it and

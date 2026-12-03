@@ -26,7 +26,7 @@ import {
   yearStart,
 } from '../src/lib/scoring'
 import { initialState, migrate } from '../src/repo/initialState'
-import { applyYearToAll, checkItemRemark, checkYearLabel, yearToAllText } from '../src/repo/shared'
+import { applyYearToAll, checkItemRemark, checkYearLabel, deleteFilesText, filesToDelete, yearToAllText } from '../src/repo/shared'
 import { stateToSql } from './sql_from_state'
 import type { AppState, ChecklistItem, DeptFile, DomainId, ItemStatus, Period, Semester } from '../src/types'
 
@@ -598,6 +598,17 @@ check('add a year to all files: skips containers and files that have it; an exis
   assert.throws(() => applyYearToAll(initialState(), '2031-32', []), { message: 'Tick Odd, Even or both.' })
   assert.equal(yearToAllText('2202-22', ['Odd'], 115, 0), 'Added year 2202-22 (Odd only) to 115 files (0 already had it)')
   assert.equal(yearToAllText('2027-28', ['Odd', 'Even'], 115, 0), 'Added year 2027-28 to 115 files (0 already had it)')
+})
+
+check('delete files: all or none, containers refused, D A P order, one log line', () => {
+  const st = initialState()
+  assert.throws(() => filesToDelete(st.files, []), { message: 'Select at least one file.' })
+  assert.throws(() => filesToDelete(st.files, ['A01', 'NOPE']), { message: 'File NOPE not found.' })
+  assert.throws(() => filesToDelete(st.files, ['A01', 'D13']), { message: 'D13 holds the A files and cannot be deleted.' })
+  assert.deepEqual(filesToDelete(st.files, ['P01', 'A02', 'D05', 'A02']).map((f) => f.code), ['D05', 'A02', 'P01'])
+  assert.equal(deleteFilesText(['D05', 'A02']), 'Deleted 2 files: D05, A02')
+  const twelve = Array.from({ length: 12 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`)
+  assert.equal(deleteFilesText(twelve), 'Deleted 12 files: A01, A02, A03, A04, A05 and 7 more')
 })
 
 console.log('Faculty and criteria')

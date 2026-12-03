@@ -35,6 +35,8 @@ export interface Actions {
   deleteItem(itemId: string): Promise<boolean>
   addFile(input: NewFileInput): Promise<DeptFile | undefined>
   deleteFile(fileId: string): Promise<void>
+  /** Deletes the files, all or none; resolves to how many, or undefined if it failed (the error is shown). */
+  deleteFiles(fileIds: string[]): Promise<number | undefined>
   /** Resolves true when saved. */
   /** Resolves true when removed. */
   removeFileYear(fileId: string, ay: string): Promise<boolean>
@@ -136,6 +138,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteItem: async (id) => (await run((u) => repo.deleteItem(id, u).then(() => true))) ?? false,
       addFile: (input) => run((u) => repo.addFile(input, u)),
       deleteFile: (id) => run((u) => repo.deleteFile(id, u)),
+      deleteFiles: (ids) => run((u) => repo.deleteFiles(ids, u)),
       removeFileYear: async (fileId, ay) => (await run((u) => repo.removeFileYear(fileId, ay, u).then(() => true))) ?? false,
       addYearToAllFiles: (ay, semesters) => run((u) => repo.addYearToAllFiles(ay, semesters, u)),
       addFaculty: (name, designation) => run((u) => repo.addFaculty(name, designation, u)),

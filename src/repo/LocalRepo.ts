@@ -20,7 +20,18 @@ import type {
 } from '../types'
 import { initialState, migrate } from './initialState'
 import { ACTIVITY_LIMIT, PermissionError, type Repo, type YearToAllResult } from './Repo'
-import { FIELD_LABELS, applyYearToAll, checkItemRemark, facultyChangeText, itemRemarkText, itemChangeText, newFile, yearToAllText } from './shared'
+import {
+  FIELD_LABELS,
+  applyYearToAll,
+  checkItemRemark,
+  deleteFilesText,
+  facultyChangeText,
+  filesToDelete,
+  itemRemarkText,
+  itemChangeText,
+  newFile,
+  yearToAllText,
+} from './shared'
 
 const STORAGE_KEY = 'dept-files:state:v1'
 const CHANNEL_NAME = 'dept-files'
@@ -174,15 +185,21 @@ export class LocalRepo implements Repo {
     await this.commit(actor, (s) => {
       const file = this.requireFile(s, fileId)
       if (file.container) throw new Error(`${file.code} holds the ${file.container} files and cannot be deleted.`)
-      const itemIds = new Set(s.items.filter((i) => i.fileId === fileId).map((i) => i.id))
-      s.files = s.files.filter((f) => f.id !== fileId)
-      s.items = s.items.filter((i) => i.fileId !== fileId)
-      dropStatuses(s, itemIds)
-      for (const map of [s.remarks, s.fileYearSemesters]) for (const key of Object.keys(map)) if (key.startsWith(`${fileId}|`)) delete map[key]
-      delete s.fileYears[fileId]
-      renumber(s, file.domain)
+      dropFiles(s, [file])
       return { what: `Deleted file ${file.code} "${file.title}"` }
     })
+  }
+
+  async deleteFiles(fileIds: string[], actor: User): Promise<number> {
+    let count = 0
+    await this.commit(actor, (s) => {
+      const files = filesToDelete(s.files, fileIds)
+      dropFiles(s, files)
+      count = files.length
+      const fileCodes = files.map((f) => f.code)
+      return { what: deleteFilesText(fileCodes), fileCodes }
+    })
+    return count
   }
 
   async addYearToAllFiles(ay: string, semesters: Semester[], actor: User): Promise<YearToAllResult> {
@@ -347,6 +364,18 @@ function dropStatuses(s: AppState, itemIds: Set<string>): void {
   for (const map of [s.statuses, s.itemRemarks]) {
     for (const key of Object.keys(map)) if (itemIds.has(key.split('|')[0] ?? '')) delete map[key]
   }
+}
+
+/** Removes files with their items, statuses, remarks and years, then renumbers their domains. */
+function dropFiles(s: AppState, files: DeptFile[]): void {
+  const ids = new Set(files.map((f) => f.id))
+  const owner = (key: string) => key.slice(0, key.indexOf('|'))
+  dropStatuses(s, new Set(s.items.filter((i) => ids.has(i.fileId)).map((i) => i.id)))
+  s.files = s.files.filter((f) => !ids.has(f.id))
+  s.items = s.items.filter((i) => !ids.has(i.fileId))
+  for (const map of [s.remarks, s.fileYearSemesters]) for (const key of Object.keys(map)) if (ids.has(owner(key))) delete map[key]
+  for (const id of ids) delete s.fileYears[id]
+  for (const domain of new Set(files.map((f) => f.domain))) renumber(s, domain)
 }
 
 /** Re-sorts a domain by code and rewrites `order` as 1..n. */
