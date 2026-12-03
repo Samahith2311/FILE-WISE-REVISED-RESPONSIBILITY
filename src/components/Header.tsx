@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ROLE_NAMES } from '../../supabase/functions/_shared/people.ts'
 import { auth } from '../auth'
 import { isSuperAdmin } from '../lib/roles'
 import { NOTIFICATION_LIMIT } from '../repo/SarRepo'
@@ -101,7 +102,7 @@ function UserMenu() {
       <span className="block truncate text-sm font-semibold leading-tight" title={user.name}>
         {user.name}
       </span>
-      <Badge tone={isAdmin ? 'dark' : 'outline'}>{isSuperAdmin(user.role) ? 'Super admin' : isAdmin ? 'Admin' : 'View only'}</Badge>
+      <Badge tone={isAdmin ? 'dark' : 'outline'}>{isSuperAdmin(user.role) ? ROLE_NAMES.super_admin : isAdmin ? 'Admin' : 'View only'}</Badge>
     </>
   )
   if (!auth.changePassword) return <div className="min-w-0 text-right">{who}</div>

@@ -58,7 +58,7 @@ export const MIN_PERSON_PASSWORD = 8
 /** bcrypt reads no further, and Supabase refuses longer ones. */
 const MAX_PASSWORD = 72
 
-const ROLE_NAMES: Record<PersonRole, string> = { viewer: 'viewer', admin: 'admin', super_admin: 'super admin' }
+export const ROLE_NAMES: Record<PersonRole, string> = { viewer: 'viewer', admin: 'admin', super_admin: 'SuperSan' }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -92,7 +92,7 @@ function givenRole(value: unknown): GivenRole {
 /** Runs one request for the signed-in caller. `body` comes from the client and is not trusted. */
 export async function managePeople(backend: PeopleBackend, callerId: string, body: unknown): Promise<PeopleResult> {
   const caller = await backend.profile(callerId)
-  if (caller?.role !== 'super_admin') throw new PeopleError('Only a super admin can manage people.', 403)
+  if (caller?.role !== 'super_admin') throw new PeopleError(`Only a ${ROLE_NAMES.super_admin} can manage people.`, 403)
   const request = (body ?? {}) as Record<string, unknown>
 
   /** The change is already made when this runs, so a failure is reported, not thrown. */
@@ -111,7 +111,7 @@ export async function managePeople(backend: PeopleBackend, callerId: string, bod
     if (id === callerId) throw new PeopleError('You cannot change or remove your own account here.', 403)
     const person = id ? await backend.profile(id) : null
     if (!person) throw new PeopleError('Account not found.', 404)
-    if (person.role === 'super_admin') throw new PeopleError('Super admin accounts can only be changed in the database.', 403)
+    if (person.role === 'super_admin') throw new PeopleError(`${ROLE_NAMES.super_admin} accounts can only be changed in the database.`, 403)
     return { id, ...person }
   }
 

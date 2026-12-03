@@ -1,6 +1,6 @@
 /** Sign-in accounts: list, add, change role, reset password, remove. Super admins only. */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { MIN_PERSON_PASSWORD, type GivenRole, type PeopleRequest, type Person } from '../../supabase/functions/_shared/people.ts'
+import { MIN_PERSON_PASSWORD, ROLE_NAMES, type GivenRole, type PeopleRequest, type Person } from '../../supabase/functions/_shared/people.ts'
 import { isSuperAdmin } from '../lib/roles'
 import { callPeople } from '../repo/people'
 import { useStore } from '../store'
@@ -57,7 +57,7 @@ export function ManagePeople() {
         </p>
       )}
       <AddPerson people={people ?? []} ready={people !== null} run={run} />
-      <Panel title="Accounts" subtitle="Super admin accounts are managed in the database, not here.">
+      <Panel title="Accounts" subtitle={`${ROLE_NAMES.super_admin} accounts are managed in the database, not here.`}>
         {people === null ? (
           <p role="status" className="px-4 py-3 text-sm text-slate-ink">
             {error ? 'The accounts could not be loaded.' : 'Loading accounts'}
@@ -113,7 +113,7 @@ function PersonRow({
         <p className="text-xs text-slate-ink">{person.facultyName ? `Faculty: ${person.facultyName}` : 'No faculty entry linked'}</p>
       </div>
       {locked ? (
-        <Badge tone="dark">{person.role === 'super_admin' ? 'Super admin' : person.role}</Badge>
+        <Badge tone="dark">{person.role === 'super_admin' ? ROLE_NAMES.super_admin : person.role}</Badge>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <select
