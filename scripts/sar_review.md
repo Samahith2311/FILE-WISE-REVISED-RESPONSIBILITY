@@ -12,23 +12,23 @@ Codes are unique and every parent exists: OK
 Names printed differently on page 8 and in the heading (both kept as printed): 2
     - criterion 6: page 8 "Faculty Contributions", heading "Faculty Contribution"
     - criterion 9: page 8 "Student Support and Governance", heading "Student Support System and Governance"
-(d) 9 criteria, 58 sections, 41 items, 77 uploadable, 10 info only
-    - criterion 1: 5 sections, 13 items, 13 uploadable, 1 info only
-    - criterion 2: 8 sections, 0 items, 8 uploadable, 0 info only
-    - criterion 3: 8 sections, 2 items, 9 uploadable, 0 info only
-    - criterion 4: 7 sections, 4 items, 4 uploadable, 6 info only
-    - criterion 5: 5 sections, 0 items, 2 uploadable, 3 info only
-    - criterion 6: 2 sections, 15 items, 14 uploadable, 0 info only
-    - criterion 7: 5 sections, 0 items, 5 uploadable, 0 info only
-    - criterion 8: 4 sections, 2 items, 5 uploadable, 0 info only
-    - criterion 9: 14 sections, 5 items, 17 uploadable, 0 info only
+(d) 9 criteria, 58 sections, 41 items, 87 uploadable, 10 of them with a hint line
+    - criterion 1: 5 sections, 13 items, 14 uploadable, 1 of them with a hint line
+    - criterion 2: 8 sections, 0 items, 8 uploadable, 0 of them with a hint line
+    - criterion 3: 8 sections, 2 items, 9 uploadable, 0 of them with a hint line
+    - criterion 4: 7 sections, 4 items, 10 uploadable, 6 of them with a hint line
+    - criterion 5: 5 sections, 0 items, 5 uploadable, 3 of them with a hint line
+    - criterion 6: 2 sections, 15 items, 14 uploadable, 0 of them with a hint line
+    - criterion 7: 5 sections, 0 items, 5 uploadable, 0 of them with a hint line
+    - criterion 8: 4 sections, 2 items, 5 uploadable, 0 of them with a hint line
+    - criterion 9: 14 sections, 5 items, 17 uploadable, 0 of them with a hint line
 ```
 
 ## Nodes
 
 ### Criterion 1: Outcome-based Curriculum (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 1.1 | Vision, Mission and Program Educational Objectives (PEOs) | 35 | container |  | 9 |
 | 1.1.1 | State the Vision and Mission of the Institute and the Department | 5 | UPLOAD |  | 9 |
@@ -47,11 +47,11 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 | 1.4 | Course Outcomes and Course Articulation Matrix | 30 | container |  | 12 |
 | 1.4.1 | Course Outcome (Semester Wise) | 15 | UPLOAD |  | 12 |
 | 1.4.2 | Course Articulation Matrix | 15 | UPLOAD |  | 12 |
-| 1.5 | Program Articulation Matrix | 5 | INFO ONLY | Matrix table: course codes and names against program outcomes. No upload. | 13 |
+| 1.5 | Program Articulation Matrix | 5 | UPLOAD | Matrix table: courses against program outcomes. Attach a sheet, PDF or screenshot. | 13 |
 
 ### Criterion 2: Outcome-Based Teaching Learning (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 2.1 | Describe Processes Followed to Ensure Quality of Teaching & Learning | 20 | UPLOAD |  | 14 |
 | 2.2 | Quality of Student Capstone Project | 25 | UPLOAD |  | 14 |
@@ -64,7 +64,7 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 3: Outcome-Based Assessment (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 3.1 | Evaluation of Continuous Assessment: Assignments, Unit Tests, Mid-Term, etc. | 10 | UPLOAD |  | 15 |
 | 3.2 | Evaluation of the Semester End Exam (SEE) Question Paper | 10 | UPLOAD |  | 15 |
@@ -79,14 +79,14 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 4: Students’ Performance (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
-| 4.1 | Enrolment Ratio in the First Year | 20 | INFO ONLY | Calculated data table: enrolment ratio over three academic years. No upload. | 23 |
-| 4.2 | Success Rate of the Students in the Stipulated Period of the Program | 15 | INFO ONLY | Calculated data table: success rate within the stipulated period, three batches. No upload. | 24 |
-| 4.3 | Academic Performance of the First-Year Students of the Program | 10 | INFO ONLY | Calculated data table: first-year academic performance index, three years. No upload. | 24 |
-| 4.4 | Academic Performance of the Second Year Students of the Program | 10 | INFO ONLY | Calculated data table: second-year academic performance index, three years. No upload. | 25 |
-| 4.5 | Academic Performance of the Third Year Students of the Program | 10 | INFO ONLY | Calculated data table: third-year academic performance index, three years. No upload. | 25 |
-| 4.6 | Placement, Higher Studies and Entrepreneurship | 30 | INFO ONLY | Calculated data table: placement, higher studies and entrepreneurship, three batches. No upload. | 26 |
+| 4.1 | Enrolment Ratio in the First Year | 20 | UPLOAD | Calculated data table: enrolment ratio, three years. Attach a sheet, PDF or screenshot. | 23 |
+| 4.2 | Success Rate of the Students in the Stipulated Period of the Program | 15 | UPLOAD | Calculated data table: on-time success rate, three batches. Attach a sheet, PDF or screenshot. | 24 |
+| 4.3 | Academic Performance of the First-Year Students of the Program | 10 | UPLOAD | Calculated data table: first-year performance index, three years. Attach a sheet, PDF or screenshot. | 24 |
+| 4.4 | Academic Performance of the Second Year Students of the Program | 10 | UPLOAD | Calculated data table: second-year performance index, three years. Attach a sheet, PDF or screenshot. | 25 |
+| 4.5 | Academic Performance of the Third Year Students of the Program | 10 | UPLOAD | Calculated data table: third-year performance index, three years. Attach a sheet, PDF or screenshot. | 25 |
+| 4.6 | Placement, Higher Studies and Entrepreneurship | 30 | UPLOAD | Calculated data table: placement, higher studies, entrepreneurship, three batches. Attach a sheet or PDF. | 26 |
 | 4.7 | Professional Activities | 25 | container |  | 26 |
 | 4.7.1 | Professional Societies/ Bodies, Chapters, Clubs, and Professional Engineering Events Organized | 5 | UPLOAD |  | 26 |
 | 4.7.2 | Student’s Participations in Professional Events | 10 | UPLOAD |  | 27 |
@@ -95,17 +95,17 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 5: Faculty Information (100)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 5.1 | Student-Faculty Ratio | 30 | UPLOAD |  | 30 |
-| 5.2 | Faculty Qualification | 25 | INFO ONLY | Calculated data table: faculty qualification index over three academic years. No upload. | 34 |
-| 5.3 | Faculty Cadre Proportion | 25 | INFO ONLY | Calculated data table: required and available faculty by cadre. No upload. | 34 |
+| 5.2 | Faculty Qualification | 25 | UPLOAD | Calculated data table: faculty qualification index, three years. Attach a sheet, PDF or screenshot. | 34 |
+| 5.3 | Faculty Cadre Proportion | 25 | UPLOAD | Calculated data table: required and available faculty by cadre. Attach a sheet, PDF or screenshot. | 34 |
 | 5.4 | Visiting/Adjunct Faculty/Professor of Practice | 10 | UPLOAD |  | 35 |
-| 5.5 | Faculty Retention | 10 | INFO ONLY | Calculated data table: faculty retention ratio over three academic years. No upload. | 36 |
+| 5.5 | Faculty Retention | 10 | UPLOAD | Calculated data table: faculty retention ratio, three years. Attach a sheet, PDF or screenshot. | 36 |
 
 ### Criterion 6: Faculty Contribution (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 6.1 | Professional Development Activities | 60 | container |  | 39 |
 | 6.1.1 | Memberships in Profession Societies at National/International Levels | 5 | UPLOAD |  | 39 |
@@ -127,7 +127,7 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 7: Facilities and Technical Support (100)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 7.1 | Adequate and Well-Equipped Laboratories, and Technical Manpower | 40 | UPLOAD |  | 46 |
 | 7.2 | Additional Facilities Created for Improving the Quality of Learning Experience in Laboratories | 20 | UPLOAD |  | 46 |
@@ -137,7 +137,7 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 8: Continuous Improvement (80)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 8.1 | Actions Taken Based on the Results of Evaluation of the COs, POs, and PSOs | 40 | container |  | 48 |
 | 8.1.1 | Actions Taken Based on the Results of Evaluation of the COs Attainment | 20 | UPLOAD |  | 48 |
@@ -148,7 +148,7 @@ Names printed differently on page 8 and in the heading (both kept as printed): 2
 
 ### Criterion 9: Student Support System and Governance (120)
 
-| Code | Title | Marks | Type | Info line | Page |
+| Code | Title | Marks | Type | Hint line | Page |
 |---|---|---:|---|---|---:|
 | 9.1 | First Year Student-Faculty Ratio (FYSFR) | 5 | UPLOAD |  | 49 |
 | 9.2 | Mentoring System | 5 | UPLOAD |  | 49 |

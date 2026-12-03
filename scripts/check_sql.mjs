@@ -661,7 +661,14 @@ const sarJson = JSON.parse(readFileSync(join(root, 'src/data/sar_seed.json'), 'u
 const nodeCounts = await one(`select count(*)::int n, count(*) filter (where uploadable)::int u,
   sum(marks) filter (where level = 'criterion')::int marks from public.sar_nodes`)
 assert.deepEqual(nodeCounts, { n: sarJson.nodes.length, u: sarJson.nodes.filter((x) => x.uploadable).length, marks: 1000 })
+assert.equal(nodeCounts.u, 87)
 ok(`sar_seed.sql loads twice: ${nodeCounts.n} nodes, ${nodeCounts.u} uploadable, criteria total 1000`)
+
+// A leaf is a node without children: all of them take files, and no header does.
+const wrong = await db.query(`select code from public.sar_nodes n
+  where uploadable = exists (select 1 from public.sar_nodes c where c.parent_code = n.code)`)
+assert.deepEqual(wrong.rows, [])
+ok('every SAR leaf is uploadable and no header is')
 
 const sid = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const path = (n, item = '1.1.1', name = 'a.pdf') => `${item}/${sid(n)}/${name}`
@@ -679,7 +686,7 @@ await as(VIEWER, async () => {
   await db.exec(upload(2, { status: 'approved', name: 'Forged name' }))
   await db.exec(upload(3))
   await rejects(upload(4, { by: TEACHER2 }), '42501')
-  await rejects(upload(4, { item: '4.1' }), '23514') // info only
+  await rejects(upload(4, { item: '4' }), '23514') // criterion
   await rejects(upload(4, { item: '1.1' }), '23514') // container
   await rejects(upload(4, { file: path(1) }), '23514') // another row's file
   await rejects(upload(4, { file: path(4, '1.1.2') }), '23514') // another item's folder

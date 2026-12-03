@@ -25,19 +25,20 @@ SQL = ROOT / 'supabase' / 'sar_seed.sql'
 SUMMARY_PAGE, FIRST_PAGE, LAST_PAGE = 8, 9, 54
 BLUE = (0.267, 0.447, 0.769)
 
-# What each item without an instruction text holds, read off the PDF under its heading.
-# At most 15 words. A new such item makes the script stop until it gets a line here.
+# What to attach for each leaf without an instruction text, from the table under its heading.
+# At most 15 words. A new such leaf makes the script stop until it gets a line here.
+# Changing a line also needs a migration: the live database is not re-seeded.
 INFO = {
-    '1.5': 'Matrix table: course codes and names against program outcomes. No upload.',
-    '4.1': 'Calculated data table: enrolment ratio over three academic years. No upload.',
-    '4.2': 'Calculated data table: success rate within the stipulated period, three batches. No upload.',
-    '4.3': 'Calculated data table: first-year academic performance index, three years. No upload.',
-    '4.4': 'Calculated data table: second-year academic performance index, three years. No upload.',
-    '4.5': 'Calculated data table: third-year academic performance index, three years. No upload.',
-    '4.6': 'Calculated data table: placement, higher studies and entrepreneurship, three batches. No upload.',
-    '5.2': 'Calculated data table: faculty qualification index over three academic years. No upload.',
-    '5.3': 'Calculated data table: required and available faculty by cadre. No upload.',
-    '5.5': 'Calculated data table: faculty retention ratio over three academic years. No upload.',
+    '1.5': 'Matrix table: courses against program outcomes. Attach a sheet, PDF or screenshot.',
+    '4.1': 'Calculated data table: enrolment ratio, three years. Attach a sheet, PDF or screenshot.',
+    '4.2': 'Calculated data table: on-time success rate, three batches. Attach a sheet, PDF or screenshot.',
+    '4.3': 'Calculated data table: first-year performance index, three years. Attach a sheet, PDF or screenshot.',
+    '4.4': 'Calculated data table: second-year performance index, three years. Attach a sheet, PDF or screenshot.',
+    '4.5': 'Calculated data table: third-year performance index, three years. Attach a sheet, PDF or screenshot.',
+    '4.6': 'Calculated data table: placement, higher studies, entrepreneurship, three batches. Attach a sheet or PDF.',
+    '5.2': 'Calculated data table: faculty qualification index, three years. Attach a sheet, PDF or screenshot.',
+    '5.3': 'Calculated data table: required and available faculty by cadre. Attach a sheet, PDF or screenshot.',
+    '5.5': 'Calculated data table: faculty retention ratio, three years. Attach a sheet, PDF or screenshot.',
 }
 
 CRITERION = re.compile(r'^Criterion (\d)\s*:\s*(.+)$')
@@ -129,9 +130,8 @@ def parse(lines):
     missing = []
     for node in nodes:
         node['description'] = ' '.join(node['description']) or None
-        leaf = node['level'] != 'criterion' and node['code'] not in parents
-        node['uploadable'] = leaf and node['description'] is not None
-        if leaf and not node['uploadable']:
+        node['uploadable'] = node['code'] not in parents
+        if node['uploadable'] and node['description'] is None:
             node['info'] = INFO.get(node['code'])
             if not node['info']:
                 missing.append(node['code'])
@@ -187,7 +187,7 @@ def validate(summary, nodes):
 
     def count(rows):
         return (f'{sum(r["level"] == "section" for r in rows)} sections, {sum(r["level"] == "item" for r in rows)} items, '
-                f'{sum(r["uploadable"] for r in rows)} uploadable, {sum(r["info"] is not None for r in rows)} info only')
+                f'{sum(r["uploadable"] for r in rows)} uploadable, {sum(r["info"] is not None for r in rows)} of them with a hint line')
 
     out.append(f'(d) {len(criteria)} criteria, {count(nodes)}')
     out += [f'    - criterion {c["code"]}: {count([n for n in nodes if n["code"].startswith(c["code"] + ".")])}' for c in criteria]
@@ -200,9 +200,9 @@ def review(nodes, checks):
     for n in nodes:
         if n['level'] == 'criterion':
             out += ['', f'### Criterion {n["code"]}: {n["title"]} ({n["marks"]})', '',
-                    '| Code | Title | Marks | Type | Info line | Page |', '|---|---|---:|---|---|---:|']
+                    '| Code | Title | Marks | Type | Hint line | Page |', '|---|---|---:|---|---|---:|']
             continue
-        kind = 'UPLOAD' if n['uploadable'] else 'INFO ONLY' if n['info'] else 'container'
+        kind = 'UPLOAD' if n['uploadable'] else 'container'
         title = n['title'].replace('|', '\\|')
         out.append(f'| {n["code"]} | {title} | {n["marks"]} | {kind} | {n["info"] or ""} | {n["page"]} |')
     return '\n'.join(out) + '\n'
