@@ -1,10 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { fileURLToPath } from 'node:url'
 import vercel from './vercel.json'
-
-const unused = fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url))
 
 /**
  * On Vercel (process.env.VERCEL is set) the build must be Supabase mode: local mode
@@ -34,8 +31,6 @@ export default defineConfig(({ command, mode }) => {
   if (command === 'build') checkVercelEnv(mode)
   return {
     plugins: [react(), tailwindcss()],
-    // createClient imports Functions, which the app never calls: leave it out.
-    resolve: { alias: { '@supabase/functions-js': unused } },
     // Local mode bundles seed.json (about 200 kB).
     build: { chunkSizeWarningLimit: 800 },
     // npm run preview sends the same security headers (CSP included) as Vercel.
