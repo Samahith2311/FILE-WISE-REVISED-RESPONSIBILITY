@@ -14,7 +14,7 @@ export const linkClass = 'mx-auto mt-3 block min-h-10 rounded px-2 text-sm text-
 /** The card every signed-out screen sits in. */
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
-    <main className="bg-night-glow flex min-h-screen items-center justify-center px-5 py-10">
+    <main className="bg-night-glow flex min-h-dvh items-center justify-center px-5 py-5 sm:py-10">
       <div className="w-full max-w-[400px] rounded-[20px] bg-cream p-8 text-midnight shadow-2xl">
         <img src="/brand/dept-files-logo.svg" width={96} height={96} alt="" className="mx-auto size-24" />
         <h1 className="mt-4 text-center text-[28px] font-semibold leading-tight tracking-[-0.01em]">Department Files</h1>
