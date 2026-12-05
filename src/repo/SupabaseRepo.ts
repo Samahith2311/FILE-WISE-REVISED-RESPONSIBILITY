@@ -48,6 +48,8 @@ import {
 const TABLES = ['academic_years', 'faculty', 'criteria', 'files', 'checklist_items', 'item_status', 'file_remarks', 'file_years', 'activity_log'] as const
 type Table = (typeof TABLES)[number]
 type Row = Record<string, unknown>
+/** One row change: `row` is the new row, or null for a delete (then `old` holds the primary key). */
+type Change = [table: Table, row: object | null, old: object]
 interface DbError {
   code?: string
   message: string
@@ -80,6 +82,8 @@ async function timed<R extends { data: unknown }>(table: Table, query: PromiseLi
  * Live updates: one realtime channel listens to postgres_changes on every table and
  * applies each row change to the cached state. Every (re)subscribe triggers a full
  * reload, which also covers changes missed while offline or during a channel error.
+ * Events are queued and applied together on the emit timer (or when the state is next
+ * read), so a burst of a thousand costs one copy of each map, not a thousand.
  *
  * Writes update the cache only after Supabase returns the saved row. Bulk actions
  * run as Postgres functions (one transaction each) and are followed by a reload.
@@ -98,7 +102,9 @@ export class SupabaseRepo implements Repo {
   /** Only the newest fetch may replace the state. */
   private fetchSeq = 0
   /** Realtime changes received while a fetch runs, replayed onto its result. */
-  private buffer: Array<[Table, object | null, object]> | null = null
+  private buffer: Change[] | null = null
+  /** Changes not yet applied to the state, in the order they arrived. */
+  private queue: Change[] = []
   private emitTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly sb: SupabaseClient) {
@@ -110,12 +116,14 @@ export class SupabaseRepo implements Repo {
 
   load(): Promise<AppState> {
     this.openChannel()
+    this.flush()
     if (this.state) return Promise.resolve(this.state)
     if (!this.loading) {
       const epoch = this.epoch
       const run = async (): Promise<AppState> => {
         // A newer fetch (e.g. the reload on SUBSCRIBED) may supersede ours; wait for a state.
         while (!this.state && epoch === this.epoch) await this.snapshot()
+        this.flush()
         if (!this.state) throw new Error('Signed out.')
         return this.state
       }
@@ -340,6 +348,7 @@ export class SupabaseRepo implements Repo {
   }
 
   private cached(): AppState {
+    this.flush()
     if (!this.state) throw new Error('Data is not loaded yet.')
     return this.state
   }
@@ -461,7 +470,8 @@ export class SupabaseRepo implements Repo {
       if (seq !== this.fetchSeq || epoch !== this.epoch) return null
       const events = this.buffer ?? []
       this.buffer = null
-      this.state = events.reduce((s, [table, row, old]) => change(s, table, row, old), fresh)
+      this.queue = [] // meant for the replaced state: what the fetch missed is in the buffer
+      this.state = changeAll(fresh, events)
       return this.state
     } catch (e) {
       if (seq === this.fetchSeq) this.buffer = null
@@ -482,7 +492,7 @@ export class SupabaseRepo implements Repo {
     let channel = this.sb.channel('dept-files')
     for (const table of TABLES) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, (p: RealtimePostgresChangesPayload<Row>) =>
-        p.eventType === 'DELETE' ? this.apply(table, null, p.old) : this.apply(table, p.new),
+        p.eventType === 'DELETE' ? this.receive(table, null, p.old) : this.receive(table, p.new),
       )
     }
     this.channel = channel.subscribe((status) => {
@@ -504,15 +514,29 @@ export class SupabaseRepo implements Repo {
     this.state = null
     this.loading = null
     this.buffer = null
+    this.queue = []
     if (channel) await this.sb.removeChannel(channel)
   }
 
-  /** Applies one confirmed write or realtime event to the cached state, and notifies listeners. */
+  /** A write this browser made and the database confirmed: in the cached state at once. */
   private apply(table: Table, row: object | null, old: object = {}): void {
+    this.receive(table, row, old)
+    this.flush()
+  }
+
+  /** Queues one change (a realtime event, or a write on its way through apply) and notifies listeners soon. */
+  private receive(table: Table, row: object | null, old: object = {}): void {
     this.buffer?.push([table, row, old])
     if (!this.state) return
-    this.state = change(this.state, table, row, old)
+    this.queue.push([table, row, old])
     this.scheduleEmit()
+  }
+
+  /** Applies everything queued to the cached state in one pass. */
+  private flush(): void {
+    if (!this.state || this.queue.length === 0) return
+    this.state = changeAll(this.state, this.queue)
+    this.queue = []
   }
 
   /** Coalesces bursts of events (bulk actions, imports) into one render. */
@@ -524,16 +548,28 @@ export class SupabaseRepo implements Repo {
   }
 
   private emit(): void {
+    this.flush()
     const s = this.state
     if (s) for (const l of this.listeners) l(s)
   }
 }
 
-/**
- * Returns the state with one row change applied. `row` is the new row, or null for a
- * delete (then `old` holds the primary key). Applying a change twice is harmless.
- */
-function change(s: AppState, table: Table, row: object | null, old: object): AppState {
+/** Returns the state with the changes applied in order. `s` and its maps are left as they were. */
+function changeAll(s: AppState, changes: Change[]): AppState {
+  const owned = new Set<object>()
+  return changes.reduce((state, c) => change(state, c, owned), s)
+}
+
+/** The map itself if this pass already copied it (nobody else holds it yet), else a copy. */
+function own<T extends object>(map: T, owned: Set<object>): T {
+  if (owned.has(map)) return map
+  const copy = { ...map }
+  owned.add(copy)
+  return copy
+}
+
+/** Returns the state with one row change applied. Applying a change twice is harmless. */
+function change(s: AppState, [table, row, old]: Change, owned: Set<object>): AppState {
   const key = (row ?? old) as Row
   const id = String(key.id)
   let next: AppState
@@ -545,13 +581,11 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
         ...s,
         files,
         items: row ? s.items : s.items.filter((i) => i.fileId !== id),
-        statuses: dropStatuses(s.statuses, gone),
-        itemRemarks: dropStatuses(s.itemRemarks, gone),
-        remarks: row ? s.remarks : Object.fromEntries(Object.entries(s.remarks).filter(([k]) => !k.startsWith(`${id}|`))),
-        fileYears: row ? s.fileYears : Object.fromEntries(Object.entries(s.fileYears).filter(([k]) => k !== id)),
-        fileYearSemesters: row
-          ? s.fileYearSemesters
-          : Object.fromEntries(Object.entries(s.fileYearSemesters).filter(([k]) => !k.startsWith(`${id}|`))),
+        statuses: dropStatuses(s.statuses, gone, owned),
+        itemRemarks: dropStatuses(s.itemRemarks, gone, owned),
+        remarks: row ? s.remarks : drop(s.remarks, (k) => k.startsWith(`${id}|`), owned),
+        fileYears: row ? s.fileYears : drop(s.fileYears, (k) => k === id, owned),
+        fileYearSemesters: row ? s.fileYearSemesters : drop(s.fileYearSemesters, (k) => k.startsWith(`${id}|`), owned),
       }
       break
     }
@@ -560,8 +594,8 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       next = {
         ...s,
         items,
-        statuses: row ? s.statuses : dropStatuses(s.statuses, [id]),
-        itemRemarks: row ? s.itemRemarks : dropStatuses(s.itemRemarks, [id]),
+        statuses: row ? s.statuses : dropStatuses(s.statuses, [id], owned),
+        itemRemarks: row ? s.itemRemarks : dropStatuses(s.itemRemarks, [id], owned),
       }
       break
     }
@@ -579,8 +613,8 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
     case 'item_status': {
       const k = statusKey(String(key.item_id), { ay: String(key.ay), sem: key.sem as Semester })
       const r = row as StatusRow | null
-      const statuses = { ...s.statuses }
-      const itemRemarks = { ...s.itemRemarks }
+      const statuses = own(s.statuses, owned)
+      const itemRemarks = own(s.itemRemarks, owned)
       if (r) statuses[k] = r.status
       else delete statuses[k]
       if (r?.remark) itemRemarks[k] = r.remark
@@ -590,7 +624,7 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
     }
     case 'file_remarks': {
       const k = remarkKey(String(key.file_id), { ay: String(key.ay), sem: key.sem as Semester })
-      const remarks = { ...s.remarks }
+      const remarks = own(s.remarks, owned)
       if (row) remarks[k] = (row as RemarkRow).remark
       else delete remarks[k]
       next = { ...s, remarks }
@@ -600,10 +634,12 @@ function change(s: AppState, table: Table, row: object | null, old: object): App
       const fileId = String(key.file_id)
       const ay = String(key.ay)
       const rest = (s.fileYears[fileId] ?? []).filter((y) => y !== ay)
-      const fileYearSemesters = { ...s.fileYearSemesters }
+      const fileYears = own(s.fileYears, owned)
+      fileYears[fileId] = row ? sortYears([...rest, ay]) : rest
+      const fileYearSemesters = own(s.fileYearSemesters, owned)
       if (row) putSemesters(fileYearSemesters, fileId, ay, (row as FileYearRow).semesters)
       else delete fileYearSemesters[yearKey(fileId, ay)]
-      next = { ...s, fileYears: { ...s.fileYears, [fileId]: row ? sortYears([...rest, ay]) : rest }, fileYearSemesters }
+      next = { ...s, fileYears, fileYearSemesters }
       break
     }
     case 'academic_years': {
@@ -627,9 +663,18 @@ function replaceById<T extends { id: string }>(list: T[], item: T | null, id: st
   return item ? [...rest, item] : rest
 }
 
+/** Removes the keys `gone` matches. The map is copied only if there is something to remove. */
+function drop<T>(map: Record<string, T>, gone: (key: string) => boolean, owned: Set<object>): Record<string, T> {
+  const keys = Object.keys(map).filter(gone)
+  if (keys.length === 0) return map
+  const copy = own(map, owned)
+  for (const k of keys) delete copy[k]
+  return copy
+}
+
 /** Drops the entries (statuses or item remarks) of deleted items. */
-function dropStatuses<T>(map: Record<string, T>, itemIds: string[]): Record<string, T> {
+function dropStatuses<T>(map: Record<string, T>, itemIds: string[], owned: Set<object>): Record<string, T> {
   if (itemIds.length === 0) return map
   const ids = new Set(itemIds)
-  return Object.fromEntries(Object.entries(map).filter(([k]) => !ids.has(k.split('|')[0] ?? '')))
+  return drop(map, (k) => ids.has(k.split('|')[0] ?? ''), owned)
 }
