@@ -30,6 +30,8 @@ await db.exec(`
   create table cron.job (jobname text primary key, schedule text, command text);
   create function cron.schedule(p_name text, p_schedule text, p_command text) returns void language sql
     as $$ insert into cron.job values (p_name, p_schedule, p_command) $$;
+  create function cron.unschedule(p_name text) returns boolean language sql
+    as $$ delete from cron.job where jobname = p_name returning true $$;
   create schema net;
   create table net.requests (url text, headers jsonb);
   create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns void language sql
@@ -1123,9 +1125,13 @@ await db.exec(`delete from public.email_outbox`)
 ok('claim_emails: one email per recipient and kind, capped per run and per day, retried after 10 minutes, given up after 5 attempts')
 
 const jobs = (await db.query(`select jobname, schedule, command from cron.job order by jobname`)).rows
-assert.deepEqual(jobs.map((j) => [j.jobname, j.schedule]), [['daily-reminder-emails', '30 2 * * *'], ['send-emails', '* * * * *']])
-await db.exec(jobs[0].command)
-const send = jobs[1].command
+assert.deepEqual(jobs.map((j) => [j.jobname, j.schedule]), [
+  ['daily-reminder-emails', '30 2 * * *'],
+  ['purge-old-emails', '0 21 * * 0'],
+  ['send-emails', '* * * * *'],
+])
+const [reminders, purge, { command: send }] = jobs
+await db.exec(reminders.command)
 await enqueue(VIEWER, 'assigned', 'one')
 await db.exec(send) // no vault secrets yet: calls nothing
 assert.equal((await one(`select count(*)::int c from net.requests`)).c, 0)
@@ -1137,6 +1143,35 @@ assert.deepEqual((await db.query(`select url, headers->>'x-function-secret' secr
   { url: 'https://ref.supabase.co/functions/v1/send-emails', secret: 'test-value' },
 ])
 ok('cron: send-emails every minute with the vault URL and secret, only when mail waits; reminders at 02:30 UTC')
+
+// Retention: the migration can run twice, and only old sent or given-up rows go.
+await db.exec(readFileSync(join(dir, '20261203001800_email_retention.sql'), 'utf8'))
+assert.deepEqual((await db.query(`select jobname, schedule, command from cron.job where jobname = 'purge-old-emails'`)).rows, [purge])
+// [name, days since queued, days since sent (null: unsent), attempts]
+const aged = [
+  ['sent 31 days ago', 40, 31, 1],
+  ['sent 31 days ago on the last try', 40, 31, 5],
+  ['sent 29 days ago', 40, 29, 1],
+  ['queued long ago, sent today', 90, 0, 2],
+  ['given up 31 days ago', 31, null, 5],
+  ['given up, over the limit', 31, null, 6],
+  ['given up 29 days ago', 29, null, 5],
+  ['old, still being tried', 90, null, 4],
+  ['old, never tried', 90, null, 0],
+]
+for (const [name, queued, sent, attempts] of aged) {
+  await db.exec(`insert into public.email_outbox (to_user_id, to_email, kind, subject, body_text, body_html, created_at, sent_at, attempts)
+    values ('${VIEWER}', 'x@example.edu', 'assigned', '${name}', 't', 'h', now() - interval '${queued} days',
+      ${sent === null ? 'null' : `now() - interval '${sent} days'`}, ${attempts})`)
+}
+await db.exec(purge.command)
+await db.exec(purge.command) // running it again deletes nothing more
+assert.deepEqual(
+  (await db.query(`select subject from public.email_outbox order by subject`)).rows.map((r) => r.subject),
+  ['given up 29 days ago', 'old, never tried', 'old, still being tried', 'queued long ago, sent today', 'sent 29 days ago'],
+)
+await db.exec(`delete from public.email_outbox`)
+ok('email retention: Sundays 21:00 UTC, safe to re-run; deletes rows sent or given up over 30 days ago and no row that can still be sent')
 
 // No server secret in the app or in anything committed.
 const secretsIn = (text) => [

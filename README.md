@@ -190,6 +190,8 @@ You need a Gmail account with 2-Step Verification and an [app password](https://
 
 Emails queue from the moment step 1 is done and go out once step 5 is done. To discard that backlog instead, run `delete from public.email_outbox;` before step 5.
 
+Every Sunday at 21:00 UTC the job `purge-old-emails` deletes rows sent more than 30 days ago, and rows given up on (5 attempts, never sent) that were queued more than 30 days ago.
+
 ### Check and repair
 
 ```sql
