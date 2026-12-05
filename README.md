@@ -352,6 +352,7 @@ npm run build          # strict type check and production build
 npm run check:scoring  # scoring rules, period totals, D13 container, seed counts
 npm run check:sql      # every migration, row-level security, triggers and seed on an in-memory PostgreSQL
 npm run check:load     # Supabase loading on a fake client: request count, round trips, 2500-row paging
+npm run check:burst  # a 1,036-event realtime burst: same state as one by one, under 150 ms
 npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
 npm run check:people   # Manage people rules: who may do what, validation, roll-back
 npm run check:reset    # forgot password: link parsing, neutral message, cooldown, password rules
