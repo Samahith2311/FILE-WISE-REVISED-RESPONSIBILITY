@@ -46,8 +46,9 @@ export const YEAR_LABEL_MAX = 20
 
 /**
  * Trims a typed year label ("2027-28", "2027", "Summer 2028") and checks it: not empty, at most
- * YEAR_LABEL_MAX characters, not starting before FIRST_FILE_YEAR. A label matching one of `existing` (ignoring case and surrounding
- * spaces) returns that year's own spelling, so the same year is never stored twice.
+ * YEAR_LABEL_MAX characters, not starting before FIRST_FILE_YEAR. A label matching one of
+ * `existing` (ignoring case and surrounding spaces) returns that year's own spelling, so the
+ * same year is never stored twice.
  */
 export function checkYearLabel(label: string, existing: string[]): string {
   const year = label.trim()
