@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { hasPerson, searchPeople } from '../lib/faculty'
+import { hasPerson, searchFaculty } from '../lib/faculty'
 import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
@@ -195,7 +195,7 @@ function resultSummary(people: number, files: number, query: string): string {
 }
 
 /**
- * Faculty whose name matches, best first, under People; then every file in D, A and P that
+ * Faculty whose name or designation matches, best first, under People; then every file in D, A and P that
  * matches, as the usual tiles. A files held in D13 are results of their own.
  */
 function SearchResults({
@@ -211,7 +211,7 @@ function SearchResults({
 }) {
   const { state } = useStore()
   const matches = state?.files.filter((f) => searchMatches(f, query)) ?? []
-  const people = searchPeople(state?.faculty ?? [], query)
+  const people = searchFaculty(state?.faculty ?? [], query)
   return (
     <section aria-label="Search results" className="overflow-hidden rounded-2xl border border-sand bg-white">
       <p role="status" className="border-b border-sand px-4 py-3 text-sm font-semibold text-midnight">
