@@ -1,5 +1,5 @@
 import type { AppState, DeptFile, Faculty } from '../types'
-import { searchFaculty } from './faculty'
+import { hasPerson, searchFaculty } from './faculty'
 
 /**
  * The Files view's search over every file: code, title, maintainer, presented-in person and
@@ -31,4 +31,26 @@ export function searchEverything(state: Pick<AppState, 'faculty' | 'files'>, que
     people: searchFaculty(state.faculty, query),
     files: state.files.filter((f) => searchMatches(f, query)),
   }
+}
+
+/**
+ * The files a teacher maintains: every file whose maintainer list holds their name (titles,
+ * case and "(...)" notes ignored, as hasPerson does). Containers such as D13 hold no work of
+ * their own and are left out, so the count matches "Maintains N files" elsewhere.
+ */
+export function maintainedBy(files: DeptFile[], name: string): DeptFile[] {
+  return files.filter((f) => !f.container && hasPerson(f.maintainer, name))
+}
+
+/**
+ * The Files tab's filters together: the file search box (searchMatches; blank means no
+ * filter), the "Search faculty" pick (maintainedBy; null means no filter) and a domain
+ * (null means every domain). A file must pass every filter that is set.
+ */
+export function filterFiles(
+  files: DeptFile[],
+  { query = '', person = null, domain = null }: { query?: string; person?: Pick<Faculty, 'name'> | null; domain?: DeptFile['domain'] | null },
+): DeptFile[] {
+  const base = person ? maintainedBy(files, person.name) : files
+  return base.filter((f) => (!query.trim() || searchMatches(f, query)) && (!domain || f.domain === domain))
 }
