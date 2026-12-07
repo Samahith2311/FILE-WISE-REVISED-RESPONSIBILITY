@@ -417,7 +417,7 @@ function DomainCard({
                   {domain.name} files
                 </span>
                 <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-ink">
-                  {domain.range} &middot; {files.length} files
+                  {domain.range} &middot; {files.length} {files.length === 1 ? 'file' : 'files'}
                 </span>
               </span>
             </span>
@@ -433,7 +433,7 @@ function DomainCard({
         {showChips ? (
           <FileChips
             id={panelId}
-            label={`${domain.name} files, ${files.length} files`}
+            label={`${domain.name} files, ${files.length} ${files.length === 1 ? 'file' : 'files'}`}
             files={files}
             scores={scores}
             card={card}
