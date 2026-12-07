@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { hasPerson, searchFaculty } from '../lib/faculty'
+import { filterFiles, maintainedBy } from '../lib/search'
 import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
-import type { DeptFile, Domain, DomainId } from '../types'
+import type { DeptFile, Domain, DomainId, Faculty } from '../types'
+import { FacultyFilter } from './FacultyFilter'
 import { FileChips, useHoverLayout, useLift, usePeek } from './DomainFilesPanel'
 import { FileList, searchMatches, type FileFocus } from './FileList'
 import { AddFileForm, AddYearDialog, DeleteDialog, DeleteFilesDialog, DeleteYearDialog, Lazy, SettingsMenu } from './lazy'
@@ -20,6 +22,8 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const searching = query.trim() !== ''
+  // The teacher picked in "Search faculty" (a faculty id): only the files they maintain show.
+  const [personId, setPersonId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FileFocus | null>(initialFile ? { id: initialFile.id, n: 1 } : null)
   // Global Edit mode: open files become editable in place. Admin only; viewers never see Settings.
   const [editMode, setEditMode] = useState(false)
@@ -39,6 +43,15 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
   if (openDomain) lastDomain.current = openDomain
   const shown = openDomain ?? lastDomain.current
   if (!state || !scores) return null
+  // Looked up by id, so a rename shows at once; someone removed from the list drops the filter.
+  const person = (personId && state.faculty.find((p) => p.id === personId)) || null
+  // Either filter on: the results list replaces the domain panel.
+  const filtering = searching || person !== null
+
+  const pickPerson = (picked: Faculty | null) => {
+    setPersonId(picked?.id ?? null)
+    setFocus(null)
+  }
 
   // A new query forgets the linked file, so its tile does not jump into view among the results.
   const search = (value: string) => {
@@ -47,7 +60,14 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
   }
 
   // During a search a box leaves it and shows its domain, even if that domain was already open.
+  // With a teacher picked, a box narrows their files to its domain instead (a second click
+  // widens them again), and the file search stays: every filter applies together.
   const toggle = (id: DomainId) => {
+    if (person) {
+      setOpenDomain((cur) => (cur === id ? null : id))
+      setFocus(null)
+      return
+    }
     setOpenDomain((cur) => (cur === id && !searching ? null : id))
     search('')
   }
@@ -97,6 +117,7 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
             </button>
           )}
         </div>
+        <FacultyFilter picked={person} onPick={pickPerson} />
         {isAdmin && (
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <p role="status" className="text-sm font-semibold text-midnight empty:hidden">
@@ -133,6 +154,7 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
             </Lazy>
           </div>
         )}
+        {person && <FacultyChip person={person} files={maintainedBy(state.files, person.name).length} onRemove={() => pickPerson(null)} />}
       </div>
 
       {isAdmin && adding && (
@@ -154,19 +176,28 @@ export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptF
           <DomainCard
             key={d.id}
             domain={d}
-            files={filesIn.get(d.id) ?? []}
+            files={person ? filterFiles(filesIn.get(d.id) ?? [], { person }) : (filesIn.get(d.id) ?? [])}
             scores={scores}
-            active={!searching && openDomain === d.id}
+            active={person ? openDomain === d.id : !searching && openDomain === d.id}
             onToggle={() => toggle(d.id)}
             onOpenFile={(file) => openFile(d.id, file)}
           />
         ))}
       </div>
 
-      {searching && <SearchResults query={query} focus={focus} canEdit={canEdit} onOpenPerson={onOpenPerson} />}
+      {filtering && (
+        <SearchResults
+          query={query}
+          person={person}
+          domain={person ? openDomain : null}
+          focus={focus}
+          canEdit={canEdit}
+          onOpenPerson={onOpenPerson}
+        />
+      )}
 
-      {/* Hidden, not removed, while searching: open tiles and unsaved edits are still there afterwards. */}
-      <div hidden={searching}>
+      {/* Hidden, not removed, while filtering: open tiles and unsaved edits are still there afterwards. */}
+      <div hidden={filtering}>
       <Collapse open={openDomain !== null}>
         {shown && (
           <section id="domain-panel" className="overflow-hidden rounded-2xl border border-sand bg-white">
@@ -195,27 +226,76 @@ function resultSummary(people: number, files: number, query: string): string {
 }
 
 /**
+ * With a teacher picked: "3 files assigned to Akshatha M", "2 of 7 files assigned to Akshatha M
+ * match", or the empty state, which says why nothing shows.
+ */
+function facultySummary(person: Faculty, shown: number, total: number, query: string, domainName: string | null): string {
+  const q = query.trim()
+  const where = `${q ? ` match "${q}"` : ''}${domainName ? ` in ${domainName} files` : ''}`
+  if (total === 0) return `No files assigned to ${person.name}.`
+  if (shown === 0) return `No files assigned to ${person.name}${where}.`
+  const of = shown === total ? `${total}` : `${shown} of ${total}`
+  return `${of} ${total === 1 ? 'file' : 'files'} assigned to ${person.name}${where}`
+}
+
+/** The removable "Faculty: name" chip under the toolbar, with how many files the teacher maintains. */
+function FacultyChip({ person, files, onRemove }: { person: Faculty; files: number; onRemove: () => void }) {
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-2">
+      <span className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border border-midnight bg-cream pl-3 text-sm text-midnight">
+        <span className="min-w-0 truncate">
+          Faculty: <span className="font-semibold">{person.name}</span>
+        </span>
+        {!person.active && <Badge tone="outline">Inactive</Badge>}
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove faculty filter ${person.name}`}
+          title="Show all files"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-ink hover:text-midnight focus-ring-inset"
+        >
+          <span aria-hidden="true" className="text-lg leading-none">
+            &times;
+          </span>
+        </button>
+      </span>
+      <span className="text-xs text-slate-ink">
+        {files === 0 ? 'No files' : `${files} ${files === 1 ? 'file' : 'files'}`}
+      </span>
+    </div>
+  )
+}
+
+/**
  * Faculty whose name or designation matches, best first, under People; then every file in D, A and P that
- * matches, as the usual tiles. A files held in D13 are results of their own.
+ * matches, as the usual tiles. A files held in D13 are results of their own. With a teacher picked in
+ * "Search faculty", only files they maintain show, narrowed to `domain` when a box was clicked.
  */
 function SearchResults({
   query,
+  person,
+  domain,
   focus,
   canEdit,
   onOpenPerson,
 }: {
   query: string
+  person: Faculty | null
+  domain: DomainId | null
   focus: FileFocus | null
   canEdit: boolean
   onOpenPerson: (facultyId: string) => void
 }) {
   const { state } = useStore()
-  const matches = state?.files.filter((f) => searchMatches(f, query)) ?? []
-  const people = searchFaculty(state?.faculty ?? [], query)
+  const matches = filterFiles(state?.files ?? [], { query, person, domain })
+  const people = query.trim() ? searchFaculty(state?.faculty ?? [], query) : []
+  const total = person ? maintainedBy(state?.files ?? [], person.name).length : 0
+  const domainName = domain ? (state?.domains.find((d) => d.id === domain)?.name ?? domain) : null
+  const countWord = person && !query.trim() ? (n: number) => (n === 1 ? 'file' : 'files') : (n: number) => (n === 1 ? 'match' : 'matches')
   return (
-    <section aria-label="Search results" className="overflow-hidden rounded-2xl border border-sand bg-white">
+    <section aria-label={person ? `Files assigned to ${person.name}` : 'Search results'} className="overflow-hidden rounded-2xl border border-sand bg-white">
       <p role="status" className="border-b border-sand px-4 py-3 text-sm font-semibold text-midnight">
-        {resultSummary(people.length, matches.length, query)}
+        {person ? facultySummary(person, matches.length, total, query, domainName) : resultSummary(people.length, matches.length, query)}
       </p>
       {people.length > 0 && (
         <div>
@@ -259,7 +339,7 @@ function SearchResults({
             <h3 className="flex items-baseline justify-between gap-2 px-4 py-2 text-sm font-semibold text-midnight">
               {d.name} files
               <span className="text-xs font-normal text-slate-ink">
-                {files.length} {files.length === 1 ? 'match' : 'matches'}
+                {files.length} {countWord(files.length)}
               </span>
             </h3>
             <FileList files={files} focus={focus} canEdit={canEdit} />
