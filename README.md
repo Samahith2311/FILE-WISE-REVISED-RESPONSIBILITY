@@ -299,6 +299,12 @@ npx tsx scripts/link_profiles_faculty.ts accounts.csv faculty.csv
 
 A file's score for one semester is the average of its items. Its total is the average of its semesters across its own years, up to today. Domain and overall scores average the file totals. Bands: **95+** Excellence, **80–94** Compliant, **70–79** Moderate gaps, **below 70** Intensive intervention.
 
+Years start at **2022-23**, so 2022-23 Odd is the first period. *Add year* refuses a year that starts earlier, and so does the database.
+
+### Checklist reset (December 2026)
+
+`supabase/migrations/20261207000100_reset_checklists.sql` clears every checklist status in every year and deletes any year before 2022-23. Files, checklist items, faculty, accounts, SAR data, remarks and the years from 2022-23 on are kept. **Back up first**, following [supabase/backup_before_reset.md](supabase/backup_before_reset.md), then run `npx supabase db push --dry-run` and `npx supabase db push --remote`. In local mode the same reset happens once, the first time the app loads saved data.
+
 ## Architecture
 
 ![System context](docs/diagrams/01-system-context.png)

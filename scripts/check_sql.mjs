@@ -242,10 +242,10 @@ await as(ADMIN, async () => {
   await db.exec(`delete from public.academic_years where ay = '2030-31'`)
 
   // file_years: one log row per statement per file
-  await db.exec(`insert into public.academic_years (ay) values ('2021-22')`)
+  await db.exec(`insert into public.academic_years (ay) values ('2035-36')`)
   assert.deepEqual(
-    await logged(`insert into public.file_years (file_id, ay) values ('A13', '2021-22')`),
-    [entry('Added year 2021-22 to A13', 'A13')],
+    await logged(`insert into public.file_years (file_id, ay) values ('A13', '2035-36')`),
+    [entry('Added year 2035-36 to A13', 'A13')],
   )
   assert.deepEqual(
     await logged(`insert into public.file_years (file_id, ay) values ('A14', '2023-24'), ('A14', '2022-23')`),
@@ -255,10 +255,10 @@ await as(ADMIN, async () => {
     await logged(`insert into public.file_years (file_id, ay) values ('A13', '2025-26'), ('A14', '2024-25')`),
     [entry('Added year 2025-26 to A13', 'A13'), entry('Added year 2024-25 to A14', 'A14')],
   )
-  assert.deepEqual(await logged(`insert into public.file_years (file_id, ay) values ('A13', '2021-22') on conflict do nothing`), [])
+  assert.deepEqual(await logged(`insert into public.file_years (file_id, ay) values ('A13', '2035-36') on conflict do nothing`), [])
   assert.deepEqual(
-    await logged(`delete from public.file_years where file_id = 'A13' and ay = '2021-22'`),
-    [entry('Removed year 2021-22 from A13', 'A13')],
+    await logged(`delete from public.file_years where file_id = 'A13' and ay = '2035-36'`),
+    [entry('Removed year 2035-36 from A13', 'A13')],
   )
   assert.deepEqual(
     await logged(`delete from public.file_years where file_id = 'A14' and ay in ('2022-23', '2023-24')`),
@@ -362,7 +362,7 @@ await as(ADMIN, async () => {
   assert.equal((await one(`select presented_criteria from public.files where id='D32'`)).presented_criteria, 'C7')
 
   assert.deepEqual(await logged(`select public.add_academic_year('2027-28')`), [entry('Added academic year 2027-28 (checklists kept, statuses reset)')])
-  assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, 7) // 5 backfilled, 2021-22 and 2027-28
+  assert.equal((await one(`select count(*)::int c from public.academic_years`)).c, 7) // 5 backfilled, 2035-36 and 2027-28 (2035-36: any later year; the reset migration refuses years before 2022)
   await rejects(`select public.add_academic_year('2027-28')`, '23505')
   await rejects(`select public.add_academic_year('  ')`, '22023')
   await rejects(`select public.add_academic_year('${'x'.repeat(21)}')`, '22023')
@@ -1172,6 +1172,50 @@ assert.deepEqual(
 )
 await db.exec(`delete from public.email_outbox`)
 ok('email retention: Sundays 21:00 UTC, safe to re-run; deletes rows sent or given up over 30 days ago and no row that can still be sent')
+
+// Checklist reset: run the migration again on fresh data. It clears every status, keeps item
+// remarks (status back to not_completed), drops years before 2022 with their rows, logs once,
+// and a third run changes nothing.
+{
+  const reset = readFileSync(join(dir, '20261207000100_reset_checklists.sql'), 'utf8')
+  await db.exec(reset) // clears what earlier checks left
+  // Data from before the year check: lift it to add 2019-20, as an older database may hold.
+  await db.exec(`
+    alter table public.academic_years drop constraint academic_years_from_2022;
+    insert into public.academic_years (ay) values ('2019-20');
+    insert into public.files (id, code, domain, sort_order, title, maintainer, presented_criteria, presented_person, related_criteria, container)
+      values ('D91', 'D91', 'D', 91000, 'Reset check', 'Gagan P', '', '', '{}', null);
+    insert into public.file_years (file_id, ay) values ('D91', '2019-20'), ('D91', '2022-23'), ('D91', '2026-27');
+    insert into public.checklist_items (id, file_id, sort_order, label) values ('D91-1', 'D91', 1, 'one'), ('D91-2', 'D91', 2, 'two');
+    insert into public.item_status (item_id, ay, sem, status, remark) values
+      ('D91-1', '2026-27', 'Odd', 'completed', null),
+      ('D91-1', '2026-27', 'Even', 'not_completed', null),
+      ('D91-2', '2022-23', 'Odd', 'na', 'Signed copy pending'),
+      ('D91-2', '2026-27', 'Odd', 'partial', null),
+      ('D91-1', '2019-20', 'Odd', 'completed', null);
+    insert into public.file_remarks (file_id, ay, sem, remark) values ('D91', '2026-27', 'Odd', 'kept'), ('D91', '2019-20', 'Even', 'old');
+  `)
+  assert.deepEqual(await logged(reset), [
+    { who: 'System', what: 'Checklist reset: cleared 4 statuses in every year; deleted years before 2022-23: 2019-20', file_id: null, file_codes: [] },
+  ])
+  assert.deepEqual((await db.query(`select item_id, ay, sem, status, remark from public.item_status order by item_id, ay, sem`)).rows, [
+    { item_id: 'D91-2', ay: '2022-23', sem: 'Odd', status: 'not_completed', remark: 'Signed copy pending' },
+  ])
+  assert.equal((await one(`select count(*)::int c from public.item_status where status <> 'not_completed'`)).c, 0)
+  assert.deepEqual((await db.query(`select ay from public.file_years where file_id = 'D91' order by ay`)).rows.map((r) => r.ay), ['2022-23', '2026-27'])
+  assert.deepEqual((await db.query(`select ay, remark from public.file_remarks where file_id = 'D91'`)).rows, [{ ay: '2026-27', remark: 'kept' }])
+  assert.equal((await one(`select count(*)::int c from public.academic_years where substring(ay from '^[0-9]{4}')::int < 2022`)).c, 0)
+  assert.equal((await one(`select count(*)::int c from public.checklist_items where file_id = 'D91'`)).c, 2)
+  assert.equal((await one(`select count(*)::int c from public.faculty`)).c > 0, true)
+  assert.deepEqual(await logged(reset), []) // nothing left to change
+  // The year check is back: nothing before 2022, while 2022, 2022-23 and labels without a leading year are fine.
+  await rejects(`insert into public.academic_years (ay) values ('2021-22')`, '23514')
+  await rejects(`insert into public.academic_years (ay) values ('1999')`, '23514')
+  await db.exec(`insert into public.academic_years (ay) values ('2022'), ('Summer 2019'); delete from public.academic_years where ay in ('2022', 'Summer 2019')`)
+  await as(ADMIN, () => rejects(`select public.add_academic_year('2021-22')`, '23514'))
+  await db.exec(`delete from public.files where id = 'D91'`)
+}
+ok('checklist reset: clears every status, keeps item remarks, drops years before 2022 with their rows, logs once, safe to re-run')
 
 // No server secret in the app or in anything committed.
 const secretsIn = (text) => [
