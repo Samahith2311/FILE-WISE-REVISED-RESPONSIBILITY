@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { hasPerson, searchFaculty, searchPeople } from '../src/lib/faculty.ts'
-import { searchEverything } from '../src/lib/search.ts'
+import { filterFiles, maintainedBy, searchEverything } from '../src/lib/search.ts'
 import type { DeptFile, Faculty } from '../src/types.ts'
 
 const person = (id: string, name: string, designation = ''): Faculty => ({ id, name, designation, active: true })
@@ -126,5 +126,61 @@ assert.deepEqual(all('ramesh'), { people: ['f8'], files: [] })
 assert.deepEqual(all(''), { people: [], files: [] })
 assert.deepEqual(all('   '), { people: [], files: [] })
 assert.deepEqual(Object.keys(searchEverything(state, 'a')), ['people', 'files'])
+
+// ---- The Files tab's "Search faculty" filter: maintainedBy and filterFiles. ----
+const fileIn = (code: string, domain: 'D' | 'A' | 'P', title: string, maintainer: string, container: 'A' | null = null) =>
+  ({ id: code, code, domain, title, maintainer, container, description: '', presentedIn: { person: '' } }) as unknown as DeptFile
+const deptFiles = [
+  fileIn('D01', 'D', 'Department vision', 'Akshatha M'),
+  fileIn('D02', 'D', 'Timetable', 'Bhavya H S, Akshatha M (proposed)'),
+  fileIn('D13', 'D', 'Academic files', 'Akshatha M', 'A'),
+  fileIn('A03', 'A', 'Lab manuals', 'Dr. Kavya Gowda, akshatha m'),
+  fileIn('P01', 'P', 'Placement record', 'Prof. Ramesh Babu'),
+  fileIn('P02', 'P', 'Alumni meet', 'Mr. Sharath'),
+]
+const codes = (list: DeptFile[]) => list.map((f) => f.code)
+const byFaculty = (id: string, more: { query?: string; domain?: 'D' | 'A' | 'P' | null } = {}) =>
+  codes(filterFiles(deptFiles, { person: teachers.find((p) => p.id === id)!, ...more }))
+
+// A teacher with files: every file naming them, in any case, with or without notes or titles;
+// a container (D13) is left out, so the count matches "Maintains N files".
+assert.deepEqual(codes(maintainedBy(deptFiles, 'Akshatha M')), ['D01', 'D02', 'A03'])
+assert.deepEqual(byFaculty('f1'), ['D01', 'D02', 'A03'])
+assert.deepEqual(byFaculty('f7'), ['A03'])
+// The stored name's title ("Mr. Sharath") and the file's ("Dr. Kavya Gowda") do not matter.
+assert.deepEqual(byFaculty('f2'), ['P02'])
+
+// A teacher without files: nothing, so the list shows "No files assigned to <name>".
+assert.deepEqual(byFaculty('f9'), [])
+assert.deepEqual(byFaculty('f5'), [])
+
+// An inactive teacher still filters to their files.
+assert.equal(teachers.find((p) => p.id === 'f8')?.active, false)
+assert.deepEqual(byFaculty('f8'), ['P01'])
+
+// Together with the file search: both must match.
+assert.deepEqual(byFaculty('f1', { query: 'lab' }), ['A03'])
+assert.deepEqual(byFaculty('f1', { query: 'D1' }), ['D01'])
+assert.deepEqual(byFaculty('f1', { query: '  TIMETABLE ' }), ['D02'])
+assert.deepEqual(byFaculty('f1', { query: 'placement' }), [])
+assert.deepEqual(byFaculty('f8', { query: 'placement' }), ['P01'])
+// A blank file search is no filter.
+assert.deepEqual(byFaculty('f1', { query: '   ' }), ['D01', 'D02', 'A03'])
+
+// Together with a domain box: only that domain.
+assert.deepEqual(byFaculty('f1', { domain: 'D' }), ['D01', 'D02'])
+assert.deepEqual(byFaculty('f1', { domain: 'A' }), ['A03'])
+assert.deepEqual(byFaculty('f1', { domain: 'P' }), [])
+assert.deepEqual(byFaculty('f1', { query: 'vision', domain: 'D' }), ['D01'])
+assert.deepEqual(byFaculty('f1', { query: 'vision', domain: 'A' }), [])
+
+// No teacher picked: the file search alone, as before; nothing set: every file.
+assert.deepEqual(codes(filterFiles(deptFiles, { query: 'lab' })), ['A03'])
+assert.deepEqual(codes(filterFiles(deptFiles, {})), codes(deptFiles))
+
+// A teacher picked in the box (searchFaculty), then the filter: the whole path the page takes.
+const picked = searchFaculty(teachers, 'dr akshatha')[0]!
+assert.equal(picked.id, 'f1')
+assert.deepEqual(codes(filterFiles(deptFiles, { person: picked })), ['D01', 'D02', 'A03'])
 
 console.log('search checks passed')
