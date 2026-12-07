@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { hasPerson } from '../lib/faculty'
+import { hasPerson, searchFaculty } from '../lib/faculty'
 import { average } from '../lib/scoring'
 import type { Account } from '../repo/SarRepo'
 import { useSar } from '../sarStore'
@@ -14,14 +14,68 @@ export function FacultyView({ initialPerson = null }: { initialPerson?: string |
   const { state, isAdmin } = useStore()
   const [period, picker] = useViewPeriod()
   const scored = useScoredFiles(period)
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   if (!state) return null
+
+  // The same teachers search as the one on every tab: names (titles ignored), then designations.
+  const searching = query.trim() !== ''
+  const shown = searching ? searchFaculty(state.faculty, query) : state.faculty
+  const total = state.faculty.length
+  const inactive = state.faculty.filter((p) => !p.active).length
+  const count = searching
+    ? `${shown.length} of ${total} ${total === 1 ? 'teacher' : 'teachers'} ${shown.length === 1 ? 'matches' : 'match'}`
+    : `${total} ${total === 1 ? 'teacher' : 'teachers'}${inactive ? `, ${inactive} inactive` : ''}`
 
   return (
     <Panel title="Faculty" subtitle="Files each person maintains or presents. Names match ignoring titles such as Prof. or Mr." aside={picker}>
       <StaffDatalist />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-sand px-4 py-3">
+        <div className="relative min-w-0 flex-1 basis-60 sm:max-w-md">
+          <input
+            ref={searchRef}
+            type="search"
+            className={`${inputClass} pr-9 [&::-webkit-search-cancel-button]:appearance-none`}
+            placeholder="Search teachers by name or designation"
+            aria-label="Search teachers"
+            aria-controls="faculty-list"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape' || !query) return
+              e.preventDefault()
+              setQuery('')
+            }}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                searchRef.current?.focus()
+              }}
+              aria-label="Clear search"
+              className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-lg text-slate-ink hover:text-midnight focus-ring-inset"
+            >
+              <span aria-hidden="true" className="text-lg leading-none">
+                &times;
+              </span>
+            </button>
+          )}
+        </div>
+        <p role="status" className="text-sm text-slate-ink">
+          {count}
+        </p>
+      </div>
       {isAdmin && <AddFacultyForm />}
-      <ul className="divide-y divide-sand">
-        {state.faculty.map((person) => {
+      {searching && shown.length === 0 && (
+        <p className="px-4 py-6 text-center text-sm text-slate-ink">
+          <span className="block font-semibold text-midnight">No teacher found</span>
+          Nothing in the teachers list matches "{query.trim()}" by name or designation.
+        </p>
+      )}
+      <ul id="faculty-list" aria-label="Teachers" className="divide-y divide-sand">
+        {shown.map((person) => {
           const maintains = scored.filter((x) => hasPerson(x.file.maintainer, person.name))
           const presents = scored.filter((x) => hasPerson(x.file.presentedIn.person, person.name))
           return (
