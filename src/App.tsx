@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DomainBoxes } from './components/DomainBoxes'
+import { GlobalSearch } from './components/GlobalSearch'
 import { Footer, Header } from './components/Header'
 import { ActivityLog, CriteriaView, FacultyView, Lazy, ManagePeople, Notifications, SarReport } from './components/lazy'
 import { LoginScreen } from './components/LoginScreen'
@@ -51,6 +52,9 @@ export default function App({ recovery: opened }: { recovery: Recovery | null })
   const [view, setView] = useState<View>('files')
   const [target, setTarget] = useState<DeptFile | null>(null)
   const [person, setPerson] = useState<string | null>(null)
+  // Counts links followed, so a link to the tab already shown (from the search on every tab)
+  // starts that view afresh with the file or person open.
+  const [visit, setVisit] = useState(0)
   // A tab chosen by hand forgets the linked file and person.
   const show = (id: View) => {
     setTarget(null)
@@ -61,11 +65,13 @@ export default function App({ recovery: opened }: { recovery: Recovery | null })
     setTarget(file)
     setPerson(null)
     setView('files')
+    setVisit((n) => n + 1)
   }
   const openPerson = (facultyId: string) => {
     setTarget(null)
     setPerson(facultyId)
     setView('faculty')
+    setVisit((n) => n + 1)
   }
   // Cleared on sign-in, so a later sign-out shows a plain login screen.
   useEffect(() => {
@@ -92,26 +98,30 @@ export default function App({ recovery: opened }: { recovery: Recovery | null })
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col print:block print:min-h-0">
         <Header onNotifications={() => show('notifications')}>
-          {/* Padding keeps the focus outline inside the scroll area, which would otherwise clip it. */}
-          <nav className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Views">
-            {views.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => show(v.id)}
-                aria-current={v.id === view ? 'page' : undefined}
-                className={`min-h-10 whitespace-nowrap rounded-full px-4 text-sm transition-colors focus-ring-dark ${
-                  v.id === view ? 'bg-cream/14 font-medium text-cream' : 'text-mist-light hover:bg-cream/8 hover:text-cream'
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </nav>
+          <div className="flex items-center gap-2 pr-2">
+            {/* Padding keeps the focus outline inside the scroll area, which would otherwise clip it. */}
+            <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Views">
+              {views.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => show(v.id)}
+                  aria-current={v.id === view ? 'page' : undefined}
+                  className={`min-h-10 whitespace-nowrap rounded-full px-4 text-sm transition-colors focus-ring-dark ${
+                    v.id === view ? 'bg-cream/14 font-medium text-cream' : 'text-mist-light hover:bg-cream/8 hover:text-cream'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </nav>
+            {/* The search on every tab: People (the whole teachers list), then Files. */}
+            <GlobalSearch onOpenPerson={openPerson} onOpenFile={openFile} />
+          </div>
         </Header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 print:max-w-none print:p-0">
           {state ? (
-            <Lazy key={current.id} fallback={<Skeleton />}>
+            <Lazy key={`${current.id}-${visit}`} fallback={<Skeleton />}>
               {current.render({ target, person, openFile, openPerson })}
             </Lazy>
           ) : (
