@@ -21,16 +21,8 @@ export function matchesQuery(file: DeptFile, query: string): boolean {
   return [file.code, file.title, file.maintainer].some((v) => v.toLowerCase().includes(q))
 }
 
-/**
- * The Files view's search over every file: code, title, maintainer, presented-in person and
- * description, ignoring case. Leading zeros in a code's number do not count, so "d1" finds D01.
- */
-export function searchMatches(file: DeptFile, query: string): boolean {
-  const q = query.trim().toLowerCase()
-  const bare = (s: string) => s.replace(/(^|[a-z])0+(?=\d)/g, '$1')
-  if (bare(file.code.toLowerCase()).includes(bare(q))) return true
-  return [file.code, file.title, file.maintainer, file.presentedIn.person, file.description].some((v) => v.toLowerCase().includes(q))
-}
+/** The Files view's search over every file; it lives in src/lib/search.ts so the checks can run it. */
+export { searchMatches } from '../lib/search'
 
 /** Asks one row to open and scroll into view; `n` changes on every request so a repeat works. */
 export interface FileFocus {

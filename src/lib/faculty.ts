@@ -61,6 +61,23 @@ export function searchPeople<T extends { name: string }>(people: T[], query: str
     .map((x) => x.person)
 }
 
+/**
+ * The teachers list search used by the Faculty tab and the search on every tab: people whose
+ * name matches come first, in searchPeople's order; then people whose designation holds the
+ * query, by name. Case and extra spaces do not matter. Inactive people count too. An empty
+ * query finds no one; callers show the whole list instead.
+ */
+export function searchFaculty<T extends { name: string; designation: string }>(people: T[], query: string): T[] {
+  const q = squash(query)
+  if (!q) return []
+  const byName = searchPeople(people, q)
+  const named = new Set(byName)
+  const byDesignation = people
+    .filter((p) => !named.has(p) && squash(p.designation).includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return [...byName, ...byDesignation]
+}
+
 /** Replaces `from` with `to` in a comma list, keeping notes like "(proposed)" and dropping duplicates. */
 export function replacePerson(text: string, from: string, to: string): string {
   const fromKey = nameKey(from)

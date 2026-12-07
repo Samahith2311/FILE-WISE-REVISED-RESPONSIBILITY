@@ -1,11 +1,14 @@
 /**
- * The Files view search over people (src/lib/faculty.ts, searchPeople). Both backends load
- * the same faculty list into AppState, so one check covers local and Supabase.
+ * The searches over people and files: src/lib/faculty.ts (searchPeople, searchFaculty) and
+ * src/lib/search.ts (searchEverything, used by the search on every tab). Both backends load
+ * the same faculty list into AppState, and every role reads it, so one check covers local
+ * and Supabase, viewer and admin.
  * Run: npm run check:search
  */
 import assert from 'node:assert/strict'
-import { hasPerson, searchPeople } from '../src/lib/faculty.ts'
-import type { Faculty } from '../src/types.ts'
+import { hasPerson, searchFaculty, searchPeople } from '../src/lib/faculty.ts'
+import { searchEverything } from '../src/lib/search.ts'
+import type { DeptFile, Faculty } from '../src/types.ts'
 
 const person = (id: string, name: string, designation = ''): Faculty => ({ id, name, designation, active: true })
 const faculty = [
@@ -55,5 +58,73 @@ assert.deepEqual(ids('zz'), [])
 
 // Results are the faculty records themselves: id, name, designation and active, nothing more.
 for (const p of searchPeople(faculty, 'a')) assert.deepEqual(Object.keys(p).sort(), ['active', 'designation', 'id', 'name'])
+
+// ---- The teachers list search (Faculty tab and the search on every tab): searchFaculty. ----
+const teachers: Faculty[] = [
+  ...faculty,
+  person('f7', 'Dr. Kavya Gowda', 'Professor and Head'),
+  { ...person('f8', 'Prof. Ramesh Babu', 'Associate Professor'), active: false },
+  person('f9', 'Mrs. Leela  Prasad', 'Lab Instructor'),
+]
+const found = (query: string) => searchFaculty(teachers, query).map((p) => p.id)
+
+// Partial names in any case.
+assert.deepEqual(found('kav'), ['f7'])
+assert.deepEqual(found('GOWDA'), ['f7'])
+assert.deepEqual(found('kAvYa Go'), ['f7'])
+assert.deepEqual(found('prasad'), ['f9'])
+
+// Titles are ignored, typed or stored, with or without the dot; extra spaces too.
+assert.deepEqual(found('kavya gowda'), ['f7'])
+assert.deepEqual(found('Dr Kavya'), ['f7'])
+assert.deepEqual(found('prof.  ramesh'), ['f8'])
+assert.deepEqual(found('mrs leela prasad'), ['f9'])
+assert.deepEqual(found('Ms. Akshatha'), ['f1'])
+
+// A teacher with no files is found.
+assert.equal(files.filter((f) => hasPerson(f.maintainer, 'Leela Prasad')).length, 0)
+assert.deepEqual(found('leela'), ['f9'])
+
+// An inactive teacher is found and keeps active: false, so the list can label them Inactive.
+assert.deepEqual(found('ramesh'), ['f8'])
+assert.equal(searchFaculty(teachers, 'babu')[0]?.active, false)
+
+// Designation, in any case: name matches first, then designation matches by name.
+assert.deepEqual(found('lab instructor'), ['f9'])
+assert.deepEqual(found('HEAD'), ['f7'])
+assert.deepEqual(found('associate'), ['f2', 'f8'])
+assert.deepEqual(found('assistant  professor'), ['f1', 'f5'])
+// Name ranking still applies: name start, then word start, then anywhere, ties by name.
+assert.deepEqual(found('ra'), ['f8', 'f5', 'f2', 'f9'])
+// Someone found by name and designation is listed once.
+assert.equal(found('professor').filter((id) => id === 'f7').length, 1)
+
+// An empty or blank query finds no one (the Faculty tab then shows everyone).
+assert.deepEqual(found(''), [])
+assert.deepEqual(found('    '), [])
+assert.deepEqual(found('nobody here'), [])
+
+// Same record shape: no emails or account details can come out of a search.
+for (const p of searchFaculty(teachers, 'a')) assert.deepEqual(Object.keys(p).sort(), ['active', 'designation', 'id', 'name'])
+
+// ---- The search on every tab: searchEverything, people first, then files. ----
+const deptFile = (id: string, code: string, title: string, maintainer: string) =>
+  ({ id, code, title, maintainer, description: '', presentedIn: { person: '' } }) as unknown as DeptFile
+const state = {
+  faculty: teachers,
+  files: [deptFile('x1', 'D01', 'Department vision', 'Akshatha M'), deptFile('x2', 'A03', 'Lab manuals', 'Dr. Kavya Gowda')],
+}
+const all = (query: string) => {
+  const r = searchEverything(state, query)
+  return { people: r.people.map((p) => p.id), files: r.files.map((f) => f.code) }
+}
+assert.deepEqual(all('kavya'), { people: ['f7'], files: ['A03'] })
+assert.deepEqual(all('LAB'), { people: ['f9'], files: ['A03'] })
+assert.deepEqual(all('d1'), { people: [], files: ['D01'] })
+assert.deepEqual(all('leela'), { people: ['f9'], files: [] })
+assert.deepEqual(all('ramesh'), { people: ['f8'], files: [] })
+assert.deepEqual(all(''), { people: [], files: [] })
+assert.deepEqual(all('   '), { people: [], files: [] })
+assert.deepEqual(Object.keys(searchEverything(state, 'a')), ['people', 'files'])
 
 console.log('search checks passed')
