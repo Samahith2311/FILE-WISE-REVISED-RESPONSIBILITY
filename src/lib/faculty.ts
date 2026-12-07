@@ -23,6 +23,44 @@ export function hasPerson(text: string, name: string): boolean {
   return splitPeople(text).some((p) => nameKey(p) === key)
 }
 
+/** Lower case, with runs of spaces made one and the ends trimmed. */
+function squash(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * The people whose name holds `query`, ignoring case, extra spaces and a leading
+ * honorific ("dr akshatha" finds "Akshatha M"). Best match first: the whole name, then a
+ * name that starts with the query, then one with a word that does, then any other; ties
+ * by name. Everyone in the list counts, files or no files.
+ */
+export function searchPeople<T extends { name: string }>(people: T[], query: string): T[] {
+  const q = squash(query)
+  if (!q) return []
+  const bare = nameKey(q)
+  const rank = (name: string): number => {
+    const full = squash(name)
+    // The name as typed, and both sides without honorifics or "(...)" notes.
+    const pairs = bare ? [[full, q], [nameKey(full), bare]] : [[full, q]]
+    let best = -1
+    for (const [text, needle] of pairs as Array<[string, string]>) {
+      const r =
+        text === needle ? 0
+        : text.startsWith(needle) ? 1
+        : text.split(' ').some((word) => word.startsWith(needle)) ? 2
+        : text.includes(needle) ? 3
+        : -1
+      if (r >= 0 && (best < 0 || r < best)) best = r
+    }
+    return best
+  }
+  return people
+    .map((person) => ({ person, r: rank(person.name) }))
+    .filter((x) => x.r >= 0)
+    .sort((a, b) => a.r - b.r || a.person.name.localeCompare(b.person.name))
+    .map((x) => x.person)
+}
+
 /** Replaces `from` with `to` in a comma list, keeping notes like "(proposed)" and dropping duplicates. */
 export function replacePerson(text: string, from: string, to: string): string {
   const fromKey = nameKey(from)

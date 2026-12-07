@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { hasPerson } from '../lib/faculty'
 import { average } from '../lib/scoring'
 import type { Account } from '../repo/SarRepo'
@@ -9,7 +9,8 @@ import { NotifyCheckbox, StaffDatalist } from './FileDetails'
 import { FileLine, Panel, useScoredFiles, useViewPeriod } from './Insights'
 import { Badge, Button, Chevron, Collapse, inputClass, Pct } from './ui'
 
-export function FacultyView() {
+/** `initialPerson` (a faculty id) opens that person's row when the view is entered from a search result. */
+export function FacultyView({ initialPerson = null }: { initialPerson?: string | null }) {
   const { state, isAdmin } = useStore()
   const [period, picker] = useViewPeriod()
   const scored = useScoredFiles(period)
@@ -23,7 +24,15 @@ export function FacultyView() {
         {state.faculty.map((person) => {
           const maintains = scored.filter((x) => hasPerson(x.file.maintainer, person.name))
           const presents = scored.filter((x) => hasPerson(x.file.presentedIn.person, person.name))
-          return <FacultyRow key={person.id} person={person} maintains={maintains} presents={presents.length} />
+          return (
+            <FacultyRow
+              key={person.id}
+              person={person}
+              maintains={maintains}
+              presents={presents.length}
+              linked={person.id === initialPerson}
+            />
+          )
         })}
       </ul>
     </Panel>
@@ -32,18 +41,28 @@ export function FacultyView() {
 
 type Scored = ReturnType<typeof useScoredFiles>
 
-function FacultyRow({ person, maintains, presents }: { person: Faculty; maintains: Scored; presents: number }) {
+function FacultyRow({ person, maintains, presents, linked }: { person: Faculty; maintains: Scored; presents: number; linked: boolean }) {
   const { isAdmin } = useStore()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(linked)
+  const button = useRef<HTMLButtonElement>(null)
+  // A linked row starts open, scrolls into view and takes focus.
+  useEffect(() => {
+    if (!linked) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // scroll-mt-20 keeps the row clear of the sticky view bar.
+    button.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    button.current?.focus({ preventScroll: true })
+  }, [linked])
   const score = average(maintains.map((x) => x.score))
 
   return (
     <li>
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-cream focus-ring-inset sm:grid-cols-[auto_minmax(0,1fr)_14rem_3.5rem]"
+        className="grid w-full scroll-mt-20 grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-x-3 px-4 py-3 text-left hover:bg-cream focus-ring-inset sm:grid-cols-[auto_minmax(0,1fr)_14rem_3.5rem]"
       >
         <Chevron open={open} />
         <span className="min-w-0">

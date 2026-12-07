@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { hasPerson, searchPeople } from '../lib/faculty'
 import { ATTENTION_THRESHOLD, roundScore, type Scores } from '../lib/scoring'
 import { useStore } from '../store'
 import type { DeptFile, Domain, DomainId } from '../types'
@@ -7,8 +8,11 @@ import { FileList, searchMatches, type FileFocus } from './FileList'
 import { AddFileForm, AddYearDialog, DeleteDialog, DeleteFilesDialog, DeleteYearDialog, Lazy, SettingsMenu } from './lazy'
 import { Badge, BandLabel, bandBg, Collapse, inputClass, Pct, pctText, ProgressBar } from './ui'
 
-/** `initialFile` opens its domain and tile when the view is entered from a link elsewhere. */
-export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) {
+/**
+ * `initialFile` opens its domain and tile when the view is entered from a link elsewhere.
+ * `onOpenPerson` opens a faculty member (by id) picked from the search's People results.
+ */
+export function DomainBoxes({ initialFile, onOpenPerson }: { initialFile?: DeptFile | null; onOpenPerson: (facultyId: string) => void }) {
   const { state, scoresFor, filesIn, isAdmin } = useStore()
   const scores = scoresFor('all')
   const [adding, setAdding] = useState(false)
@@ -67,8 +71,8 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
             ref={searchRef}
             type="search"
             className={`${inputClass} pr-9 [&::-webkit-search-cancel-button]:appearance-none`}
-            placeholder="Search all files by code, title or person"
-            aria-label="Search all files"
+            placeholder="Search files by code, title or person, and people by name"
+            aria-label="Search files and people"
             value={query}
             onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => {
@@ -159,7 +163,7 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
         ))}
       </div>
 
-      {searching && <SearchResults query={query} focus={focus} canEdit={canEdit} />}
+      {searching && <SearchResults query={query} focus={focus} canEdit={canEdit} onOpenPerson={onOpenPerson} />}
 
       {/* Hidden, not removed, while searching: open tiles and unsaved edits are still there afterwards. */}
       <div hidden={searching}>
@@ -180,15 +184,73 @@ export function DomainBoxes({ initialFile }: { initialFile?: DeptFile | null }) 
   )
 }
 
-/** Every file in D, A and P that matches, as the usual tiles. A files held in D13 are results of their own. */
-function SearchResults({ query, focus, canEdit }: { query: string; focus: FileFocus | null; canEdit: boolean }) {
+/** "2 people and 5 files match", "1 file matches", or the empty-state line. */
+function resultSummary(people: number, files: number, query: string): string {
+  if (people === 0 && files === 0) return `No files or people match "${query.trim()}".`
+  const parts = [
+    people ? `${people} ${people === 1 ? 'person' : 'people'}` : '',
+    files ? `${files} ${files === 1 ? 'file' : 'files'}` : '',
+  ].filter(Boolean)
+  return `${parts.join(' and ')} ${people + files === 1 ? 'matches' : 'match'}`
+}
+
+/**
+ * Faculty whose name matches, best first, under People; then every file in D, A and P that
+ * matches, as the usual tiles. A files held in D13 are results of their own.
+ */
+function SearchResults({
+  query,
+  focus,
+  canEdit,
+  onOpenPerson,
+}: {
+  query: string
+  focus: FileFocus | null
+  canEdit: boolean
+  onOpenPerson: (facultyId: string) => void
+}) {
   const { state } = useStore()
   const matches = state?.files.filter((f) => searchMatches(f, query)) ?? []
+  const people = searchPeople(state?.faculty ?? [], query)
   return (
     <section aria-label="Search results" className="overflow-hidden rounded-2xl border border-sand bg-white">
       <p role="status" className="border-b border-sand px-4 py-3 text-sm font-semibold text-midnight">
-        {matches.length === 0 ? `No files match "${query.trim()}".` : `${matches.length} ${matches.length === 1 ? 'file matches' : 'files match'}`}
+        {resultSummary(people.length, matches.length, query)}
       </p>
+      {people.length > 0 && (
+        <div>
+          <h3 className="flex items-baseline justify-between gap-2 px-4 py-2 text-sm font-semibold text-midnight">
+            People
+            <span className="text-xs font-normal text-slate-ink">
+              {people.length} {people.length === 1 ? 'match' : 'matches'}
+            </span>
+          </h3>
+          <ul className="divide-y divide-sand border-t border-sand">
+            {people.map((person) => {
+              const maintains = state?.files.filter((f) => !f.container && hasPerson(f.maintainer, person.name)).length ?? 0
+              return (
+                <li key={person.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenPerson(person.id)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-cream focus-ring-inset"
+                  >
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2 font-semibold text-midnight">
+                        {person.name} {!person.active && <Badge tone="outline">Inactive</Badge>}
+                      </span>
+                      <span className="block text-xs text-slate-ink">{person.designation || 'No designation'}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-slate-ink">
+                      {maintains === 0 ? 'No files yet' : `Maintains ${maintains} ${maintains === 1 ? 'file' : 'files'}`}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
       {state?.domains.map((d) => {
         const files = matches.filter((f) => f.domain === d.id)
         if (files.length === 0) return null

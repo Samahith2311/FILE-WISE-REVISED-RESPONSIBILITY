@@ -358,6 +358,7 @@ npm run check:burst  # a 1,036-event realtime burst: same state as one by one, u
 npm run check:tasks    # work-to-do rules, SAR item status, upload type and size limits
 npm run check:people   # Manage people rules: who may do what, validation, roll-back
 npm run check:reset    # forgot password: link parsing, neutral message, cooldown, password rules
+npm run check:search   # people search: partial names, case, extra spaces, honorifics, ranking
 npm run perf:scoring   # time spent computing scores on the full data set
 ```
 

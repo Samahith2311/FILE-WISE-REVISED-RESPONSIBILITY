@@ -14,6 +14,7 @@
     "check:people": "tsx scripts/check_people.ts",
     "check:reset": "tsx scripts/check_reset.ts",
     "check:burst": "tsx scripts/check_burst.ts",
+    "check:search": "tsx scripts/check_search.ts",
     "perf:scoring": "tsx scripts/perf_scoring.ts",
     "seed:sql": "tsx scripts/build_seed_sql.ts",
     "check:sql": "tsx scripts/check_sql.mjs"

@@ -248,7 +248,7 @@ Each layer depends only on the layer below it. No component imports a repository
 | Real-time consistency | Admin edits reach viewers within about a second; the screen changes only after the database confirms a write |
 | Availability | Static app on a global CDN; managed database. Demo mode works fully offline |
 | Scalability | New files, checklist items, years and faculty are data, not code. A new academic year needs no code change |
-| Usability | Official file order and codes; compact tiles that expand on click; colour-coded bands with text labels; search by code, title or maintainer; print-ready SAR sheet |
+| Usability | Official file order and codes; compact tiles that expand on click; colour-coded bands with text labels; search by code, title or maintainer, and people by name; print-ready SAR sheet |
 | Accessibility | Keyboard-operable controls, `aria-expanded` on expandable elements, text labels beside colours, contrast checked against WCAG AA, reduced-motion support |
 | Maintainability | Strict TypeScript, layered structure, one source for scoring rules, versioned migrations, automated checks |
 | Portability | Runs in any modern browser on desktop or mobile |
