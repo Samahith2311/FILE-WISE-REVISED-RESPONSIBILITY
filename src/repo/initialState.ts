@@ -1,7 +1,8 @@
 import seed from '../data/seed.json'
+import { beforeFirstYear } from '../lib/scoring'
 import type { AppState, ChecklistItem, Criterion, DeptFile, Domain, Faculty } from '../types'
 
-export const STATE_VERSION = 7
+export const STATE_VERSION = 8
 
 /** Every file except containers starts with the seed's five years. */
 function seedFileYears(files: DeptFile[]): Record<string, string[]> {
@@ -28,7 +29,25 @@ export function initialState(): AppState {
   })
 }
 
-/** Brings saved state from an older version up to date without losing edits. */
+/** The state's years, file years and remarks without the years before FIRST_FILE_YEAR. */
+function withoutEarlyYears(s: AppState): Pick<AppState, 'academicYears' | 'fileYears' | 'fileYearSemesters' | 'remarks' | 'itemRemarks'> {
+  const early = new Set([...s.academicYears, ...Object.values(s.fileYears).flat()].filter(beforeFirstYear))
+  // Keys are `${id}|${ay}` (file year semesters) or `${id}|${ay}|${sem}` (remarks).
+  const keep = (key: string) => ![...early].some((y) => key.endsWith(`|${y}`) || key.endsWith(`|${y}|Odd`) || key.endsWith(`|${y}|Even`))
+  const pick = <T>(map: Record<string, T>) => Object.fromEntries(Object.entries(map).filter(([key]) => keep(key)))
+  return {
+    academicYears: s.academicYears.filter((y) => !beforeFirstYear(y)),
+    fileYears: Object.fromEntries(Object.entries(s.fileYears).map(([id, years]) => [id, years.filter((y) => !beforeFirstYear(y))])),
+    fileYearSemesters: pick(s.fileYearSemesters),
+    remarks: pick(s.remarks),
+    itemRemarks: pick(s.itemRemarks),
+  }
+}
+
+/**
+ * Brings saved state from an older version up to date. Edits are kept, except that the
+ * move to version 8 clears every checklist status (the checklist reset).
+ */
 export function migrate(saved: AppState): AppState | null {
   let s = saved
   if (s.version === 1) {
@@ -59,6 +78,11 @@ export function migrate(saved: AppState): AppState | null {
   if (s.version === 6) {
     // A file year can track Odd, Even or both; every existing one keeps both.
     s = { ...s, version: 7, fileYearSemesters: s.fileYearSemesters ?? {} }
+  }
+  if (s.version === 7) {
+    // The checklist reset, as in the reset_checklists migration: every status is cleared, and
+    // years before 2022-23 go with their remarks. Remarks of later years are kept.
+    s = { ...s, version: 8, ...withoutEarlyYears(s), statuses: {} }
   }
   return s.version === STATE_VERSION ? s : null
 }

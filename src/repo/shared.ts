@@ -1,5 +1,5 @@
 /** Validation and activity-log wording shared by LocalRepo and SupabaseRepo. */
-import { putSemesters, SEMESTERS, sortYears } from '../lib/scoring'
+import { beforeFirstYear, FIRST_FILE_YEAR, putSemesters, SEMESTERS, sortYears } from '../lib/scoring'
 import type { AppState, ChecklistItem, Period, DeptFile, Faculty, FacultyPatch, FilePatch, ItemPatch, NewFileInput, Semester } from '../types'
 
 export const FIELD_LABELS: Record<keyof FilePatch, string> = {
@@ -46,13 +46,14 @@ export const YEAR_LABEL_MAX = 20
 
 /**
  * Trims a typed year label ("2027-28", "2027", "Summer 2028") and checks it: not empty, at most
- * YEAR_LABEL_MAX characters. A label matching one of `existing` (ignoring case and surrounding
+ * YEAR_LABEL_MAX characters, not starting before FIRST_FILE_YEAR. A label matching one of `existing` (ignoring case and surrounding
  * spaces) returns that year's own spelling, so the same year is never stored twice.
  */
 export function checkYearLabel(label: string, existing: string[]): string {
   const year = label.trim()
   if (!year) throw new Error('Enter a year.')
   if ([...year].length > YEAR_LABEL_MAX) throw new Error(`A year can be at most ${YEAR_LABEL_MAX} characters.`)
+  if (beforeFirstYear(year)) throw new Error(`Years start at ${FIRST_FILE_YEAR}. Enter ${FIRST_FILE_YEAR} or later.`)
   return existing.find((y) => y.trim().toLowerCase() === year.toLowerCase()) ?? year
 }
 

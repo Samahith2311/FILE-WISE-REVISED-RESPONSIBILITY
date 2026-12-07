@@ -25,8 +25,18 @@ export function currentPeriod(today = new Date()): Period {
   return { ay: yearOf(startYear), sem: SEMESTER_MONTHS.Even.includes(month) ? 'Even' : 'Odd' }
 }
 
-/** Every file starts with the years from here to the current one. */
+/**
+ * The first academic year, and 2022-23 Odd the first period. Every file starts with the years
+ * from here to the current one, and no year that starts earlier can be added. The database
+ * refuses earlier years too (the reset_checklists migration).
+ */
 export const FIRST_FILE_YEAR = '2022-23'
+
+/** Whether a year label starts before FIRST_FILE_YEAR. A label without a leading year ("Summer 2028") does not. */
+export function beforeFirstYear(ay: string): boolean {
+  const start = yearStart(ay)
+  return start !== null && start < yearStart(FIRST_FILE_YEAR)!
+}
 
 /** FIRST_FILE_YEAR up to the academic year of `today`. */
 export function defaultFileYears(today = new Date()): string[] {

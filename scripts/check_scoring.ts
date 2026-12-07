@@ -7,12 +7,14 @@ import { applyBulkCriteria, applyReassign, applyRename, replacePerson } from '..
 import {
   bandColor,
   bandFor,
+  beforeFirstYear,
   changedFiles,
   computeScores,
   computeTotals,
   currentPeriod,
   defaultFileYears,
   filePeriods,
+  FIRST_FILE_YEAR,
   hasPeriod,
   periodLabel,
   periodStarted,
@@ -519,7 +521,7 @@ check('v4 local data gains five years per file and keeps extra catalogue years',
   assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
   assert.equal(Object.keys(migrated.fileYears).length, migrated.files.filter((f) => !f.container).length)
 })
-check('v5 local data gains empty item remarks and keeps its statuses', () => {
+check('v5 local data gains empty item remarks; the v8 reset then clears its statuses', () => {
   const old = initialState() as unknown as { version: number; itemRemarks?: unknown; statuses: Record<string, string> }
   old.version = 5
   delete old.itemRemarks
@@ -527,17 +529,45 @@ check('v5 local data gains empty item remarks and keeps its statuses', () => {
   const migrated = migrate(old as unknown as AppState)!
   assert.equal(migrated.version, initialState().version)
   assert.deepEqual(migrated.itemRemarks, {})
-  assert.equal(migrated.statuses['A08-i1|2026-27|Odd'], 'partial')
+  assert.deepEqual(migrated.statuses, {})
 })
 check('v6 local data keeps its years, each with both semesters', () => {
   const old = initialState() as unknown as { version: number; fileYearSemesters?: unknown }
   old.version = 6
   delete old.fileYearSemesters
   const migrated = migrate(old as unknown as AppState)!
-  assert.equal(migrated.version, 7)
+  assert.equal(migrated.version, initialState().version)
   assert.deepEqual(migrated.fileYearSemesters, {})
   assert.deepEqual(migrated.fileYears['A08'], FIVE_YEARS)
   assert.equal(filePeriods(migrated, 'A08').length, 10)
+})
+check('v7 local data: the checklist reset clears every status and the years before 2022-23', () => {
+  const old = initialState()
+  old.version = 7
+  old.academicYears = ['2021-22', ...FIVE_YEARS, 'Summer 2028']
+  old.fileYears['A08'] = ['2021-22', '2022-23', 'Summer 2028']
+  old.fileYearSemesters = { 'A08|2021-22': ['Odd'], 'A08|2022-23': ['Even'] }
+  old.statuses = { 'A08-i1|2021-22|Odd': 'completed', 'A08-i1|2022-23|Odd': 'na', 'A08-i2|2026-27|Even': 'partial' }
+  old.remarks = { 'A08|2021-22|Odd': 'old', 'A08|2022-23|Even': 'kept' }
+  old.itemRemarks = { 'A08-i1|2021-22|Even': 'old', 'A08-i1|2026-27|Odd': 'kept' }
+  old.files[0]!.title = 'Edited title'
+  const migrated = migrate(old)!
+  assert.equal(migrated.version, 8)
+  assert.deepEqual(migrated.statuses, {})
+  assert.deepEqual(migrated.academicYears, [...FIVE_YEARS, 'Summer 2028'])
+  assert.deepEqual(migrated.fileYears['A08'], ['2022-23', 'Summer 2028'])
+  assert.deepEqual(migrated.fileYears['D01'], FIVE_YEARS)
+  assert.deepEqual(migrated.fileYearSemesters, { 'A08|2022-23': ['Even'] })
+  assert.deepEqual(migrated.remarks, { 'A08|2022-23|Even': 'kept' })
+  assert.deepEqual(migrated.itemRemarks, { 'A08-i1|2026-27|Odd': 'kept' })
+  assert.equal(migrated.files[0]!.title, 'Edited title')
+  assert.ok(filePeriods(migrated, 'A08').every((p) => !beforeFirstYear(p.ay)))
+})
+check('the first period is 2022-23 Odd', () => {
+  assert.equal(FIRST_FILE_YEAR, '2022-23')
+  assert.equal(sortYears(seed.academicYears)[0], '2022-23')
+  assert.deepEqual(filePeriods(seed, 'D01').at(-1), { ay: '2022-23', sem: 'Odd' })
+  assert.ok(seed.academicYears.every((y) => !beforeFirstYear(y)))
 })
 check('item remarks: trimmed, at most 500 characters, empty removes', () => {
   assert.equal(checkItemRemark('  Signed copy pending '), 'Signed copy pending')
@@ -566,8 +596,10 @@ check('fresh seed scores 0 everywhere (default not completed)', () => {
   close(r.file.get('D13'), 0)
 })
 
-check('year labels: any text, trimmed, at most 20 characters; an existing year keeps its spelling', () => {
-  for (const ok of ['2202-22', '2027', 'Summer 2028', '2021-23', 'x'.repeat(20)]) assert.equal(checkYearLabel(` ${ok} `, FIVE_YEARS), ok)
+check('year labels: any text, trimmed, at most 20 characters, none before 2022-23; an existing year keeps its spelling', () => {
+  for (const ok of ['2202-22', '2027', 'Summer 2028', '2022-23', '2022', 'Summer 2021', 'x'.repeat(20)]) assert.equal(checkYearLabel(` ${ok} `, FIVE_YEARS), ok)
+  for (const early of ['2021-22', '2021-23', ' 2021', '1999-00'])
+    assert.throws(() => checkYearLabel(early, FIVE_YEARS), { message: 'Years start at 2022-23. Enter 2022-23 or later.' })
   assert.throws(() => checkYearLabel('   ', []), { message: 'Enter a year.' })
   assert.throws(() => checkYearLabel('x'.repeat(21), []), { message: 'A year can be at most 20 characters.' })
   assert.equal(checkYearLabel(' 2026-27 ', FIVE_YEARS), '2026-27')
